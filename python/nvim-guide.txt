@@ -1,0 +1,265 @@
+NEOVIM USER GUIDE
+=================
+
+0. START AND EXIT
+-----------------
+nvim file.py        open a file (creates it when you save)
+nvim .              open a file browser for the current folder
+nvim +Tutor         built-in tutorial (do this first)
+
+:w                  save
+:q                  quit
+:wq   or  ZZ        save and quit
+:q!   or  ZQ        quit without saving
+:wa                 save all open files
+:qa!                quit everything without saving
+
+
+1. MODES
+--------
+Normal    move around and give commands (the mode nvim starts in)
+Insert    type text
+Visual    select text
+Command   commands that start with :
+
+Esc        go back to Normal mode (press it whenever you are unsure)
+
+i          insert before the cursor
+a          insert after the cursor
+I          insert at the start of the line
+A          insert at the end of the line
+o          new line below, then insert
+O          new line above, then insert
+v          visual: select characters
+V          visual: select whole lines
+Ctrl+v     visual: select a block (column)
+:          command mode
+
+
+2. MOVING (Normal mode)
+-----------------------
+h j k l    left, down, up, right  (arrow keys also work)
+
+w          next word
+b          back one word
+e          end of the word
+
+0          start of the line
+^          first non-blank character of the line
+$          end of the line
+
+gg         top of the file
+G          bottom of the file
+:42        go to line 42  (or 42G)
+
+Ctrl+d     half a page down
+Ctrl+u     half a page up
+
+%          jump to the matching bracket ( ) [ ] { }
+f x        jump forward to the next x on this line
+t x        jump to just before the next x
+;          repeat the last f/t
+
+Ctrl+o     jump back to where you were
+Ctrl+i     jump forward again
+
+A number repeats a motion: 5j = down 5 lines, 3w = forward 3 words.
+
+
+3. EDITING (Normal mode)
+------------------------
+x          delete one character
+r x        replace one character with x
+dd         delete (cut) the line
+yy         copy (yank) the line
+p          paste after the cursor / below the line
+P          paste before the cursor / above the line
+u          undo
+Ctrl+r     redo
+.          repeat the last change
+J          join the line below onto this one
+>>         indent the line
+<<         unindent the line
+~          switch the case of a character
+
+
+4. OPERATOR + MOTION (the core idea)
+------------------------------------
+operator + motion = action
+
+Operators:
+d    delete
+c    change (delete, then go to Insert mode)
+y    copy (yank)
+>    indent
+<    unindent
+
+Examples:
+dw     delete a word
+d$     delete to the end of the line   (also D)
+c$     change to the end of the line   (also C)
+yw     copy a word
+dG     delete to the end of the file
+d3j    delete this line and the 3 lines below it
+
+Text objects (use them after d, c, y or v):
+iw     inner word          aw   a word plus the space after it
+i"     inside "quotes"     a"   the quotes too
+i(     inside (brackets)   a(   the brackets too
+i{     inside {braces}
+it     inside an html tag
+ip     a paragraph
+
+Examples:
+ciw    change the word under the cursor
+di"    delete what is inside the quotes
+ci(    change the function arguments
+yap    copy the paragraph
+vi{    select inside the braces
+
+
+5. VISUAL MODE
+--------------
+v / V / Ctrl+v   start selecting
+then move to grow the selection, then:
+d      delete
+y      copy
+c      change
+>  <   indent / unindent
+~      switch case
+:      run a command on the selection
+
+Block insert (the same text on many lines):
+Ctrl+v, select lines with j, press I, type, press Esc
+
+
+6. SEARCH AND REPLACE
+---------------------
+/word        search forward
+?word        search backward
+n            next match
+N            previous match
+*            search for the word under the cursor
+:noh         clear the highlight
+
+:s/old/new/          replace the first on this line
+:s/old/new/g         replace all on this line
+:%s/old/new/g        replace all in the file
+:%s/old/new/gc       replace all, asking each time (y/n)
+
+
+7. FILES, BUFFERS, WINDOWS, TABS
+--------------------------------
+:e file.py       open another file
+:ls              list open files (buffers)
+:bn  :bp         next / previous buffer
+:b 2             go to buffer number 2
+:bd              close the buffer
+
+:sp file         split the window horizontally
+:vsp file        split the window vertically
+Ctrl+w h/j/k/l   move between windows
+Ctrl+w w         go to the next window
+Ctrl+w q         close the window
+Ctrl+w =         make all windows the same size
+
+:tabnew file     open the file in a new tab
+gt  gT           next / previous tab
+
+:Ex              file explorer (Enter opens a file, - goes up a folder)
+
+
+8. TERMINAL AND RUNNING CODE
+----------------------------
+:!python %         run the current file (% means the current file)
+:!pytest -v        run the tests
+:term              open a terminal inside nvim
+Ctrl+\ Ctrl+n      leave terminal mode (then you can use :q)
+:vsp | term        terminal in a vertical split
+
+Typical loop:
+1. edit
+2. :w
+3. :!python %
+4. read the output
+5. fix it, then repeat
+
+
+9. REGISTERS AND MACROS
+-----------------------
+Registers (named clipboards):
+"ayy      copy the line into register a
+"ap       paste from register a
+"+y       copy to the system clipboard
+"+p       paste from the system clipboard
+:reg      show all registers
+
+Macros (record keys, then replay them):
+qa        start recording into a
+...       do the edits
+q         stop recording
+@a        replay it
+@@        replay the last macro again
+10@a      replay it 10 times
+
+
+10. MARKS
+---------
+ma        set mark a here
+'a        jump to the line of mark a
+`a        jump to the exact spot of mark a
+
+
+11. HELP
+--------
+:help topic      e.g. :help dd   :help motion   :help :s
+:h               short form
+Ctrl+]           follow a link in help
+Ctrl+o           go back
+:q               close help
+
+
+12. CONFIG
+----------
+Config file on Windows:
+%LOCALAPPDATA%\nvim\init.lua
+
+Open it from inside nvim:
+:e $MYVIMRC
+
+Starter init.lua:
+
+vim.opt.number = true            -- line numbers
+vim.opt.relativenumber = true    -- numbers relative to the cursor
+vim.opt.tabstop = 4              -- a tab shows as 4 spaces
+vim.opt.shiftwidth = 4           -- indent size
+vim.opt.expandtab = true         -- spaces instead of tabs
+vim.opt.smartindent = true
+vim.opt.clipboard = "unnamedplus"  -- use the system clipboard
+vim.opt.ignorecase = true
+vim.opt.smartcase = true
+vim.opt.termguicolors = true
+vim.g.mapleader = " "            -- leader key = space
+
+vim.keymap.set("n", "<leader>w", ":w<CR>")
+vim.keymap.set("n", "<leader>r", ":w<CR>:!python %<CR>")
+
+Reload after editing:  :source %   (or restart nvim)
+
+
+13. LEARNING PLAN
+-----------------
+Day 1     nvim +Tutor (all of it, about 30 min)
+Day 2-3   sections 0, 1, 2, 3. Use only hjkl, no arrow keys.
+Day 4-5   section 4: operator + motion, text objects (ciw, di", ci()
+Day 6     sections 5, 6: visual mode, search and replace
+Day 7     section 8: edit and run Python without leaving nvim
+Week 2    sections 7, 12: splits, buffers, init.lua
+Week 3    sections 9, 10: macros, registers, marks
+Later     plugins (lazy.nvim, telescope, treesitter, LSP), one at a time
+
+Rules:
+- Write all your Python practice in nvim.
+- Learn one new command a day and use it until it is automatic.
+- If you press a key 3+ times in a row (jjjj, xxxx), there is a faster way. Look it up.
+- Stuck: press Esc, then :q!

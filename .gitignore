@@ -1,0 +1,12 @@
+# Downloaded datasets: too big for GitHub, re-download with the steps in postgresql/ROADMAP.md
+postgresql/database/
+
+# Python
+myenv/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets
+.env
