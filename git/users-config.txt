@@ -1,0 +1,2 @@
+  AdoptXP    main ≢  ➜  git config user.name 'Lourdhu02'
+  AdoptXP    main ≢  ➜  git config user.email 'b.lourdhuraju1234@gmail.com'
