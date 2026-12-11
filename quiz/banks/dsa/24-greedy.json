@@ -1,0 +1,394 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 24,
+ "title": "Greedy",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-gd-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A single lecture hall receives booking requests, each with a start and an end time. You want to accept as many requests as possible with no two overlapping. Which strategy is correct?",
+   "options": [
+    "Sort by end time and accept each request that starts at or after the end of the last accepted one",
+    "Sort by start time and accept each request that does not overlap the last accepted one",
+    "Sort by duration and accept the shortest requests first",
+    "Accept the request that overlaps the fewest others, remove its conflicts, repeat"
+   ],
+   "answer": 0,
+   "explain": "The request that finishes first leaves the most room for everything after it, and an exchange argument shows it is always safe to take. Earliest start fails on one long early booking; shortest first fails when a short booking straddles two long compatible ones; fewest conflicts also has counterexamples."
+  },
+  {
+   "id": "dsa-gd-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Coin values are `[1, 3, 4]`. A greedy cashier always hands over the largest coin that does not exceed the amount still owed. How many coins does it use for an amount of 6, and is that optimal?",
+   "options": [
+    "3 coins (4 + 1 + 1); not optimal, 3 + 3 uses 2",
+    "2 coins (3 + 3); optimal",
+    "3 coins (4 + 1 + 1); optimal",
+    "6 coins (six 1s); not optimal"
+   ],
+   "answer": 0,
+   "explain": "Largest-first takes 4, then cannot use 3 and falls back to two 1s. A greedy rule is only correct when you can prove the local choice never hurts; for arbitrary coin systems it can, which is why the general problem needs DP."
+  },
+  {
+   "id": "dsa-gd-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This should return the largest sum of a non-empty contiguous run. Which input gives a wrong result?\n\n```python\ndef best_run(a):\n    best = cur = 0\n    for x in a:\n        cur = max(x, cur + x)\n        best = max(best, cur)\n    return best\n```",
+   "options": [
+    "`[-3, -1, -2]`",
+    "`[2, -1, 2]`",
+    "`[5]`",
+    "`[-1, 4]`"
+   ],
+   "answer": 0,
+   "explain": "Starting `best` at 0 silently allows the empty run, so an all-negative input returns 0 instead of -1. Initialise both `best` and `cur` from the first element (or `best = -inf`)."
+  },
+  {
+   "id": "dsa-gd-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`reach[i]` is the longest jump allowed from index `i`. What does this return for `[2, 0, 1, 0, 5]`?\n\n```python\ndef can_finish(reach):\n    far = 0\n    for i, r in enumerate(reach):\n        if i > far:\n            return False\n        far = max(far, i + r)\n    return True\n```",
+   "options": [
+    "`False`: the farthest reachable index is 3, so index 4 is never reached",
+    "`True`: the 5 at the end covers the whole list",
+    "`False`: it stops at index 1 because `reach[1]` is 0",
+    "It raises `IndexError` when `i + r` passes the end"
+   ],
+   "answer": 0,
+   "explain": "`far` goes 2, 2, 3, 3. At `i = 4` the check `i > far` fires. A zero is only fatal when nothing before it can jump past it; here index 2 passes index 1's zero but index 3's zero cannot be passed."
+  },
+  {
+   "id": "dsa-gd-05",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "On a circular route, `gain[i] = fuel[i] - cost[i]`. A one-pass greedy starts at station 0 with an empty tank; whenever the tank goes negative after station `i`, it restarts from station `i + 1`. Why is it safe to skip every station between the old start `s` and `i` as a possible start?",
+   "options": [
+    "Starting at `s`, the tank was >= 0 on arrival at each of them, so starting at one of them with an empty tank reaches `i` with no more fuel and fails there too",
+    "Stations between `s` and `i` all have negative `gain`, so none can be a start",
+    "The route is circular, so those stations are tried again on a second lap",
+    "Only the station with the largest `gain` can ever be a valid start"
+   ],
+   "answer": 0,
+   "explain": "Arriving at a middle station `j` from `s` you carry a tank >= 0; starting fresh at `j` you carry exactly 0. With less or equal fuel at every later point, the run from `j` also goes negative by station `i`. So one pass, O(n), examines every candidate."
+  },
+  {
+   "id": "dsa-gd-06",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Someone selects non-overlapping bookings by sorting on **start time** and accepting each booking that does not overlap the last accepted one. Bookings are `(start, end)`. Which input shows this is not optimal?",
+   "options": [
+    "`[(0, 10), (1, 2), (3, 4)]`",
+    "`[(1, 2), (3, 4), (5, 6)]`",
+    "`[(1, 3), (2, 4)]`",
+    "`[(1, 5), (6, 7)]`"
+   ],
+   "answer": 0,
+   "explain": "Earliest start accepts `(0, 10)` and then nothing else: 1 booking. Sorting by end time accepts `(1, 2)` and `(3, 4)`: 2 bookings. On the other three inputs both rules give the same count."
+  },
+  {
+   "id": "dsa-gd-07",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A greedy algorithm sorts `n` items and then makes one pass over them with O(1) work per item. What is its total time complexity? Answer as `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*[*·x×]?\\s*log\\s*2?\\s*\\(?\\s*n\\s*\\)?\\s*\\)",
+    "O\\(\\s*n\\s*lg\\s*\\(?\\s*n\\s*\\)?\\s*\\)"
+   ],
+   "explain": "The sort dominates: O(n log n) for sorting plus O(n) for the pass."
+  },
+  {
+   "id": "dsa-gd-08",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Kadane's algorithm keeps the best sum of a run ending at the current element and the best seen so far. What is its time complexity for `n` numbers? Answer as `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "One pass, constant work per element: O(n), with O(1) extra space."
+  },
+  {
+   "id": "dsa-gd-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "What is the largest sum of a non-empty contiguous run in `[4, -6, 3, -1, 5, -9, 2]`?",
+   "match": "number",
+   "accept": [
+    7
+   ],
+   "explain": "The run `3, -1, 5` sums to 7. The best sum ending at each position is 4, -2, 3, 2, 7, -2, 2: after the -6 the running sum is negative, so the run restarts at 3."
+  },
+  {
+   "id": "dsa-gd-10",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "For choosing the maximum number of non-overlapping bookings, prove with an exchange argument that always taking the booking with the earliest end time is safe.",
+   "model_answer": "Let g be the booking with the earliest end time. Take any optimal set S and let f be the booking in S that ends first. If f is g we are done. Otherwise g ends no later than f. Every other booking in S starts at or after f ends, so it also starts at or after g ends, which means g does not overlap any of them. Replace f with g: the set is still free of overlaps and has the same size, so it is also optimal and contains g. So some optimal solution starts with the greedy choice. After taking g, the remaining problem is the same problem on the bookings that start at or after g ends, and the same argument applies to it; by induction the greedy picks as many bookings as an optimal solution.",
+   "rubric": [
+    "Starts from an arbitrary optimal solution and its first-ending booking",
+    "The greedy booking ends no later than that booking",
+    "Swapping them creates no overlap with the rest of the optimal set",
+    "The swapped set has the same size, so it is still optimal and contains the greedy choice",
+    "The rest is a smaller instance of the same problem, so the argument repeats (induction)"
+   ],
+   "explain": "Exchange arguments have this shape: take any optimal answer, show it can be changed to agree with the greedy choice without getting worse, then repeat on the rest."
+  },
+  {
+   "id": "dsa-gd-11",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "In Kadane's algorithm, `cur = max(x, cur + x)`. Explain why dropping the running sum whenever it is worse than starting fresh at `x` never loses the best run.",
+   "model_answer": "cur is defined as the best sum of a run that ends exactly at the current element. A run ending at x either is x alone, or is x attached to a run ending at the previous element. For the second kind, the best choice is the best run ending at the previous element, which is the old cur, because the x part is the same for all of them. So the best run ending at x is max(x, cur + x). When the old cur is negative, attaching it only lowers the sum, so starting fresh at x is at least as good for this run and for every longer run that would have contained that prefix. The overall answer is the maximum of cur over all positions, since the best run must end somewhere.",
+   "rubric": [
+    "Defines cur as the best sum of a run ending exactly at the current element",
+    "A run ending here is either the element alone or an extension of a run ending at the previous element",
+    "The best extension uses the best run ending at the previous element (the old cur)",
+    "A negative prefix can only lower any run that includes it, so it is safe to drop",
+    "The answer is the maximum of cur over all end positions"
+   ],
+   "explain": "Kadane is a greedy reading of a one-state DP: the invariant about `cur` is what makes the reset safe."
+  },
+  {
+   "id": "dsa-gd-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A projector can show one talk at a time. `talks` is a list of `(start, end)` pairs with `start < end`. A talk may begin exactly when another ends.\n\nWrite `most_talks(talks)` returning the largest number of talks that can be shown without overlap. There can be 100 000 talks.",
+   "starter": "def most_talks(talks):\n    pass\n",
+   "solution": "def most_talks(talks):\n    count = 0\n    free_at = float(\"-inf\")\n    for start, end in sorted(talks, key=lambda t: t[1]):\n        if start >= free_at:\n            count += 1\n            free_at = end\n    return count\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "most_talks([])",
+     "expected": 0
+    },
+    {
+     "expr": "most_talks([(1, 2)])",
+     "expected": 1
+    },
+    {
+     "expr": "most_talks([(0, 10), (1, 2), (3, 4)])",
+     "expected": 2
+    },
+    {
+     "expr": "most_talks([(1, 3), (3, 5), (5, 7)])",
+     "expected": 3
+    },
+    {
+     "expr": "most_talks([(1, 4), (2, 3), (3, 5)])",
+     "expected": 2
+    },
+    {
+     "expr": "most_talks([(1, 2), (1, 2), (1, 2)])",
+     "expected": 1
+    },
+    {
+     "expr": "most_talks([(-5, -3), (-4, -1), (-3, 0)])",
+     "expected": 2
+    },
+    {
+     "expr": "most_talks([(i, i + 1 + (i * 7) % 13) for i in range(100000)])",
+     "expected": 30770
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Sort by end time and take every talk that starts at or after the end of the last one taken. Sorting by start time gives wrong counts on the third and fifth tests."
+  },
+  {
+   "id": "dsa-gd-13",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "`changes` lists a shop's daily profit or loss. Write `best_streak(changes)` returning the largest total of any non-empty run of consecutive days. The list is never empty and may hold 200 000 days.",
+   "starter": "def best_streak(changes):\n    pass\n",
+   "solution": "def best_streak(changes):\n    best = cur = changes[0]\n    for x in changes[1:]:\n        cur = x if cur < 0 else cur + x\n        if cur > best:\n            best = cur\n    return best\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "best_streak([4, -6, 3, -1, 5, -9, 2])",
+     "expected": 7
+    },
+    {
+     "expr": "best_streak([-3, -1, -2])",
+     "expected": -1
+    },
+    {
+     "expr": "best_streak([5])",
+     "expected": 5
+    },
+    {
+     "expr": "best_streak([1, 2, 3])",
+     "expected": 6
+    },
+    {
+     "expr": "best_streak([0, 0])",
+     "expected": 0
+    },
+    {
+     "expr": "best_streak([-2, 1])",
+     "expected": 1
+    },
+    {
+     "expr": "best_streak([3, -2, 4])",
+     "expected": 5
+    },
+    {
+     "expr": "best_streak([((i * 7919) % 201) - 100 for i in range(200000)])",
+     "expected": 591
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Kadane: extend the current run unless its sum is negative, in which case restart at today. Checking every start and end pair is O(n^2) and too slow for the last test."
+  },
+  {
+   "id": "dsa-gd-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Stepping stones are numbered from 0. From stone `i` you can hop forward by any distance from 1 to `reach[i]`.\n\nWrite `fewest_hops(reach)` returning the smallest number of hops needed to get from stone 0 to the last stone, or `-1` if it cannot be reached. A single stone needs 0 hops. There can be 100 000 stones.",
+   "starter": "def fewest_hops(reach):\n    pass\n",
+   "solution": "def fewest_hops(reach):\n    n = len(reach)\n    if n <= 1:\n        return 0\n    hops = end = far = 0\n    for i in range(n - 1):\n        far = max(far, i + reach[i])\n        if i == end:\n            if far <= i:\n                return -1\n            hops += 1\n            end = far\n            if end >= n - 1:\n                return hops\n    return -1\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "fewest_hops([2, 3, 1, 1, 1, 4])",
+     "expected": 3
+    },
+    {
+     "expr": "fewest_hops([0])",
+     "expected": 0
+    },
+    {
+     "expr": "fewest_hops([1, 0, 1])",
+     "expected": -1
+    },
+    {
+     "expr": "fewest_hops([5, 1, 1, 1])",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_hops([1, 1, 1])",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_hops([2, 0, 1, 0, 5])",
+     "expected": -1
+    },
+    {
+     "expr": "fewest_hops([0, 1])",
+     "expected": -1
+    },
+    {
+     "expr": "fewest_hops([3, 1, 1, 9, 1, 1, 1])",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_hops([50000] * 100000)",
+     "expected": 2
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Treat the stones reachable with k hops as one layer. While scanning a layer track the farthest stone any of its members can reach; when the layer ends, that becomes the end of the next layer and the hop count goes up by one. Each stone is visited once: O(n). A table that tries every hop length from every stone is O(n * reach)."
+  },
+  {
+   "id": "dsa-gd-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A circular bus line has stops `0..n-1` (`n >= 1`). At stop `i` the bus picks up `charge[i]` units of battery, and driving from stop `i` to the next stop uses `drain[i]` units. The bus starts with an empty battery, which may never go below zero.\n\nWrite `first_start(charge, drain)` returning the smallest stop index from which the bus can complete one full lap, or `-1` if no stop works. `n` can be 100 000.",
+   "starter": "def first_start(charge, drain):\n    pass\n",
+   "solution": "def first_start(charge, drain):\n    total = tank = start = 0\n    for i in range(len(charge)):\n        gain = charge[i] - drain[i]\n        total += gain\n        tank += gain\n        if tank < 0:\n            start = i + 1\n            tank = 0\n    return start if total >= 0 else -1\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "first_start([2, 5, 1, 3], [4, 2, 2, 3])",
+     "expected": 1
+    },
+    {
+     "expr": "first_start([1, 1], [2, 2])",
+     "expected": -1
+    },
+    {
+     "expr": "first_start([5], [5])",
+     "expected": 0
+    },
+    {
+     "expr": "first_start([3], [4])",
+     "expected": -1
+    },
+    {
+     "expr": "first_start([0, 0, 0], [0, 0, 0])",
+     "expected": 0
+    },
+    {
+     "expr": "first_start([1, 2, 3], [2, 3, 1])",
+     "expected": 2
+    },
+    {
+     "expr": "first_start([4, 1, 1], [1, 2, 2])",
+     "expected": 0
+    },
+    {
+     "expr": "first_start([2] * 50000 + [0] * 50000 + [50001], [1] * 50000 + [2] * 50000 + [1])",
+     "expected": 100000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "If the total charge is less than the total drain no start works. Otherwise, whenever the running battery goes negative after stop i, no stop from the current start up to i can be the answer, so the next candidate is i + 1. The last candidate left is valid, and it is the smallest valid one because every earlier stop was ruled out. Simulating a lap from every stop is O(n^2)."
+  },
+  {
+   "id": "dsa-gd-16",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Parcels must cross a river on rafts. Each raft carries **at most two** parcels and at most `limit` kilograms in total. Every parcel weighs at most `limit`.\n\nWrite `fewest_rafts(weights, limit)` returning the smallest number of rafts needed for all parcels.",
+   "starter": "def fewest_rafts(weights, limit):\n    pass\n",
+   "solution": "def fewest_rafts(weights, limit):\n    w = sorted(weights)\n    lo, hi = 0, len(w) - 1\n    rafts = 0\n    while lo <= hi:\n        if lo < hi and w[lo] + w[hi] <= limit:\n            lo += 1\n        hi -= 1\n        rafts += 1\n    return rafts\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "fewest_rafts([], 10)",
+     "expected": 0
+    },
+    {
+     "expr": "fewest_rafts([7], 10)",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_rafts([3, 5, 3, 4], 8)",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_rafts([5, 5, 5], 5)",
+     "expected": 3
+    },
+    {
+     "expr": "fewest_rafts([1, 2], 3)",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_rafts([4, 4, 4, 4], 8)",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_rafts([9, 1, 8, 2, 7], 10)",
+     "expected": 3
+    },
+    {
+     "expr": "fewest_rafts([6, 6, 2, 2], 8)",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_rafts([(i * 37) % 50 + 1 for i in range(100000)], 60)",
+     "expected": 50000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Sort, then pair the heaviest remaining parcel with the lightest if they fit together; otherwise the heaviest goes alone. If the heaviest cannot share with the lightest it cannot share with anyone, and if it can, giving it the lightest partner never hurts the others (exchange argument)."
+  }
+ ]
+}

@@ -1,0 +1,321 @@
+{
+  "track": "networking",
+  "phase": "Phase 5 · Network layer",
+  "order": 9,
+  "title": "The IPv4 header, routing, NAT, ICMP, MTU and IPv6",
+  "est_hours": 11,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-rt-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the TTL field in the IPv4 header for?",
+      "options": [
+        "It tells DNS resolvers how long to cache the address",
+        "It is the number of seconds the receiver waits before sending an ACK",
+        "Each router decrements it and drops the packet at zero, so a packet caught in a routing loop cannot circulate forever",
+        "It sets the lifetime of the TCP connection"
+      ],
+      "answer": 2,
+      "explain": "TTL is a hop counter, 8 bits. The router that brings it to zero drops the packet and sends ICMP Time Exceeded back to the source, which is the behaviour traceroute relies on."
+    },
+    {
+      "id": "net-rt-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A router has these routes:\n\n```text\n0.0.0.0/0      via 203.0.113.1\n10.0.0.0/8     via 10.255.0.1\n10.1.0.0/16    via 10.255.0.2\n10.1.2.0/24    via 10.255.0.3\n```\n\nWhere does a packet for `10.1.3.9` go?",
+      "options": [
+        "Via 10.255.0.3, because 10.1.2.0/24 is the most specific route in the table",
+        "Via 10.255.0.2, because 10.1.0.0/16 is the longest prefix that contains it",
+        "Via 10.255.0.1, because 10.0.0.0/8 is the first match in the table",
+        "Via 203.0.113.1, because no route lists 10.1.3.0"
+      ],
+      "answer": 1,
+      "explain": "Three routes contain 10.1.3.9: /0, /8 and /16. The /24 does not (its range ends at 10.1.2.255). Among the matches, the longest prefix wins, whatever the order in the table."
+    },
+    {
+      "id": "net-rt-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ ip route\ndefault via 172.20.0.1 dev eth0\n10.0.3.0/24 dev br-lab proto kernel scope link src 10.0.3.1\n172.20.0.0/20 dev eth0 proto kernel scope link src 172.20.5.9\n```\n\nHow does this host send a packet to `172.20.14.200`?",
+      "options": [
+        "Directly on eth0: it ARPs for 172.20.14.200 itself, because the address is inside 172.20.0.0/20",
+        "To the gateway 172.20.0.1, because the third octet differs from its own",
+        "Out of br-lab, because that route is listed first",
+        "It cannot: no route matches"
+      ],
+      "answer": 0,
+      "explain": "A /20 covers 16 values of the third octet: 172.20.0.0 to 172.20.15.255. The destination is on the connected subnet (`scope link`), so no gateway is involved and the frame goes straight to the destination's MAC."
+    },
+    {
+      "id": "net-rt-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A host at 192.168.1.20/24 with gateway 192.168.1.1 sends a packet to 8.8.8.8. What are the destination addresses in the frame that leaves the host?",
+      "options": [
+        "Destination IP 192.168.1.1, destination MAC of 192.168.1.1",
+        "Destination IP 8.8.8.8, destination MAC of 8.8.8.8",
+        "Destination IP 8.8.8.8, destination MAC ff:ff:ff:ff:ff:ff",
+        "Destination IP 8.8.8.8, destination MAC of 192.168.1.1"
+      ],
+      "answer": 3,
+      "explain": "The IP header names the final destination. The frame only has to reach the next hop, so the host ARPs for the gateway's IP and uses the gateway's MAC. The host never learns 8.8.8.8's MAC."
+    },
+    {
+      "id": "net-rt-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A home router does source NAT:\n\n```text\n192.168.1.20:51000 -> [203.0.113.7:40001] -> 93.184.215.14:443\n192.168.1.31:51000 -> [203.0.113.7:40002] -> 93.184.215.14:443\n```\n\nA reply arrives addressed to `203.0.113.7:40002`. How does the router know where to send it?",
+      "options": [
+        "It broadcasts the reply to every host on the LAN",
+        "The web server put the private address in the TCP options",
+        "Its translation table maps public port 40002 back to 192.168.1.31:51000",
+        "It sends it to the host that most recently sent a packet"
+      ],
+      "answer": 2,
+      "explain": "Many private hosts share one public IP, so the port is what tells flows apart. The router rewrote the source port on the way out and stored the mapping; the reply's destination port is the lookup key."
+    },
+    {
+      "id": "net-rt-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A game server runs on 192.168.1.50 behind that NAT router. A player on the internet tries to connect to the router's public IP on the game port. What happens without extra configuration?",
+      "options": [
+        "The router forwards it to every inside host",
+        "The SYN is dropped: no translation entry exists for a connection that did not start from inside",
+        "The router answers the connection itself with the game data",
+        "NAT forwards it to the inside host that has that port open"
+      ],
+      "answer": 1,
+      "explain": "Translation entries are created by outbound packets. An unsolicited inbound packet matches nothing. A port forward (destination NAT) tells the router which inside address and port should get it."
+    },
+    {
+      "id": "net-rt-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How does `traceroute` discover the routers on a path?",
+      "options": [
+        "It sends probes with TTL 1, 2, 3, ...; each router that drops one returns ICMP Time Exceeded from its own address",
+        "It asks each router for its routing table with ICMP",
+        "It reads the Record Route list that every router appends to the packet",
+        "It pings the destination and reads the hop list from the reply"
+      ],
+      "answer": 0,
+      "explain": "The probe with TTL n dies at the n-th router, which reports back. Linux sends UDP probes to high ports, and the destination ends the trace with ICMP Port Unreachable; Windows `tracert` uses ICMP echo."
+    },
+    {
+      "id": "net-rt-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ traceroute -n example.com\n 1  192.168.1.1     1.2 ms   1.1 ms   1.3 ms\n 2  10.20.0.1       8.4 ms   8.9 ms   8.2 ms\n 3  * * *\n 4  203.0.113.77   12.6 ms  12.4 ms  12.9 ms\n 5  93.184.215.14  13.1 ms  13.0 ms  13.3 ms\n```\n\nWhat does hop 3 tell you?",
+      "options": [
+        "Packets are being dropped at hop 3, so the destination is unreachable",
+        "Hop 3 is a NAT device",
+        "The path has a routing loop between hops 2 and 4",
+        "That router did not send ICMP Time Exceeded (it is filtered or rate-limited); it still forwards traffic, since later hops answer"
+      ],
+      "answer": 3,
+      "explain": "Stars mean no reply to the probes that expired there. Forwarding and answering are separate jobs: the probes for hops 4 and 5 passed through hop 3 without trouble."
+    },
+    {
+      "id": "net-rt-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "On Ethernet with a 1,500-byte MTU, what is the TCP maximum segment size (MSS) over IPv4 with no options, in bytes?",
+      "match": "number",
+      "accept": [
+        1460
+      ],
+      "tol": 0,
+      "explain": "MSS = MTU − IP header − TCP header = 1500 − 20 − 20 = 1460. Over IPv6 it is 1440, because the IPv6 header is 40 bytes."
+    },
+    {
+      "id": "net-rt-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`ping -M do -s 1472 host` sets Don't Fragment and sends 1,472 bytes of ICMP payload. How large is the resulting IPv4 packet in bytes?",
+      "match": "number",
+      "accept": [
+        1500
+      ],
+      "tol": 0,
+      "explain": "1,472 payload + 8 bytes ICMP header + 20 bytes IPv4 header = 1,500, exactly a standard Ethernet MTU. If this ping fails and a smaller one passes, the path MTU is below 1,500."
+    },
+    {
+      "id": "net-rt-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Over a VPN, SSH logins and small API calls work, but large uploads stall after the first few KB and retransmit forever. What is the most likely cause?",
+      "options": [
+        "The tunnel's path MTU is below 1,500 and the ICMP 'Fragmentation Needed' replies are blocked, so full-size DF packets vanish silently",
+        "The VPN gateway's NAT table is full",
+        "The server's receive window is zero",
+        "TCP slow start never leaves its first round on VPN links"
+      ],
+      "answer": 0,
+      "explain": "A PMTU black hole. Handshakes and small packets fit in the tunnel; full-size segments do not, and the sender never hears why. Fixes: allow ICMP type 3 code 4, clamp the TCP MSS on the tunnel, or lower the interface MTU."
+    },
+    {
+      "id": "net-rt-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does IPv6 not need NAT, and what must not be dropped along with it?",
+      "options": [
+        "IPv6 routers translate addresses automatically; no firewall is needed",
+        "IPv6 hosts have no ports, so there is nothing to translate; port filtering is impossible",
+        "IPv6 encrypts all packets, so hiding addresses is pointless",
+        "There are enough addresses for every device to have a global one; a stateful firewall is still needed to block unsolicited inbound traffic"
+      ],
+      "answer": 3,
+      "explain": "NAT exists because IPv4 ran out of addresses. A side effect was that inside hosts became unreachable from outside. With IPv6 that protection has to come from an explicit firewall rule, not from address sharing."
+    },
+    {
+      "id": "net-rt-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `lookup(routes, addr)` that does a longest-prefix match.\n`routes` is a list of IPv4 networks in CIDR form (no duplicates, no host bits set); `addr` is a dotted IPv4 address.\nReturn the route string with the longest prefix that contains `addr`, or `None` if no route matches.\n\nDo the bit arithmetic yourself: the `ipaddress` module is not available.",
+      "starter": "def lookup(routes, addr):\n    pass\n",
+      "solution": "def _parse(addr):\n    value = 0\n    for part in addr.split(\".\"):\n        value = value << 8 | int(part)\n    return value\n\ndef lookup(routes, addr):\n    target = _parse(addr)\n    best = None\n    best_len = -1\n    for route in routes:\n        base, prefix = route.split(\"/\")\n        prefix = int(prefix)\n        mask = (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF\n        if _parse(base) & mask == target & mask and prefix > best_len:\n            best, best_len = route, prefix\n    return best\n",
+      "setup": "import sys\nsys.modules[\"ipaddress\"] = None\n",
+      "tests": [
+        {
+          "expr": "lookup(['0.0.0.0/0', '10.0.0.0/8', '10.1.0.0/16', '10.1.2.0/24'], '10.1.2.9')",
+          "expected": "10.1.2.0/24"
+        },
+        {
+          "expr": "lookup(['0.0.0.0/0', '10.0.0.0/8', '10.1.0.0/16', '10.1.2.0/24'], '10.1.3.9')",
+          "expected": "10.1.0.0/16"
+        },
+        {
+          "expr": "lookup(['0.0.0.0/0', '10.0.0.0/8', '10.1.0.0/16', '10.1.2.0/24'], '10.2.0.1')",
+          "expected": "10.0.0.0/8"
+        },
+        {
+          "expr": "lookup(['0.0.0.0/0', '10.0.0.0/8', '10.1.0.0/16', '10.1.2.0/24'], '8.8.8.8')",
+          "expected": "0.0.0.0/0"
+        },
+        {
+          "expr": "lookup(['10.1.2.0/24', '10.1.0.0/16', '10.0.0.0/8', '0.0.0.0/0'], '10.1.2.9')",
+          "expected": "10.1.2.0/24"
+        },
+        {
+          "expr": "lookup(['10.0.0.0/8', '192.168.1.0/24'], '8.8.8.8') is None",
+          "expected": true
+        },
+        {
+          "expr": "lookup([], '1.2.3.4') is None",
+          "expected": true
+        },
+        {
+          "expr": "lookup(['192.0.2.7/32', '192.0.2.0/24'], '192.0.2.7')",
+          "expected": "192.0.2.7/32"
+        },
+        {
+          "expr": "lookup(['192.0.2.7/32', '192.0.2.0/24'], '192.0.2.8')",
+          "expected": "192.0.2.0/24"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A route matches when the address ANDed with the route's mask equals the route's network. Among matches the longest prefix wins, so the order of the table must not matter. The default route 0.0.0.0/0 matches everything and loses to anything else."
+    },
+    {
+      "id": "net-rt-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `parse_ipv4_header(data)` for the start of an IPv4 packet (`bytes`). Return a dict:\n\n- `version`, `ihl` (header length in 32-bit words), `total_length`, `ttl`, `protocol` as ints\n- `df` and `mf` as booleans (Don't Fragment, More Fragments)\n- `fragment_offset` as an int, in bytes (the field counts units of 8 bytes)\n- `src` and `dst` as dotted text\n- `header_bytes`: the header length in bytes\n\nRaise `ValueError` if `data` is shorter than 20 bytes, the version is not 4, the IHL is below 5, or `data` is shorter than the header length the IHL gives.",
+      "starter": "def parse_ipv4_header(data):\n    pass\n",
+      "solution": "import struct\n\ndef parse_ipv4_header(data):\n    if len(data) < 20:\n        raise ValueError(\"shorter than the minimum IPv4 header\")\n    ver_ihl, _tos, total, _ident, flags_frag, ttl, proto, _csum, src, dst = struct.unpack(\"!BBHHHBBH4s4s\", data[:20])\n    version, ihl = ver_ihl >> 4, ver_ihl & 0xF\n    if version != 4:\n        raise ValueError(\"not IPv4\")\n    if ihl < 5 or len(data) < ihl * 4:\n        raise ValueError(\"bad header length\")\n    return {\n        \"version\": version, \"ihl\": ihl, \"header_bytes\": ihl * 4, \"total_length\": total,\n        \"df\": bool(flags_frag & 0x4000), \"mf\": bool(flags_frag & 0x2000),\n        \"fragment_offset\": (flags_frag & 0x1FFF) * 8,\n        \"ttl\": ttl, \"protocol\": proto,\n        \"src\": \".\".join(str(x) for x in src), \"dst\": \".\".join(str(x) for x in dst),\n    }\n",
+      "setup": "def raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\n",
+      "tests": [
+        {
+          "expr": "parse_ipv4_header(bytes.fromhex('45000073000040004011b861c0a80001c0a800c7'))",
+          "expected": {
+            "version": 4,
+            "ihl": 5,
+            "header_bytes": 20,
+            "total_length": 115,
+            "df": true,
+            "mf": false,
+            "fragment_offset": 0,
+            "ttl": 64,
+            "protocol": 17,
+            "src": "192.168.0.1",
+            "dst": "192.168.0.199"
+          }
+        },
+        {
+          "expr": "parse_ipv4_header(bytes.fromhex('450005dc1c4620b9400600000a0000010a000002'))['mf']",
+          "expected": true
+        },
+        {
+          "expr": "parse_ipv4_header(bytes.fromhex('450005dc1c4620b9400600000a0000010a000002'))['fragment_offset']",
+          "expected": 1480
+        },
+        {
+          "expr": "parse_ipv4_header(bytes.fromhex('450005dc1c4620b9400600000a0000010a000002'))['df']",
+          "expected": false
+        },
+        {
+          "expr": "parse_ipv4_header(bytes.fromhex('46000028000000000101000008080808c0a80114') + bytes(8))['header_bytes']",
+          "expected": 24
+        },
+        {
+          "expr": "parse_ipv4_header(bytes.fromhex('45000054abcd00000101000008080808c0a80114') + b'payload')['protocol']",
+          "expected": 1
+        },
+        {
+          "expr": "raises(lambda: parse_ipv4_header(bytes(19)))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: parse_ipv4_header(bytes.fromhex('60000000000000000000000000000000000000000000')))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: parse_ipv4_header(bytes.fromhex('44000028000000004006000008080808c0a80114')))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: parse_ipv4_header(bytes.fromhex('46000028000000000101000008080808c0a80114')))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Version and IHL share the first byte; flags and fragment offset share a 16-bit word (3 bits and 13 bits). Protocol 6 is TCP, 17 UDP, 1 ICMP. The IHL matters because options make the header longer than 20 bytes, and the payload starts after it."
+    },
+    {
+      "id": "net-rt-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain how source NAT with port translation works on a home router, and give three side effects.",
+      "model_answer": "Hosts on the LAN have private addresses that cannot be routed on the internet. When one of them sends a packet out, the router replaces the source IP with its own public IP and, if needed, the source port with a free port of its own, and records the mapping: (private IP, private port) to (public port), per protocol and destination. The server sees only the public address and replies to it. The router looks up the reply's destination port in its table, rewrites the destination back to the private IP and port, and forwards it inside. Entries are removed when the connection closes or after an idle timeout. Side effects: an inbound connection nobody inside started matches no entry and is dropped, so servers behind NAT need port forwarding; end-to-end addressing is broken, so peer-to-peer applications need helpers such as STUN or TURN; idle connections lose their entry and die silently unless kept alive; many users share one address, so logs and rate limits by IP become unreliable.",
+      "rubric": [
+        "Router rewrites source IP (and port) of outbound packets to its public address",
+        "A translation table entry maps the public port back to the private IP and port",
+        "Replies are matched on that entry and rewritten back",
+        "Unsolicited inbound traffic has no entry: needs port forwarding (DNAT)",
+        "Breaks end-to-end addressing: peer-to-peer needs STUN/TURN",
+        "Idle entries time out, and many users share one IP in logs and rate limits"
+      ],
+      "explain": "The same mechanism runs in WSL, Docker's bridge network and cloud NAT gateways."
+    },
+    {
+      "id": "net-rt-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "A host's configuration is `192.168.1.20/24`, gateway `192.168.1.1`. Explain how it decides where to send a packet for `192.168.1.77` and one for `192.168.2.77`, and what breaks if the mask is mistyped as /16.",
+      "model_answer": "The host looks the destination up in its routing table, which holds its connected subnet (192.168.1.0/24, reachable directly) and a default route via 192.168.1.1. 192.168.1.77 falls inside the connected /24, so the host ARPs for 192.168.1.77 itself and sends the frame straight to that MAC. 192.168.2.77 is not in the /24, so only the default route matches: the host ARPs for the gateway 192.168.1.1 and sends the frame to the gateway's MAC, with the destination IP still 192.168.2.77. With a /16 mask the host believes all of 192.168.0.0 to 192.168.255.255 is on its own link. It then ARPs directly for 192.168.2.77, nobody on the LAN answers, and that subnet becomes unreachable, while local hosts and addresses outside 192.168.0.0/16 still work.",
+      "rubric": [
+        "Decision is a routing-table lookup: connected subnet versus default route (destination AND mask)",
+        "Same subnet: ARP for the destination itself, send directly",
+        "Other subnet: ARP for the gateway; destination MAC is the gateway's, destination IP unchanged",
+        "Wrong /16 mask: host ARPs for off-link addresses directly, gets no answer, those subnets are unreachable"
+      ],
+      "explain": "`ip route get 192.168.2.77` shows the decision the kernel would make without sending anything."
+    }
+  ]
+}

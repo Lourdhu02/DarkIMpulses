@@ -1,0 +1,282 @@
+{
+  "track": "python",
+  "phase": "Phase 6 · Packaging and projects",
+  "order": 14,
+  "title": "Packaging and projects",
+  "est_hours": 4,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-pkg-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does a plain `uv init myapp` create with current uv?",
+      "options": [
+        "An application with `src/myapp/__init__.py`, a `[project.scripts]` entry and a `[build-system]` using `uv_build`",
+        "A single `main.py` and no `pyproject.toml`",
+        "A library with `py.typed` and no build system",
+        "A `setup.py` and `requirements.txt`"
+      ],
+      "answer": 0,
+      "explain": "Current uv creates a packaged application in src layout with the `uv_build` backend. `uv init --lib` adds `py.typed` for a library; `--no-package` gives the old flat `main.py` project without a build system."
+    },
+    {
+      "id": "py-pkg-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which files belong in version control for a uv project?",
+      "options": [
+        "`pyproject.toml` and `uv.lock`, but not `.venv`",
+        "`pyproject.toml`, `uv.lock` and `.venv`",
+        "Only `.venv`, so others get the same packages",
+        "Only `pyproject.toml`; the lockfile is personal"
+      ],
+      "answer": 0,
+      "explain": "The lockfile pins exact versions so every machine resolves the same environment. `.venv` is rebuilt from it with `uv sync` and is platform-specific."
+    },
+    {
+      "id": "py-pkg-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Where does `uv add --dev pytest` record the dependency?",
+      "options": [
+        "In `[dependency-groups]`, group `dev`, which `uv sync` installs by default",
+        "In `[project.dependencies]` with a `dev` marker",
+        "In `[project.optional-dependencies]`, extra `dev`",
+        "Only in `uv.lock`"
+      ],
+      "answer": 0,
+      "explain": "Dependency groups (PEP 735) are for development only and are not published with the package. The `dev` group is synced by default; `--no-dev` skips it."
+    },
+    {
+      "id": "py-pkg-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You remove a package from `pyproject.toml` by hand and run `uv sync`. What happens to the package in `.venv`?",
+      "options": [
+        "It is uninstalled: `uv sync` is exact by default",
+        "It stays; `uv sync` only adds packages",
+        "`uv sync` fails until you delete `.venv`",
+        "It stays until you run `uv lock --upgrade`"
+      ],
+      "answer": 0,
+      "explain": "`uv sync` makes the environment match the lockfile exactly; `--inexact` keeps extra packages. `uv run` also locks and syncs before running."
+    },
+    {
+      "id": "py-pkg-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why do many projects put the package in `src/pkg/` instead of `pkg/` next to `pyproject.toml`?",
+      "options": [
+        "Tests then import the installed package, not the source folder from the working directory, which catches packaging mistakes",
+        "It makes imports faster",
+        "Python cannot import packages from the project root",
+        "It is required for `[project.scripts]`"
+      ],
+      "answer": 0,
+      "explain": "With a flat layout, running from the project root puts the source folder first on `sys.path`, so tests can pass even when the built package is missing files."
+    },
+    {
+      "id": "py-pkg-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In `pyproject.toml`, `[project.scripts]` contains `textkit = \"textkit.cli:main\"`. What does installing the package do?",
+      "options": [
+        "It creates a `textkit` launcher that imports `textkit.cli` and calls `main()`, exiting with its return value",
+        "It runs `textkit/cli.py` as a script at install time",
+        "It adds `textkit.cli` to `sys.path`",
+        "It registers `main` as a pytest plugin"
+      ],
+      "answer": 0,
+      "explain": "Console-script entry points generate a small launcher (`textkit.exe` on Windows) that does `sys.exit(main())`. So `main` should return an exit code."
+    },
+    {
+      "id": "py-pkg-07",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "This file is run with `python script.py`. What does it print?\n\n```python\nimport json\n\nprint(__name__, json.__name__)\n```",
+      "options": [
+        "`__main__ json`",
+        "`json json`",
+        "`__main__ __main__`",
+        "`script json`"
+      ],
+      "answer": 0,
+      "explain": "The module run as the program is named `__main__`; imported modules get their own name. That is what `if __name__ == \"__main__\":` tests."
+    },
+    {
+      "id": "py-pkg-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`src/textkit/cli.py` contains `from .wc import count`. Running `python src/textkit/cli.py` fails with `ImportError: attempted relative import with no known parent package`. What is the right way to run it?",
+      "options": [
+        "`python -m textkit.cli` (with the package installed or on the path), or through the installed entry point",
+        "Change it to `from wc import count`",
+        "Add `sys.path.append(\"..\")` at the top of the file",
+        "Rename the file to `__init__.py`"
+      ],
+      "answer": 0,
+      "explain": "Run as a file, the module has no package, so relative imports cannot resolve. `-m` runs it as `textkit.cli` inside its package."
+    },
+    {
+      "id": "py-pkg-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which file inside a package makes `python -m textkit` work? Give the file name.",
+      "match": "exact",
+      "accept": [
+        "__main__.py"
+      ],
+      "explain": "`python -m pkg` runs `pkg/__main__.py`. It usually just calls the CLI's `main()`."
+    },
+    {
+      "id": "py-pkg-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which `uv` command installs a project's CLI into its own isolated environment and puts the command on your `PATH`, so it runs from any directory? Give the two words after `uv`.",
+      "match": "regex",
+      "accept": [
+        "^(uv )?tool install( .*)?$"
+      ],
+      "explain": "`uv tool install` creates a dedicated environment per tool and links its entry points into a bin directory on `PATH`. `uvx` runs a tool once without installing it."
+    },
+    {
+      "id": "py-pkg-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `requires-python = \">=3.14\"` in `[project]` do?",
+      "options": [
+        "Installers refuse to install the package on older Pythons, and uv resolves dependencies for 3.14+",
+        "It installs Python 3.14 automatically for every user",
+        "It is a comment for readers only",
+        "It makes the code run in 3.14 compatibility mode on older interpreters"
+      ],
+      "answer": 0,
+      "explain": "It is package metadata checked by installers and used by uv's resolver. Which interpreter uv uses locally is chosen by `.python-version` or `--python`."
+    },
+    {
+      "id": "py-pkg-12",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `load_entry_point(spec)` that resolves an entry-point string `\"package.module:attribute\"` (the attribute part may be dotted, like `\"os.path:join\"` or `\"json:JSONDecoder.decode\"`) the way an installed launcher does, using `importlib`. A spec without `:` raises `ValueError`.",
+      "starter": "def load_entry_point(spec):\n    return None\n",
+      "solution": "import importlib\n\ndef load_entry_point(spec):\n    module_name, sep, attr = spec.partition(\":\")\n    if not sep or not module_name or not attr:\n        raise ValueError(f\"bad entry point: {spec!r}\")\n    obj = importlib.import_module(module_name)\n    for part in attr.split(\".\"):\n        obj = getattr(obj, part)\n    return obj\n",
+      "setup": "def _bad(s):\n    try:\n        load_entry_point(s)\n    except ValueError:\n        return \"ValueError\"\n    return \"loaded\"\n",
+      "tests": [
+        {
+          "expr": "load_entry_point('json:dumps')({'a': 1})",
+          "expected": "{\"a\": 1}"
+        },
+        {
+          "expr": "load_entry_point('os.path:join')('a', 'b') in ('a/b', 'a\\\\b')",
+          "expected": true
+        },
+        {
+          "expr": "load_entry_point('json:JSONDecoder.decode').__name__",
+          "expected": "decode"
+        },
+        {
+          "expr": "_bad('json.dumps')",
+          "expected": "ValueError"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The launcher imports the module part, walks the attribute path with `getattr`, and calls the result. `str.partition` splits once and tells you whether the separator was present."
+    },
+    {
+      "id": "py-pkg-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `dependency_names(toml_text)` that parses a `pyproject.toml` string with `tomllib` and returns the sorted, lower-cased names from `[project].dependencies`, stripped of version specifiers, extras and markers (`\"Requests[socks]>=2.31; python_version<'3.13'\"` gives `requests`). Missing sections give `[]`.",
+      "starter": "def dependency_names(toml_text):\n    return []\n",
+      "solution": "import re\nimport tomllib\n\ndef dependency_names(toml_text):\n    data = tomllib.loads(toml_text)\n    deps = data.get(\"project\", {}).get(\"dependencies\", [])\n    return sorted(re.match(r\"\\s*([A-Za-z0-9][A-Za-z0-9._-]*)\", d).group(1).lower() for d in deps)\n",
+      "setup": "_P1 = \"\"\"\n[project]\nname = \"demo\"\ndependencies = [\n    \"rich\",\n    \"Requests[socks]>=2.31; python_version<'3.13'\",\n    \"httpx ==0.27.*\",\n]\n\"\"\"\n_P2 = \"\"\"\n[project]\nname = \"demo\"\ndependencies = [\"NumPy>=2\"]\n\n[dependency-groups]\ndev = [\"pytest\"]\n\"\"\"\n",
+      "tests": [
+        {
+          "expr": "dependency_names(_P1)",
+          "expected": [
+            "httpx",
+            "requests",
+            "rich"
+          ]
+        },
+        {
+          "expr": "dependency_names('')",
+          "expected": []
+        },
+        {
+          "expr": "dependency_names('[project]\\nname = \"x\"\\n')",
+          "expected": []
+        },
+        {
+          "expr": "dependency_names(_P2)",
+          "expected": [
+            "numpy"
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`tomllib` (3.11+) parses TOML into dicts and lists. A dependency string starts with the project name; everything after it (extras, specifiers, markers) can be cut with a regex."
+    },
+    {
+      "id": "py-pkg-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `main(argv=None)` for a CLI: it takes one or more file names and an optional `--upper` flag (argparse), prints each name (upper-cased with `--upper`) on its own line, and **returns** the exit code `0`. With no file names argparse must exit with status `2`. Do not call `sys.exit` yourself.",
+      "starter": "def main(argv=None):\n    print(argv)\n",
+      "solution": "import argparse\n\ndef main(argv=None):\n    parser = argparse.ArgumentParser(prog=\"names\")\n    parser.add_argument(\"files\", nargs=\"+\")\n    parser.add_argument(\"--upper\", action=\"store_true\")\n    args = parser.parse_args(argv)\n    for name in args.files:\n        print(name.upper() if args.upper else name)\n    return 0\n",
+      "setup": "import io\nfrom contextlib import redirect_stdout, redirect_stderr\n\ndef _run(argv):\n    buf = io.StringIO()\n    try:\n        with redirect_stdout(buf), redirect_stderr(io.StringIO()):\n            code = main(argv)\n    except SystemExit as e:\n        code = e.code\n    return [code, buf.getvalue()]\n",
+      "tests": [
+        {
+          "expr": "_run(['a.txt', 'b.txt'])",
+          "expected": [
+            0,
+            "a.txt\nb.txt\n"
+          ]
+        },
+        {
+          "expr": "_run(['--upper', 'x'])",
+          "expected": [
+            0,
+            "X\n"
+          ]
+        },
+        {
+          "expr": "_run([])",
+          "expected": [
+            2,
+            ""
+          ]
+        },
+        {
+          "expr": "_run(['x', '--upper'])",
+          "expected": [
+            0,
+            "X\n"
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Taking `argv` as a parameter makes `main` testable; `parse_args(None)` falls back to `sys.argv[1:]`. On a usage error argparse raises `SystemExit(2)`. The entry-point launcher turns the returned `0` into the process exit code."
+    },
+    {
+      "id": "py-pkg-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Walk through turning a folder of scripts into a tool you can run as `textkit` from any directory with uv. Name the files and commands involved and what each step does.",
+      "model_answer": "Create the project with `uv init` (src layout: `src/textkit/__init__.py`, a `pyproject.toml` with `[project]` metadata, `requires-python` and a `uv_build` `[build-system]`). Move the code into modules under `src/textkit/`, using absolute or package-relative imports, and give the CLI a `main(argv=None) -> int`. Declare `[project.scripts] textkit = \"textkit.cli:main\"` and optionally a `__main__.py` for `python -m textkit`. Add runtime dependencies with `uv add` and dev tools with `uv add --dev`; commit `pyproject.toml` and `uv.lock`, not `.venv`. Run and test inside the project with `uv run textkit ...` and `uv run pytest`. `uv build` writes an sdist and a wheel to `dist/`. `uv tool install .` (or the wheel) installs it into an isolated environment and puts the `textkit` launcher on `PATH`.",
+      "rubric": [
+        "`uv init` with src layout and `pyproject.toml`",
+        "A `main()` function referenced by `[project.scripts]`",
+        "Dependencies through `uv add`/`uv add --dev`; lockfile committed",
+        "`uv run` for running and testing inside the project",
+        "`uv build` produces a wheel (and sdist) in `dist/`",
+        "`uv tool install` puts the command on `PATH`"
+      ],
+      "explain": "Package once, run anywhere."
+    }
+  ]
+}

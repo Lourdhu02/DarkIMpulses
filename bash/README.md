@@ -55,4 +55,14 @@ Mental model  →  Commands  →  Recipes  →  Gotchas  →  Drills
 2. Predict the output before pressing Enter.
 3. Use `man <command>` or `<command> --help` before searching the web.
 4. Try each drill before you open its answer.
-5. One file a week at 1 hour a day is a good pace.
+5. Two files a week at 1 hour a day: follow [PLAN.md](PLAN.md).
+
+## Course
+
+| File | What it is |
+|---|---|
+| [PLAN.md](PLAN.md) | The 9-week schedule, the daily hour, the progress checklist |
+| [CAPSTONES.md](CAPSTONES.md) | Eight weekly projects with acceptance checks |
+| [cheatsheet.md](cheatsheet.md) | An empty sheet you fill in from memory |
+| [review.csv](review.csv) | The spaced-repetition queue |
+| `../quiz/banks/bash/` | One quiz per file; a file is done when its quiz is passed |

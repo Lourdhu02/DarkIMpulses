@@ -1,0 +1,294 @@
+{
+ "track": "system-design",
+ "phase": "Phase 1 · Building blocks",
+ "order": 5,
+ "title": "Partitioning and consistent hashing",
+ "est_hours": 6,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-part-01",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Keys are placed with `hash(key) % n`. The cluster grows from 10 to 11 nodes. With a uniform hash,\nwhat percentage of keys change node? Answer to one decimal place.",
+   "match": "number",
+   "accept": [
+    90.9
+   ],
+   "tol": 0.5,
+   "explain": "A key stays only if hash mod 10 equals hash mod 11, which happens for 10 of every 110 hash values, 1/11 of keys. So 10/11 ≈ 90.9% move. Almost every key moving means a full reshuffle and cold caches."
+  },
+  {
+   "id": "sd-part-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "The same cluster uses a consistent hash ring with many virtual nodes per node. Going from 10 to 11\nequal nodes, about what percentage of keys move? Answer to one decimal place.",
+   "match": "number",
+   "accept": [
+    9.1
+   ],
+   "tol": 0.5,
+   "explain": "The new node takes its fair share, 1/11 ≈ 9.1% of keys, and only those move, all of them to the new node. Keys never move between two old nodes."
+  },
+  {
+   "id": "sd-part-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does a consistent hash ring give each physical node many virtual nodes?",
+   "options": [
+    "To even out the load, and so that a joining or leaving node shares its keys with many nodes instead of one neighbour",
+    "To store more replicas of each key",
+    "To make lookups O(1)",
+    "Because hash functions only work on short strings"
+   ],
+   "answer": 0,
+   "explain": "With one position per node, arc lengths vary a lot, so load is uneven, and a removed node dumps all its keys on one neighbour. Many positions per node average out the arcs and spread movement. Weights are easy too: give a bigger node more vnodes."
+  },
+  {
+   "id": "sd-part-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Events are partitioned by timestamp ranges. What is the typical problem, and the usual fix?",
+   "options": [
+    "All current writes hit the partition holding \"now\"; prefix the key with something spread out, such as a sensor id, before the time",
+    "Range scans by time become impossible",
+    "Hash partitioning would make time-range scans faster",
+    "Timestamps cannot be compared across partitions"
+   ],
+   "answer": 0,
+   "explain": "Range partitioning keeps scans efficient but a monotonically increasing key creates a moving hot spot. A compound key (sensor_id, timestamp) spreads writes while keeping each sensor's range scan local."
+  },
+  {
+   "id": "sd-part-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "One celebrity's post gets 20% of all reads on a 100-shard store. Which mitigation fits best?",
+   "options": [
+    "Cache the hot key in many places (local caches or replicas of that key), and split it with key suffixes if writes are hot too",
+    "Add 100 more shards",
+    "Switch from hash to range partitioning",
+    "Move the post to the shard with the fewest keys"
+   ],
+   "answer": 0,
+   "explain": "More shards do not help: one key lives on one shard. Hot keys need replication of that key (read side) or splitting into sub-keys merged on read (write side, such as counters)."
+  },
+  {
+   "id": "sd-part-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A store holds 10 TB of data with replication factor 3. Each node has 2 TB of usable disk and must\nstay at most 70% full. How many nodes do you need at least?",
+   "match": "number",
+   "accept": [
+    22
+   ],
+   "tol": 0,
+   "explain": "Raw data: 10 × 3 = 30 TB. Usable per node at 70%: 1.4 TB. 30 / 1.4 ≈ 21.4, so 22 nodes. Headroom covers growth, compaction space and rebuilding a failed node."
+  },
+  {
+   "id": "sd-part-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A database creates 1,000 partitions up front and spreads them over 10 nodes. When an 11th node\njoins, what happens?",
+   "options": [
+    "Some whole partitions move to the new node; keys never change partition, so nothing is re-hashed",
+    "Every key is re-hashed into 1,100 partitions",
+    "The new node only receives new writes",
+    "The partitions are split in half"
+   ],
+   "answer": 0,
+   "explain": "A fixed number of partitions decouples key → partition (never changes) from partition → node (changes on rebalance). Moving whole partitions is simple and bounded. The catch is choosing the count: too few limits growth, too many costs overhead."
+  },
+  {
+   "id": "sd-part-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Jump consistent hash needs no memory for a ring and spreads keys evenly. What does it not support\nwell?",
+   "options": [
+    "Removing an arbitrary node from the middle; buckets are numbered and only the last can be removed cleanly",
+    "Adding a node",
+    "Uniform load",
+    "Deterministic results across processes"
+   ],
+   "answer": 0,
+   "explain": "Jump hash maps a key to a bucket number 0 to n-1. Growing or shrinking at the end moves the minimum keys, but losing bucket 3 of 10 has no clean answer, so it suits sharded storage with replicas per bucket rather than caches whose nodes come and go."
+  },
+  {
+   "id": "sd-part-09",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "A query fans out to 50 shards and waits for all of them. Each shard independently exceeds its own\np99 latency on 1% of requests. On what percentage of queries is at least one shard slower than its\np99? Answer to one decimal place.",
+   "match": "number",
+   "accept": [
+    39.5
+   ],
+   "tol": 0.2,
+   "explain": "1 - 0.99^50 ≈ 39.5%. Fan-out turns a rare tail into the common case, which is why scatter-gather queries need hedged requests, timeouts with partial results, or a partition key that avoids fan-out."
+  },
+  {
+   "id": "sd-part-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A chat service stores messages in a partitioned store. Which partition key keeps the most common\nquery, \"latest messages in this chat\", on one partition?",
+   "options": [
+    "The chat id, with the message sequence number as the sort key",
+    "The message id",
+    "The sender's user id",
+    "The timestamp"
+   ],
+   "answer": 0,
+   "explain": "Reading a conversation must hit one partition in order. Partitioning by chat id and sorting by sequence does that; message id or sender would scatter one chat across partitions."
+  },
+  {
+   "id": "sd-part-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How does a client find which node owns a key in a partitioned store?",
+   "options": [
+    "Any of: ask any node and be forwarded, go through a routing tier, or keep the partition map in the client; the map itself comes from a coordination service or gossip",
+    "It must broadcast every request to every node",
+    "It hashes the key and divides by the number of clients",
+    "It reads the key from every replica and keeps the newest"
+   ],
+   "answer": 0,
+   "explain": "All three routing styles exist (Cassandra forwards via any node, others use a proxy tier, smart clients cache the map). What matters is that the partition map has one source of truth, such as ZooKeeper, etcd or gossip, and that stale maps are corrected."
+  },
+  {
+   "id": "sd-part-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A ring is given as a sorted list `positions` and a parallel list `owners` (`owners[i]` owns\n`positions[i]`). Write `ring_lookup(positions, owners, key_hash)`: the owner of the first position\nat or after `key_hash`, wrapping to the first position when `key_hash` is past the last one.\nReturn `None` for an empty ring. Lookups must be O(log n).\n\nExample: `ring_lookup([10, 50, 90], ['a', 'b', 'c'], 51)` is `'c'`.",
+   "starter": "def ring_lookup(positions, owners, key_hash):\n    pass\n",
+   "solution": "import bisect\n\ndef ring_lookup(positions, owners, key_hash):\n    if not positions:\n        return None\n    i = bisect.bisect_left(positions, key_hash)\n    if i == len(positions):\n        i = 0\n    return owners[i]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "ring_lookup([10, 50, 90], ['a', 'b', 'c'], 51)",
+     "expected": "c"
+    },
+    {
+     "expr": "ring_lookup([10, 50, 90], ['a', 'b', 'c'], 50)",
+     "expected": "b"
+    },
+    {
+     "expr": "ring_lookup([10, 50, 90], ['a', 'b', 'c'], 91)",
+     "expected": "a"
+    },
+    {
+     "expr": "ring_lookup([10, 50, 90], ['a', 'b', 'c'], 0)",
+     "expected": "a"
+    },
+    {
+     "expr": "ring_lookup([], [], 5)",
+     "expected": null
+    },
+    {
+     "expr": "ring_lookup([7], ['solo'], 100)",
+     "expected": "solo"
+    },
+    {
+     "expr": "ring_lookup(list(range(0, 2_000_000, 2)), [i % 7 for i in range(1_000_000)], 1_999_999)",
+     "expected": 0
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`bisect_left` finds the first position >= key_hash in O(log n). Past the end, the ring wraps to index 0. Using `bisect_right` would send a key that hashes exactly onto a position to the next node instead."
+  },
+  {
+   "id": "sd-part-13",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write the class `Ring(nodes, vnodes=100)`, a consistent hash ring. Use the provided `h(s)` (an\ninteger hash of a string). Node `n` gets positions `h(f\"{n}#{i}\")` for `i` in `range(vnodes)`.\n`node_for(key)` returns the owner of the first position at or after `h(key)`, wrapping around;\nequal positions are ordered by node name. Also `add(node)` and `remove(node)`. `node_for` on an\nempty ring raises `LookupError`.",
+   "starter": "class Ring:\n    pass\n",
+   "solution": "import bisect\n\nclass Ring:\n    def __init__(self, nodes, vnodes=100):\n        self.vnodes = vnodes\n        self.points = []\n        for n in nodes:\n            self.add(n)\n\n    def add(self, node):\n        for i in range(self.vnodes):\n            bisect.insort(self.points, (h(f'{node}#{i}'), node))\n\n    def remove(self, node):\n        self.points = [p for p in self.points if p[1] != node]\n\n    def node_for(self, key):\n        if not self.points:\n            raise LookupError('empty ring')\n        i = bisect.bisect_left(self.points, (h(key), ''))\n        if i == len(self.points):\n            i = 0\n        return self.points[i][1]\n",
+   "setup": "import hashlib\n\ndef h(s):\n    return int(hashlib.md5(s.encode()).hexdigest()[:16], 16)\n\ndef err(f):\n    try:\n        f()\n        return 'no error'\n    except Exception as e:\n        return type(e).__name__\n\nKEYS = [f'key-{i}' for i in range(5000)]\n\ndef grow_check():\n    r = Ring([f'n{i}' for i in range(10)], 100)\n    before = {k: r.node_for(k) for k in KEYS}\n    r.add('n10')\n    moved = [k for k in KEYS if r.node_for(k) != before[k]]\n    return [all(r.node_for(k) == 'n10' for k in moved), 0.04 < len(moved) / len(KEYS) < 0.16]\n\ndef shrink_check():\n    r = Ring([f'n{i}' for i in range(10)], 100)\n    before = {k: r.node_for(k) for k in KEYS}\n    r.remove('n3')\n    changed = [k for k in KEYS if r.node_for(k) != before[k]]\n    return [all(before[k] == 'n3' for k in changed), len(changed) == sum(v == 'n3' for v in before.values())]\n",
+   "tests": [
+    {
+     "expr": "[Ring(['a', 'b', 'c'], 50).node_for(k) for k in ['k1', 'k4', 'k5', 'user:1', 'user:42', '']]",
+     "expected": [
+      "b",
+      "a",
+      "c",
+      "a",
+      "b",
+      "b"
+     ]
+    },
+    {
+     "expr": "Ring(['c', 'a', 'b'], 50).node_for('user:42') == Ring(['a', 'b', 'c'], 50).node_for('user:42')",
+     "expected": true
+    },
+    {
+     "expr": "grow_check()",
+     "expected": [
+      true,
+      true
+     ]
+    },
+    {
+     "expr": "shrink_check()",
+     "expected": [
+      true,
+      true
+     ]
+    },
+    {
+     "expr": "err(lambda: Ring([], 10).node_for('x'))",
+     "expected": "LookupError"
+    },
+    {
+     "expr": "Ring(['only'], 3).node_for('anything')",
+     "expected": "only"
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Store (position, node) pairs sorted; a lookup is a binary search for the key's hash. Adding a node inserts its points, so only keys whose next point is now a new one move, and they move to the new node. Removing a node hands each of its arcs to the next point, which is why both operations move about 1/n of keys."
+  },
+  {
+   "id": "sd-part-14",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain why `hash(key) % n` moves almost every key when `n` changes, and why a consistent hash\nring moves only about `1/n` of them.",
+   "model_answer": "With modulo, a key's node depends on n itself: changing n changes hash mod n for almost every hash value. Going from n to n + 1 a key keeps its node only when hash mod n equals hash mod (n + 1), which is about 1/(n + 1) of keys, so about n/(n + 1) move, nearly all, and between old nodes. On a ring, node positions and key positions are both fixed by hashing, independent of n. A key belongs to the next node position clockwise. Adding a node inserts new positions; only keys in the arcs just before those positions change owner, and they all move to the new node. With even spacing (virtual nodes) the new node takes about 1/(n + 1) of the ring, so that fraction moves; removing a node moves only its own keys to its successors.",
+   "rubric": [
+    "Modulo: the owner depends on n, so changing n changes it for most keys",
+    "Quantifies: about n/(n+1) move, including between old nodes",
+    "Ring: node and key positions do not depend on n; a key goes to the next node clockwise",
+    "Adding a node only takes keys in the arcs before its positions, all moving to it: about 1/n",
+    "Virtual nodes make that share even"
+   ],
+   "explain": "One sentence version: modulo re-deals the whole deck when the table changes size; a ring only hands the new player a share of cards."
+  },
+  {
+   "id": "sd-part-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A multi-tenant SaaS stores an `events` table, about 5 billion rows a month. Queries are almost\nalways \"events of tenant T in a time range\". Tenants vary in size by 10,000×. Choose a partition\nkey and explain how you handle the largest tenants.",
+   "model_answer": "Partition by tenant_id (hashed), with (tenant_id, event_time) as the sort or clustering key, so the main query hits one partition and reads a contiguous range. Hashing tenant ids spreads small tenants evenly. The problem is skew: a huge tenant would make one partition too big and hot. Fix: for tenants above a size threshold, add a bucket component, such as (tenant_id, bucket) where bucket is a hash of the event id mod k or a time bucket, and query all k buckets of that tenant in parallel and merge; or move the largest tenants to dedicated partitions or clusters. Keep a tenant → layout map so routing knows k. Also time-bucket for retention (drop old partitions cheaply). Monitor partition sizes and per-tenant load to re-split before limits are hit.",
+   "rubric": [
+    "Tenant id as partition key so the common query touches one partition",
+    "Time as the sort/clustering key so ranges are contiguous",
+    "Recognises skew: one large tenant creates a hot, oversized partition",
+    "Splits large tenants into k buckets (or dedicated partitions) and fans out within the tenant",
+    "Retention/time bucketing and monitoring of partition sizes"
+   ],
+   "explain": "The partition key follows the dominant query, and skew handling follows the data's real distribution."
+  },
+  {
+   "id": "sd-part-16",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What is the main cost of partitioning data that used to live on one database?",
+   "options": [
+    "Queries and transactions that span partitions become slower and harder (fan-out, no simple cross-partition joins or atomic writes)",
+    "Writes become slower on every partition",
+    "Each partition must hold a full copy of the data",
+    "Indexes are no longer possible"
+   ],
+   "answer": 0,
+   "explain": "Partitioning scales storage and write throughput, but every operation that crosses partitions now needs fan-out, distributed transactions or denormalisation. That is why the partition key is chosen to keep the common operations inside one partition."
+  }
+ ]
+}

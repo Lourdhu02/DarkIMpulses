@@ -1,0 +1,510 @@
+{
+  "track": "ai",
+  "phase": "Phase 1 · Classic ML",
+  "order": 10,
+  "title": "k-means, PCA, nearest neighbours and the curse of dimensionality",
+  "est_hours": 12,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p1-un-01",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "One-dimensional k-means with points `1, 2, 9, 10` and initial centres `0` and `5`. After one assignment step and one update step, what is the inertia (sum of squared distances to the assigned centre)?",
+      "match": "number",
+      "accept": [
+        1.0
+      ],
+      "tol": 0.001,
+      "explain": "Assignment: 1 and 2 are nearer 0 (2 is at distance 2 from 0 and 3 from 5); 9 and 10 are nearer 5. Update: centres 1.5 and 9.5. Each point is 0.5 from its centre: 4 · 0.25 = 1."
+    },
+    {
+      "id": "ai-p1-un-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "k-means++ on the points `0, 1, 3` has picked `0` as the first centre. What is the probability that `3` is picked as the second centre?",
+      "match": "number",
+      "accept": [
+        0.9
+      ],
+      "tol": 0.001,
+      "explain": "The next centre is sampled with probability proportional to the squared distance to the nearest chosen centre: 0, 1 and 9. So 9 / 10 = 0.9. Using plain distance would give 0.75."
+    },
+    {
+      "id": "ai-p1-un-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "The centred data matrix has singular values 6 and 2. What fraction of the variance does the first principal component explain?",
+      "match": "number",
+      "accept": [
+        0.9
+      ],
+      "tol": 0.001,
+      "explain": "Variance along a component is proportional to the squared singular value: 36 / (36 + 4) = 0.9. Using the singular values themselves gives 0.75, the usual mistake."
+    },
+    {
+      "id": "ai-p1-un-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "The centred data matrix of 10 samples has largest singular value 6. What is the explained variance of the first principal component, using n − 1 degrees of freedom?",
+      "match": "number",
+      "accept": [
+        4.0
+      ],
+      "tol": 0.001,
+      "explain": "The covariance is XᵀX / (n − 1), so its eigenvalues are σ² / (n − 1) = 36 / 9 = 4."
+    },
+    {
+      "id": "ai-p1-un-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Two-dimensional data has covariance matrix `[[2, 1], [1, 2]]`. What fraction of the total variance lies along the first principal component?",
+      "match": "number",
+      "accept": [
+        0.75
+      ],
+      "tol": 0.001,
+      "explain": "The eigenvalues are 3 and 1 (eigenvectors (1, 1)/√2 and (1, −1)/√2). The first component captures 3 / 4 = 0.75; the total variance is the trace, 4."
+    },
+    {
+      "id": "ai-p1-un-06",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Points are uniform in the unit cube in 10 dimensions. What edge length must a sub-cube have to contain 10% of the points? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.794328
+      ],
+      "tol": 0.002,
+      "explain": "Volume = edge¹⁰ = 0.1, so edge = 0.1^(1/10) ≈ 0.794. A 'local' neighbourhood holding a tenth of the data spans about 80% of the range of every feature: in high dimensions neighbours are not near."
+    },
+    {
+      "id": "ai-p1-un-07",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which statement about Lloyd's k-means algorithm is correct?",
+      "options": [
+        "It converges to the global minimum of the inertia for any initial centres",
+        "Neither the assignment step nor the update step can increase the inertia, so it converges, but only to a local minimum that depends on the initial centres",
+        "The update step can increase the inertia, so a learning rate is needed",
+        "It may cycle forever between two assignments with different inertia"
+      ],
+      "answer": 1,
+      "explain": "Assigning each point to its nearest centre minimises inertia for fixed centres; moving each centre to the mean of its points minimises it for fixed assignments. Inertia is bounded below and the number of assignments is finite, so the algorithm stops. The objective is non-convex, hence several restarts and k-means++ seeding."
+    },
+    {
+      "id": "ai-p1-un-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why can the number of clusters `k` not be chosen by minimising the inertia?",
+      "options": [
+        "Inertia never increases as k grows and reaches 0 at k = n, so the minimum is always the largest k",
+        "Inertia is not defined for k > 2",
+        "Inertia increases with k, so the minimum is always k = 1",
+        "Inertia depends on the order of the data"
+      ],
+      "answer": 0,
+      "explain": "An extra centre can only reduce distances. The elbow heuristic looks for where the decrease flattens; other criteria (silhouette, gap statistic, held-out likelihood) add a penalty or a reference."
+    },
+    {
+      "id": "ai-p1-un-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "One feature is measured in metres (range 0–2) and another in grams (range 0–5000). What does k-means do on the raw data?",
+      "options": [
+        "It clusters almost entirely by the grams feature, because Euclidean distance is dominated by the feature with the larger scale",
+        "It is unaffected: k-means is invariant to rescaling features",
+        "It clusters almost entirely by the metres feature, because small ranges are denser",
+        "It fails to converge"
+      ],
+      "answer": 0,
+      "explain": "Squared Euclidean distance sums squared differences per feature, so a feature with 2500 times the range contributes millions of times more. Standardise first. The same applies to kNN and PCA, and not to trees."
+    },
+    {
+      "id": "ai-p1-un-10",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "The principal components of a dataset are which vectors?",
+      "options": [
+        "Left singular vectors of the uncentred data matrix, ordered by increasing singular value",
+        "The columns of the data matrix with the largest variance",
+        "Eigenvectors of the Gram matrix XXᵀ, one per feature",
+        "Eigenvectors of the covariance matrix, equivalently right singular vectors of the centred data matrix, ordered by decreasing variance"
+      ],
+      "answer": 3,
+      "explain": "With centred X = UΣVᵀ, the covariance XᵀX / (n − 1) = V (Σ² / (n − 1)) Vᵀ. The rows of Vᵀ are the directions in feature space; the projections XV = UΣ are the scores."
+    },
+    {
+      "id": "ai-p1-un-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "PCA is run on data whose mean is far from the origin, and the data is not centred first. What is the first 'component' close to?",
+      "options": [
+        "The direction of largest variance, as usual",
+        "The direction of smallest variance",
+        "The direction from the origin to the data mean",
+        "A random direction that changes on every run"
+      ],
+      "answer": 2,
+      "explain": "The SVD of uncentred data maximises the second moment E[(vᵀx)²] = variance + (vᵀμ)², not the variance. When ‖μ‖ is large the mean term dominates, so the first singular vector points at the mean and says nothing about the spread."
+    },
+    {
+      "id": "ai-p1-un-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How does `k` affect a k-nearest-neighbours classifier?",
+      "options": [
+        "k = 1 has the highest bias; a larger k lowers bias and raises variance",
+        "k has no effect on training error, only on prediction speed",
+        "A larger k always improves test accuracy until k = n",
+        "k = 1 has zero training error and high variance; a larger k smooths the decision boundary and raises bias"
+      ],
+      "answer": 3,
+      "explain": "With k = 1 every training point is its own nearest neighbour (if there are no duplicates with different labels), and the boundary follows every noisy point. Averaging over more neighbours reduces variance; at k = n the classifier predicts the majority class everywhere."
+    },
+    {
+      "id": "ai-p1-un-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "For 1000 uniform random points in the unit cube, how does the ratio (distance to nearest neighbour) / (distance to farthest point) behave as the dimension grows from 2 to 1000?",
+      "options": [
+        "It rises toward 1: all distances concentrate around the same value",
+        "It falls toward 0: the nearest neighbour gets relatively closer",
+        "It stays about constant, because distances scale uniformly",
+        "It oscillates with the parity of the dimension"
+      ],
+      "answer": 0,
+      "explain": "A squared distance is a sum of d independent terms, so its mean grows like d while its standard deviation grows like √d: the relative spread shrinks like 1/√d. Nearest and farthest become nearly equidistant, so 'nearest' carries little information unless the data lies near a low-dimensional structure."
+    },
+    {
+      "id": "ai-p1-un-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `assign(points, centres)` returning, for each point (a list of floats), the index of the nearest centre by squared Euclidean distance. Ties go to the lowest index.",
+      "starter": "def assign(points, centres):\n    pass\n",
+      "solution": "def assign(points, centres):\n    labels = []\n    for p in points:\n        best, best_d = 0, None\n        for j, c in enumerate(centres):\n            d = sum((a - b) ** 2 for a, b in zip(p, c))\n            if best_d is None or d < best_d:\n                best, best_d = j, d\n        labels.append(best)\n    return labels\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "assign([[1.0], [2.0], [9.0], [10.0]], [[0.0], [5.0]])",
+          "expected": [
+            0,
+            0,
+            1,
+            1
+          ]
+        },
+        {
+          "expr": "assign([[0.0, 0.0], [3.0, 4.0], [10.0, 10.0]], [[0.0, 1.0], [9.0, 9.0]])",
+          "expected": [
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "expr": "assign([[2.5]], [[0.0], [5.0]])",
+          "expected": [
+            0
+          ]
+        },
+        {
+          "expr": "assign([], [[1.0]])",
+          "expected": []
+        },
+        {
+          "expr": "assign([[1.0, 1.0]], [[1.0, 1.0], [1.0, 1.0]])",
+          "expected": [
+            0
+          ]
+        },
+        {
+          "expr": "assign([[-1.0, 2.0], [4.0, -3.0], [0.5, 0.5]], [[0.0, 0.0], [5.0, -5.0], [-2.0, 3.0]])",
+          "expected": [
+            2,
+            1,
+            0
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "For each point, compute the squared distance to every centre and keep the first minimum. Comparing with strict `<` keeps the lowest index on a tie. The square root is unnecessary: it does not change which distance is smallest."
+    },
+    {
+      "id": "ai-p1-un-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `kmeans(points, centres, max_iter=100)`: Lloyd's algorithm from the given initial centres. Each iteration assigns every point to its nearest centre (ties to the lowest index), then moves each centre to the mean of its points; a centre with no points stays where it is. Stop when the assignment does not change or after `max_iter` iterations. Return `(centres, labels)`. Do not modify the inputs.",
+      "starter": "def kmeans(points, centres, max_iter=100):\n    pass\n",
+      "solution": "def kmeans(points, centres, max_iter=100):\n    centres = [list(c) for c in centres]\n    labels = None\n    for _ in range(max_iter):\n        new = []\n        for p in points:\n            ds = [sum((a - b) ** 2 for a, b in zip(p, c)) for c in centres]\n            new.append(ds.index(min(ds)))\n        if new == labels:\n            break\n        labels = new\n        for j in range(len(centres)):\n            members = [p for p, l in zip(points, labels) if l == j]\n            if members:\n                centres[j] = [sum(col) / len(members) for col in zip(*members)]\n    return centres, labels\n",
+      "setup": "def inputs_kept():\n    pts = [[1.0], [5.0]]\n    cs = [[0.0], [1.0]]\n    kmeans(pts, cs)\n    return pts == [[1.0], [5.0]] and cs == [[0.0], [1.0]]\n",
+      "tests": [
+        {
+          "expr": "kmeans([[1.0], [2.0], [9.0], [10.0]], [[0.0], [5.0]])",
+          "expected": [
+            [
+              [
+                1.5
+              ],
+              [
+                9.5
+              ]
+            ],
+            [
+              0,
+              0,
+              1,
+              1
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "kmeans([[0.0, 0.0], [0.0, 1.0], [10.0, 10.0], [10.0, 11.0]], [[0.0, 0.0], [1.0, 1.0]])",
+          "expected": [
+            [
+              [
+                0.0,
+                0.5
+              ],
+              [
+                10.0,
+                10.5
+              ]
+            ],
+            [
+              0,
+              0,
+              1,
+              1
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "kmeans([[1.0], [2.0], [3.0]], [[2.0], [100.0]])",
+          "expected": [
+            [
+              [
+                2.0
+              ],
+              [
+                100.0
+              ]
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "kmeans([[1.0], [2.0], [9.0], [10.0]], [[0.0], [5.0]], max_iter=1)",
+          "expected": [
+            [
+              [
+                1.5
+              ],
+              [
+                9.5
+              ]
+            ],
+            [
+              0,
+              0,
+              1,
+              1
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "kmeans([[0.0], [4.0], [5.0], [9.0]], [[0.0], [9.0]])",
+          "expected": [
+            [
+              [
+                2.0
+              ],
+              [
+                7.0
+              ]
+            ],
+            [
+              0,
+              0,
+              1,
+              1
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "kmeans([[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]], [[1.0, 1.0], [2.0, 2.0], [3.0, 3.0]])",
+          "expected": [
+            [
+              [
+                1.0,
+                1.0
+              ],
+              [
+                2.0,
+                2.0
+              ],
+              [
+                3.0,
+                3.0
+              ]
+            ],
+            [
+              0,
+              1,
+              2
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "inputs_kept()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Alternate the two steps until the labels repeat. The second test needs two iterations: the first assignment puts three points in one cluster. The third has a centre that never receives a point; keeping it in place avoids dividing by zero."
+    },
+    {
+      "id": "ai-p1-un-16",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `pca_direction(points)` for a list of 2-D points `[x, y]`. Return the first principal component as a unit vector `[vx, vy]`, using the closed form for a 2 × 2 symmetric matrix. Fix the sign so that `vx > 0`, or `vy > 0` when `vx` is 0 (treat |vx| < 1e-12 as 0). The tests use data with a unique first component.",
+      "starter": "def pca_direction(points):\n    pass\n",
+      "solution": "import math\n\ndef pca_direction(points):\n    n = len(points)\n    mx = sum(p[0] for p in points) / n\n    my = sum(p[1] for p in points) / n\n    sxx = sum((p[0] - mx) ** 2 for p in points)\n    syy = sum((p[1] - my) ** 2 for p in points)\n    sxy = sum((p[0] - mx) * (p[1] - my) for p in points)\n    theta = 0.5 * math.atan2(2 * sxy, sxx - syy)\n    vx, vy = math.cos(theta), math.sin(theta)\n    if abs(vx) < 1e-12:\n        vx, vy = 0.0, abs(vy)\n    elif vx < 0:\n        vx, vy = -vx, -vy\n    return [vx, vy]\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "pca_direction([[0, 0], [1, 1], [2, 2]])",
+          "expected": [
+            0.7071067811865476,
+            0.7071067811865476
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "pca_direction([[0, 0], [1, -1], [2, -2]])",
+          "expected": [
+            0.7071067811865476,
+            -0.7071067811865476
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "pca_direction([[1, 5], [2, 5], [7, 5]])",
+          "expected": [
+            1.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "pca_direction([[3, 0], [3, 4], [3, 10]])",
+          "expected": [
+            0.0,
+            1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "pca_direction([[100, 100], [101, 100.5], [102, 101], [103, 101.5]])",
+          "expected": [
+            0.8944271909999159,
+            0.4472135954999579
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "pca_direction([[2.5, 2.4], [0.5, 0.7], [2.2, 2.9], [1.9, 2.2], [3.1, 3.0], [2.3, 2.7], [2.0, 1.6], [1.0, 1.1], [1.5, 1.6], [1.1, 0.9]])",
+          "expected": [
+            0.6778733985280117,
+            0.7351786555444081
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "pca_direction([[0, 0], [2, 1], [4, 0], [6, 1]])",
+          "expected": [
+            0.9946229901291115,
+            0.10356209493161815
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Centre the data, form the scatter entries sxx, syy, sxy, and rotate by θ = ½·atan2(2·sxy, sxx − syy), the angle that diagonalises a symmetric 2 × 2 matrix with the larger eigenvalue first. The test with points near (100, 100) fails without centring. A component is defined only up to sign, hence the convention."
+    },
+    {
+      "id": "ai-p1-un-17",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `knn_predict(X, y, q, k)`: classify the query point `q` by majority vote among its `k` nearest training points (Euclidean distance; equal distances keep training order). On a tied vote return the smallest label. Raise `ValueError` if `k` exceeds the number of training points.",
+      "starter": "def knn_predict(X, y, q, k):\n    pass\n",
+      "solution": "def knn_predict(X, y, q, k):\n    if k > len(X):\n        raise ValueError(\"k larger than the training set\")\n    order = sorted(range(len(X)), key=lambda i: sum((a - b) ** 2 for a, b in zip(X[i], q)))\n    votes = {}\n    for i in order[:k]:\n        votes[y[i]] = votes.get(y[i], 0) + 1\n    top = max(votes.values())\n    return min(label for label, v in votes.items() if v == top)\n",
+      "setup": "KX = [[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [5.0, 5.0], [5.0, 6.0], [6.0, 5.0]]\nKY = [0, 0, 1, 1, 1, 0]\n\ndef too_big():\n    try:\n        knn_predict(KX, KY, [0.0, 0.0], 7)\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "knn_predict(KX, KY, [0.1, 0.1], 1)",
+          "expected": 0
+        },
+        {
+          "expr": "knn_predict(KX, KY, [0.1, 0.1], 3)",
+          "expected": 0
+        },
+        {
+          "expr": "knn_predict(KX, KY, [5.0, 5.2], 3)",
+          "expected": 1
+        },
+        {
+          "expr": "knn_predict(KX, KY, [2.5, 2.5], 6)",
+          "expected": 0
+        },
+        {
+          "expr": "knn_predict(KX, KY, [2.5, 2.5], 5)",
+          "expected": 1
+        },
+        {
+          "expr": "knn_predict([[0.0], [2.0]], [1, 0], [1.0], 1)",
+          "expected": 1
+        },
+        {
+          "expr": "knn_predict([[0.0], [1.0], [2.0]], ['b', 'a', 'b'], [1.0], 2)",
+          "expected": "a"
+        },
+        {
+          "expr": "too_big()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Sort the training indices by distance (Python's sort is stable, so equal distances keep training order), take k, count labels, and break vote ties toward the smallest label. There is no training step: all the cost is at query time, O(n·d) per query for brute force."
+    },
+    {
+      "id": "ai-p1-un-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Derive why the direction that maximises the variance of the projected data is the eigenvector of the covariance matrix with the largest eigenvalue, and what the variance along it is.",
+      "model_answer": "Centre the data so its mean is zero and let S = XᵀX / (n − 1) be the covariance matrix. Projecting each point onto a unit vector v gives the scalars Xv, whose variance is vᵀSv. We want to maximise vᵀSv subject to vᵀv = 1; without the constraint the objective could be made arbitrarily large by scaling v. Form the Lagrangian L = vᵀSv − λ(vᵀv − 1). Setting its gradient to zero gives 2Sv − 2λv = 0, that is Sv = λv: every stationary point is an eigenvector of S. At such a point the objective is vᵀSv = λ vᵀv = λ, so the variance along an eigenvector equals its eigenvalue and the maximum is attained by the eigenvector with the largest eigenvalue. S is symmetric positive semi-definite, so its eigenvalues are real and non-negative and its eigenvectors can be chosen orthonormal. Repeating the argument with the extra constraint of orthogonality to the directions already found gives the remaining eigenvectors in decreasing order of eigenvalue. The total variance is the trace of S, the sum of eigenvalues, so the explained variance ratio of a component is its eigenvalue over that sum. In practice the same vectors come from the SVD of the centred X, with eigenvalue σ² / (n − 1).",
+      "rubric": [
+        "After centring, the variance of the projection onto a unit vector v is vᵀSv with S the covariance matrix",
+        "Maximise vᵀSv subject to vᵀv = 1 (a Lagrange multiplier λ)",
+        "Stationarity gives Sv = λv, so candidates are eigenvectors",
+        "The objective at an eigenvector equals its eigenvalue, so the largest eigenvalue wins",
+        "Later components repeat this under orthogonality constraints; S symmetric PSD gives real non-negative eigenvalues and orthogonal eigenvectors",
+        "Explained variance ratio = eigenvalue / trace; equivalently σ² / (n − 1) from the SVD of centred X"
+      ],
+      "explain": "The constraint ‖v‖ = 1 turns variance maximisation into an eigenvalue problem, and the multiplier turns out to be the variance itself."
+    }
+  ]
+}

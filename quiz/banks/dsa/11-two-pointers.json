@@ -1,0 +1,472 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 11,
+ "title": "Two pointers",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-tp-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "The \"one pointer at each end, move inwards\" method for finding two values that add up to\na target only works under one condition. Which?",
+   "options": [
+    "The list is sorted",
+    "The list has no duplicates",
+    "All values are positive",
+    "The list has an even length"
+   ],
+   "answer": 0,
+   "explain": "Sorting is what makes the moves meaningful: moving the left pointer right can only increase the sum, moving the right pointer left can only decrease it. Duplicates, negatives and odd lengths are all fine."
+  },
+  {
+   "id": "dsa-tp-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A sorted list of `n` numbers is searched for a pair with a given sum using one pointer at\neach end. What is the time? Answer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Every step moves one of the two pointers one position towards the other, so there are at most n - 1 steps."
+  },
+  {
+   "id": "dsa-tp-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "To find three numbers with a given sum in an unsorted list of `n` numbers, you sort the\nlist, fix each element in turn, and run the two-pointer pair search on the rest.\nWhat is the total time? Answer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*(\\^|\\*\\*)\\s*2\\s*\\)",
+    "O\\(\\s*n²\\s*\\)",
+    "O\\(\\s*n\\s*\\*\\s*n\\s*\\)"
+   ],
+   "explain": "Sorting is O(n log n). Then there are n choices for the fixed element, each followed by an O(n) two-pointer scan: O(n²), which dominates."
+  },
+  {
+   "id": "dsa-tp-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef is_palindrome(s):\n    i, j = 0, len(s) - 1\n    while i < j:\n        if s[i] != s[j]:\n            return False\n        i += 1\n    return True\n```\n\nWhat does `is_palindrome(\"abba\")` return, and why?",
+   "options": [
+    "`False`: `j` never moves, so the second step compares `s[1]` with `s[3]`",
+    "`True`: the function is correct",
+    "It never returns, because `i` never reaches `j`",
+    "`IndexError`, because `i` runs past the end"
+   ],
+   "answer": 0,
+   "explain": "Both pointers must move towards each other: `i += 1` and `j -= 1`. With `j` stuck at 3, the loop compares 'b' with 'a' and reports a mismatch. It does terminate, since `i` eventually reaches `j`."
+  },
+  {
+   "id": "dsa-tp-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You must remove every `0` from a list in place, keeping the other values in their\noriginal order, using O(1) extra space and O(n) time. Which technique fits?",
+   "options": [
+    "A read pointer that scans every item and a write pointer that marks where the next kept item goes",
+    "One pointer at each end, swapping zeros with the last item",
+    "Calling `nums.remove(0)` until it raises `ValueError`",
+    "Sorting the list so the zeros gather at the front"
+   ],
+   "answer": 0,
+   "explain": "Read/write (fast/slow) pointers copy each kept item forward once: O(n), O(1) space, order preserved. Swapping with the end and sorting both break the original order, and each `remove` is O(n), giving O(n²)."
+  },
+  {
+   "id": "dsa-tp-06",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In the two-pointer pair search on a sorted list, the current sum `a[i] + a[j]` is smaller\nthan the target. What is the next move?",
+   "options": [
+    "Move the left pointer right (`i += 1`)",
+    "Move the right pointer left (`j -= 1`)",
+    "Move both pointers inwards",
+    "Stop: no pair exists"
+   ],
+   "answer": 0,
+   "explain": "The sum must grow. `a[j]` is already the largest value still in play, so `a[i]` cannot be part of any valid pair and can be dropped by advancing `i`."
+  },
+  {
+   "id": "dsa-tp-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef f(a):\n    w = 0\n    for r in range(len(a)):\n        if a[r] != 0:\n            a[w] = a[r]\n            w += 1\n    return w\n\na = [0, 4, 0, 5, 6]\nk = f(a)\nprint(k, a)\n```\n\nWhat is printed?",
+   "options": [
+    "`3 [4, 5, 6, 5, 6]`",
+    "`3 [4, 5, 6, 0, 0]`",
+    "`3 [4, 5, 6]`",
+    "`2 [4, 5, 6, 5, 6]`"
+   ],
+   "answer": 0,
+   "explain": "The kept items are copied to the front and `w` counts them. Nothing clears the positions from `w` on, so the old values 5 and 6 are still there. The caller is expected to use only `a[:k]`."
+  },
+  {
+   "id": "dsa-tp-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You are given an *unsorted* list and must return the two **original positions** of a pair\nof values that adds up to a target. Which approach is the best fit?",
+   "options": [
+    "One pass with a dict from value to position, looking up `target - x` before storing `x`",
+    "Sort the list, then run two pointers and return `i` and `j`",
+    "Two pointers from both ends without sorting",
+    "Binary search for `target - x` for each `x` in the unsorted list"
+   ],
+   "answer": 0,
+   "explain": "Sorting moves the values, so the pointers' indices are no longer the original positions (you would have to carry them along). Two pointers and binary search are both meaningless on unsorted data. The dict gives O(n) and keeps positions."
+  },
+  {
+   "id": "dsa-tp-09",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "How much extra space does the read/write pointer compaction of a list use?",
+   "options": [
+    "O(1)",
+    "O(n)",
+    "O(log n)",
+    "O(n²)"
+   ],
+   "answer": 0,
+   "explain": "It needs two integer indices and overwrites the list it was given. That is the point of the technique: no second list."
+  },
+  {
+   "id": "dsa-tp-10",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `follows_order(small, big)`: `True` if all items of `small` appear in `big` in the\nsame relative order (not necessarily next to each other), else `False`. Both are strings\nor lists. An empty `small` always gives `True`.\n\nExample: `follows_order(\"ace\", \"abcde\")` is `True`; `follows_order(\"aec\", \"abcde\")` is `False`.",
+   "starter": "def follows_order(small, big):\n    pass\n",
+   "solution": "def follows_order(small, big):\n    i = 0\n    for x in big:\n        if i < len(small) and small[i] == x:\n            i += 1\n    return i == len(small)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "follows_order('ace', 'abcde')",
+     "expected": true
+    },
+    {
+     "expr": "follows_order('aec', 'abcde')",
+     "expected": false
+    },
+    {
+     "expr": "follows_order('', 'abc')",
+     "expected": true
+    },
+    {
+     "expr": "follows_order('a', '')",
+     "expected": false
+    },
+    {
+     "expr": "follows_order('', '')",
+     "expected": true
+    },
+    {
+     "expr": "follows_order('aa', 'a')",
+     "expected": false
+    },
+    {
+     "expr": "follows_order([1, 3], [1, 2, 3])",
+     "expected": true
+    },
+    {
+     "expr": "follows_order('abc', 'abc')",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "One pointer walks `big`, the other waits in `small` for its next needed item and advances only on a match. Taking the earliest possible match is always safe, because it leaves the most of `big` for the remaining items."
+  },
+  {
+   "id": "dsa-tp-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `merge_sorted(a, b)`: given two ascending lists, return one new ascending list with\nall items of both. Do not use `sorted`, `sort` or `heapq`, and do not modify the inputs.\nEach list can hold 200 000 items.",
+   "starter": "def merge_sorted(a, b):\n    pass\n",
+   "solution": "def merge_sorted(a, b):\n    out = []\n    i = j = 0\n    while i < len(a) and j < len(b):\n        if b[j] < a[i]:\n            out.append(b[j])\n            j += 1\n        else:\n            out.append(a[i])\n            i += 1\n    out.extend(a[i:])\n    out.extend(b[j:])\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "merge_sorted([1, 4, 9], [2, 3, 10])",
+     "expected": [
+      1,
+      2,
+      3,
+      4,
+      9,
+      10
+     ]
+    },
+    {
+     "expr": "merge_sorted([], [])",
+     "expected": []
+    },
+    {
+     "expr": "merge_sorted([], [5])",
+     "expected": [
+      5
+     ]
+    },
+    {
+     "expr": "merge_sorted([1, 2], [])",
+     "expected": [
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "merge_sorted([2, 2], [2])",
+     "expected": [
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "expr": "merge_sorted([-3, 0], [-5, -4, 7])",
+     "expected": [
+      -5,
+      -4,
+      -3,
+      0,
+      7
+     ]
+    },
+    {
+     "expr": "(lambda a, b: [merge_sorted(a, b), a, b])([1, 3], [2])",
+     "expected": [
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       1,
+       3
+      ],
+      [
+       2
+      ]
+     ]
+    },
+    {
+     "expr": "merge_sorted(list(range(0, 400000, 2)), list(range(1, 400000, 2))) == list(range(400000))",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep one pointer in each list and repeatedly take the smaller front item; when one list runs out, the rest of the other is already in order. Removing items from the front with `pop(0)` instead of moving an index makes each step O(n)."
+  },
+  {
+   "id": "dsa-tp-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A sorted list may hold long runs of the same value. Write `compact(nums)` that rewrites\nthe list **in place** so that every value is kept at most twice, in order, at the front\nof the list, and returns the number `k` of kept items. What is stored after position\n`k - 1` does not matter. Use O(1) extra space.\n\nExample: `[1, 1, 1, 2, 2, 3]` becomes `[1, 1, 2, 2, 3, ...]` and the function returns `5`.",
+   "starter": "def compact(nums):\n    pass\n",
+   "solution": "def compact(nums):\n    w = 0\n    for x in nums:\n        if w < 2 or nums[w - 2] != x:\n            nums[w] = x\n            w += 1\n    return w\n",
+   "setup": "def run(a):\n    k = compact(a)\n    return [k, a[:k]]\n",
+   "tests": [
+    {
+     "expr": "run([1, 1, 1, 2, 2, 3])",
+     "expected": [
+      5,
+      [
+       1,
+       1,
+       2,
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "expr": "run([])",
+     "expected": [
+      0,
+      []
+     ]
+    },
+    {
+     "expr": "run([4])",
+     "expected": [
+      1,
+      [
+       4
+      ]
+     ]
+    },
+    {
+     "expr": "run([7, 7, 7, 7])",
+     "expected": [
+      2,
+      [
+       7,
+       7
+      ]
+     ]
+    },
+    {
+     "expr": "run([1, 2, 3])",
+     "expected": [
+      3,
+      [
+       1,
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "expr": "run([-1, -1, -1, 0, 0, 0, 0, 5])",
+     "expected": [
+      5,
+      [
+       -1,
+       -1,
+       0,
+       0,
+       5
+      ]
+     ]
+    },
+    {
+     "expr": "run([1] * 150000 + [2] * 150000)",
+     "expected": [
+      4,
+      [
+       1,
+       1,
+       2,
+       2
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The write pointer `w` marks the end of the kept part. An item is kept unless the kept part already ends with two copies of it, which is exactly the test `nums[w - 2] == x`. The read position is always at or ahead of `w`, so nothing unread is overwritten."
+  },
+  {
+   "id": "dsa-tp-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `closest_pair_sum(nums, target)`. `nums` is sorted ascending. Return the sum of two\nitems at different positions that is closest to `target`; if two sums are equally close,\nreturn the smaller one. Return `None` if there are fewer than two items. The list can\nhold 200 000 numbers.\n\nExample: `closest_pair_sum([1, 3, 5, 8], 10)` is `9` (9 and 11 are equally close).",
+   "starter": "def closest_pair_sum(nums, target):\n    pass\n",
+   "solution": "def closest_pair_sum(nums, target):\n    if len(nums) < 2:\n        return None\n    i, j = 0, len(nums) - 1\n    best = nums[i] + nums[j]\n    while i < j:\n        s = nums[i] + nums[j]\n        gap, best_gap = abs(s - target), abs(best - target)\n        if gap < best_gap or (gap == best_gap and s < best):\n            best = s\n        if s < target:\n            i += 1\n        elif s > target:\n            j -= 1\n        else:\n            return s\n    return best\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "closest_pair_sum([1, 3, 5, 8], 10)",
+     "expected": 9
+    },
+    {
+     "expr": "closest_pair_sum([1, 2], 100)",
+     "expected": 3
+    },
+    {
+     "expr": "closest_pair_sum([5], 5)",
+     "expected": null
+    },
+    {
+     "expr": "closest_pair_sum([], 0)",
+     "expected": null
+    },
+    {
+     "expr": "closest_pair_sum([-4, -1, 2, 6], 0)",
+     "expected": 1
+    },
+    {
+     "expr": "closest_pair_sum([2, 2, 2], 4)",
+     "expected": 4
+    },
+    {
+     "expr": "closest_pair_sum([1, 4, 6, 9], 10)",
+     "expected": 10
+    },
+    {
+     "expr": "closest_pair_sum([10, 20, 30], -5)",
+     "expected": 30
+    },
+    {
+     "expr": "closest_pair_sum(list(range(0, 400000, 2)), 399997)",
+     "expected": 399996
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Start with the smallest and largest items. A sum below the target can only be improved by a larger left item, a sum above it by a smaller right item, so one pointer moves each step and every candidate that could be closest is examined: O(n) instead of O(n²) pairs."
+  },
+  {
+   "id": "dsa-tp-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `count_triples_below(nums, limit)`: the number of ways to choose three different\npositions of `nums` whose values add up to **less than** `limit`. The list is not sorted\nand can hold 1500 numbers, so checking every triple is too slow.\n\nExample: `count_triples_below([-2, 0, 1, 3], 2)` is `2`.",
+   "starter": "def count_triples_below(nums, limit):\n    pass\n",
+   "solution": "def count_triples_below(nums, limit):\n    a = sorted(nums)\n    n = len(a)\n    total = 0\n    for i in range(n - 2):\n        lo, hi = i + 1, n - 1\n        while lo < hi:\n            if a[i] + a[lo] + a[hi] < limit:\n                total += hi - lo\n                lo += 1\n            else:\n                hi -= 1\n    return total\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_triples_below([-2, 0, 1, 3], 2)",
+     "expected": 2
+    },
+    {
+     "expr": "count_triples_below([3, 1, 0, -2], 2)",
+     "expected": 2
+    },
+    {
+     "expr": "count_triples_below([], 0)",
+     "expected": 0
+    },
+    {
+     "expr": "count_triples_below([1, 2], 10)",
+     "expected": 0
+    },
+    {
+     "expr": "count_triples_below([1, 1, 1], 4)",
+     "expected": 1
+    },
+    {
+     "expr": "count_triples_below([1, 1, 1], 3)",
+     "expected": 0
+    },
+    {
+     "expr": "count_triples_below([1, 2, 3, 4], 100)",
+     "expected": 4
+    },
+    {
+     "expr": "count_triples_below(list(range(1500)), 2000)",
+     "expected": 211607514
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The count does not depend on order, so sort first. Fix the smallest item, then use two pointers: if `a[i] + a[lo] + a[hi]` is below the limit, then so is every triple with the same `i` and `lo` and any third item between `lo` and `hi`, which adds `hi - lo` triples at once. O(n²) overall."
+  },
+  {
+   "id": "dsa-tp-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "In the two-pointer search for a pair with sum `target` in a sorted list, a pointer is\nmoved and the skipped value is never looked at again. Explain why no valid pair can be\nmissed.",
+   "model_answer": "Invariant: if a valid pair exists, both of its positions are still between i and j (inclusive). Suppose\na[i] + a[j] < target. a[j] is the largest value still in range, so a[i] plus any remaining value is at most\na[i] + a[j], which is too small. So a[i] cannot belong to any valid pair and i can move right without\nlosing one. Symmetrically, if the sum is too big, a[j] plus even the smallest remaining value a[i] is too\nbig, so a[j] can be dropped. Each step removes one value that provably has no partner, so when the pointers\nmeet without a hit, no pair exists. The argument depends on the list being sorted.",
+   "rubric": [
+    "Invariant: any valid pair lies within the current range [i, j]",
+    "Sum too small: a[j] is the largest remaining partner, so a[i] has no valid partner and can be discarded",
+    "Sum too large: a[i] is the smallest remaining partner, so a[j] can be discarded",
+    "Each step discards exactly one value, so at most n steps",
+    "The reasoning relies on sorted order"
+   ],
+   "explain": "Each move is an elimination with a proof, not a guess. That is the difference between two pointers and trying pairs at random."
+  },
+  {
+   "id": "dsa-tp-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Vertical posts of different heights stand at positions 0 to n - 1. A water tank is formed\nby picking two posts; it holds `min(height[i], height[j]) * (j - i)`. The O(n) method\nstarts with the two outermost posts and always moves the pointer at the **shorter** post\ninwards. Explain why moving the shorter one never skips the best tank.",
+   "model_answer": "The area of a tank is limited by its shorter post. Take the current pair (i, j) and say post i is the\nshorter one. Any other tank that uses post i must pair it with a post between i and j: its width is smaller\nthan j - i, and its height is still at most height[i]. So every remaining tank that uses post i is no\nbetter than the current one, which has already been recorded. Post i can therefore be discarded safely by\nmoving i inwards. Moving the taller pointer instead would keep the same limiting height with less width,\nand could throw away the taller post that a better tank needs. Each step discards one post, so the scan is\nO(n) and the best area seen is the true maximum.",
+   "rubric": [
+    "The area is limited by the shorter of the two posts",
+    "Every other tank using the shorter post is narrower and no taller, so it cannot beat the current tank",
+    "Therefore the shorter post can be discarded after recording the current area",
+    "Moving the taller post could discard a post needed by a better tank, with no possible gain",
+    "One post is eliminated per step, giving O(n)"
+   ],
+   "explain": "As with the pair-sum search, the pointer move is justified by showing that everything it skips is already dominated."
+  }
+ ]
+}

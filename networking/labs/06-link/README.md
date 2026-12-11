@@ -118,7 +118,7 @@ automatic traffic does not teach the bridge anything before you start.
 
    Look for: a new line `02:00:00:00:03:13 dev sw-p3 master br0` in tab 2 and in the output.
 
-10. Ageing: read how long the bridge keeps a learned entry, then shorten it to 10 seconds and watch entries disappear. iproute2 prints this value in hundredths of a second.
+10. Ageing: read how long the bridge keeps a learned entry, then shorten it to 10 seconds and watch entries disappear. `ip link` both prints and accepts this value in hundredths of a second (centiseconds), so `30000` means 300 s and `1000` means 10 s. The sysfs file `/sys/class/net/br0/bridge/ageing_time` (seen from inside the `sw` namespace) uses the same unit and shows the same number. The ip-link(8) man page says "seconds"; ignore that, the value goes to the kernel unchanged as centiseconds. Checked with iproute2 6.19 on the 6.18 WSL kernel.
 
     ```bash
     sudo ip -n sw -d link show br0 | grep -o 'ageing_time [0-9]*'
@@ -126,7 +126,7 @@ automatic traffic does not teach the bridge anything before you start.
     sudo ip -n sw -d link show br0 | grep -o 'ageing_time [0-9]*'
     ```
 
-    Look for: `ageing_time 30000` (300 seconds) first, then `ageing_time 1000`. Within about 10 to 20 seconds of silence, tab 2 prints `Deleted 02:00:00:00:03:1x dev sw-px master br0` lines.
+    Look for: `ageing_time 30000` (300 seconds) first, then `ageing_time 1000`. Within about 10 to 20 seconds of silence (the entry must be 10 s old, and the bridge only sweeps for old entries every few seconds), tab 2 prints `Deleted 02:00:00:00:03:1x dev sw-px master br0` lines.
 
 11. Show that an unknown destination is flooded. With the FDB empty again, capture on `h3` while `h1` pings `h2`.
 

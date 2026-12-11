@@ -151,17 +151,24 @@ You'll watch TCP connections move through their states, find TIME_WAIT, then add
 
 ### Branch B: netem is not available
 
-9. Skip the `tc` steps. If your `build/udp_reliable.py` has a `--loss` option (drop a share of
-   packets in the sender before they reach the socket), use it to see the same ideas at your own
-   layer: run the receiver and sender, once with no loss and once with `--loss 0.05`, and count
-   the retransmissions your code logs.
+Prerequisite for step 9: `build/udp_reliable.py` (build 4 in [build/SPECS.md](../../build/SPECS.md)).
+It is a Phase 4 build that you write yourself, so it may not exist yet when you first reach this
+lab. If `ls /mnt/d/AdoptXP/networking/build/udp_reliable.py` says "No such file", skip step 9,
+do step 10 and "Both branches" now, and come back to step 9 after the build is done. Nothing
+later in this lab depends on it.
+
+9. Skip the `tc` steps. Your `build/udp_reliable.py` has a `--loss PCT` option (each side drops
+   that percentage of its own outgoing packets before they reach the socket). Use it to see the
+   same ideas at your own layer: run `recv` and `send` as in the spec's example session, once with
+   no loss and once with `--loss 5` on both sides, and compare the `retransmissions` and
+   `timeouts` counts in the sender's summary line.
 
    ```bash
    cd /mnt/d/AdoptXP/networking/build
-   python3 udp_reliable.py --help
+   python3 udp_reliable.py send --help
    ```
 
-   Look for: the `--loss` option in the help text. If it is not there yet, add it when you build the file, or skip this part and come back.
+   Look for: `--loss PCT` in the help text. The spec requires it; if it is missing, the build is not done yet.
 
 10. Read the congestion control state of a live TCP transfer without netem.
 

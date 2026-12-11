@@ -1,0 +1,227 @@
+{
+ "track": "git",
+ "phase": "Phase 1 · The mental model",
+ "order": 1,
+ "title": "The mental model: snapshots, three areas, pointers",
+ "est_hours": 3,
+ "plan_ref": "git/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 25,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "git-mm-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does a commit object record about your project?",
+   "options": [
+    "A full snapshot of every tracked file (through a tree), plus its parent commit(s), author, date and message",
+    "Only the lines that changed compared with the previous commit",
+    "A copy of only the files that were modified since the previous commit",
+    "The list of commands that were run to produce the change"
+   ],
+   "answer": 0,
+   "explain": "A commit points at a tree that describes the whole project at that moment, and at its parent(s). Diffs are computed on demand by comparing two snapshots; they are not what is stored."
+  },
+  {
+   "id": "git-mm-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What is a branch in git?",
+   "options": [
+    "A movable name that points at one commit",
+    "A separate copy of the project's files in its own directory",
+    "An ordered list of all commits made on it",
+    "A snapshot of the working tree taken when the branch was created"
+   ],
+   "answer": 0,
+   "explain": "A branch is only a pointer: a ref holding one commit hash. The history of a branch is whatever is reachable from that commit through parent links."
+  },
+  {
+   "id": "git-mm-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\ngit init -q -b main\necho a > f.txt; git add f.txt; git commit -qm A\ngit switch -q -c feature\necho b >> f.txt; git commit -qam B\n```\n\nWhere do `main`, `feature` and `HEAD` point now?",
+   "options": [
+    "`main` at A, `feature` at B, `HEAD` at `feature`",
+    "`main` at B, `feature` at B, `HEAD` at `feature`",
+    "`main` at A, `feature` at A, `HEAD` at B directly",
+    "`main` at B, `feature` at A, `HEAD` at `main`"
+   ],
+   "answer": 0,
+   "explain": "`switch -c` creates `feature` at A and attaches HEAD to it. A commit moves only the branch HEAD is attached to, so `feature` advances to B and `main` stays at A."
+  },
+  {
+   "id": "git-mm-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\ngit init -q -b main\necho a > a.txt; git add .; git commit -qm A\ngit switch -q -c feature\necho b > b.txt; git add .; git commit -qm B\ngit switch -q main\necho c > c.txt; git add .; git commit -qm C\n```\n\nWhat shape does `git log --oneline --graph --all` draw?",
+   "options": [
+    "A fork: B and C are two separate tips, and each has A as its parent",
+    "One straight line: A, then B, then C",
+    "A merge: C has two parents, A and B",
+    "Two unconnected lines: A-B and C on its own"
+   ],
+   "answer": 0,
+   "explain": "`main` was still at A when you switched back, so C's parent is A, not B. B and C are siblings. Nothing merged them, so no commit has two parents."
+  },
+  {
+   "id": "git-mm-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\necho one > n.txt; git add n.txt; git commit -qm init\necho two >> n.txt\ngit add n.txt\necho three >> n.txt\ngit status --short\n```\n\nWhat does the last command print?",
+   "options": [
+    "`MM n.txt`",
+    "`M  n.txt`",
+    "` M n.txt`",
+    "`AM n.txt`"
+   ],
+   "answer": 0,
+   "explain": "The first column compares the index with HEAD (the staged `two`), the second compares the working tree with the index (the unstaged `three`). Both differ, so both columns show M. The file is not new, so there is no A."
+  },
+  {
+   "id": "git-mm-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\necho one > n.txt; git add n.txt; git commit -qm init\necho two >> n.txt\ngit add n.txt\necho three >> n.txt\ngit commit -qm next\n```\n\nWhat does `n.txt` contain in the commit `next`?",
+   "options": [
+    "`one` and `two`",
+    "`one`, `two` and `three`",
+    "`one` only",
+    "`three` only"
+   ],
+   "answer": 0,
+   "explain": "A commit is built from the index, not from the working tree. The index held the version from the moment of `git add`: one, two. The line `three` is still an unstaged change afterwards."
+  },
+  {
+   "id": "git-mm-07",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "With no arguments, which two things does `git diff` compare?",
+   "options": [
+    "The working tree against the index",
+    "The working tree against the last commit",
+    "The index against the last commit",
+    "The local branch against its remote branch"
+   ],
+   "answer": 0,
+   "explain": "Plain `git diff` shows what you have changed but not yet staged. Index against HEAD is `git diff --staged`; working tree against HEAD is `git diff HEAD`."
+  },
+  {
+   "id": "git-mm-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "On `main` with three commits c1, c2, c3:\n\n```bash\ngit switch --detach HEAD~1\necho x > x.txt; git add x.txt; git commit -qm experiment\n```\n\nWhat moved?",
+   "options": [
+    "Only `HEAD`: it now holds the hash of `experiment` directly, and `main` still points at c3",
+    "`main` moved to `experiment`, and c3 is no longer on any branch",
+    "`main` moved back to c2 and `HEAD` points at `experiment`",
+    "Nothing: git refuses to commit while HEAD is detached"
+   ],
+   "answer": 0,
+   "explain": "Detached means HEAD stores a commit hash, not the name of a branch. A new commit updates HEAD itself, and no branch follows. The commit is valid but no branch points at it."
+  },
+  {
+   "id": "git-mm-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A repository has 10 000 files and 5 000 commits. What does `git branch topic` write to disk?",
+   "options": [
+    "A tiny ref holding one commit hash (plus a reflog entry)",
+    "A second copy of the 10 000 files inside `.git`",
+    "A new commit that records the creation of the branch",
+    "A compressed archive of the 5 000 commits reachable from HEAD"
+   ],
+   "answer": 0,
+   "explain": "Creating a branch only creates a pointer to an existing commit. Its cost does not depend on the size of the project or the length of the history."
+  },
+  {
+   "id": "git-mm-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "You change 1 file out of 1 000 and commit. Each commit is a full snapshot, so how does the new commit hold the 999 unchanged files?",
+   "options": [
+    "Its tree refers to the same blob objects (and unchanged subtrees) the previous commit used, because identical content has the same id",
+    "It stores new compressed copies of all 1 000 files",
+    "It stores only the changed file, and git rebuilds the rest by replaying every earlier commit",
+    "It stores a link to the previous commit's working directory"
+   ],
+   "answer": 0,
+   "explain": "Objects are named by the hash of their content. Unchanged files hash to the same blob, and a directory with no changes hashes to the same tree, so the new snapshot reuses them. It is logically complete without duplicating data."
+  },
+  {
+   "id": "git-mm-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Write the command that shows the history of **all** branches as a compact graph, one line per commit.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?log(?=.*--oneline)(?=.*--graph)(?=.*--all)(\\s+--(oneline|graph|all)){3}"
+   ],
+   "explain": "`git log --oneline --graph --all`: `--oneline` shortens each commit, `--graph` draws the parent links, `--all` starts from every ref, not only HEAD."
+  },
+  {
+   "id": "git-mm-12",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Which file inside `.git` tells git what is currently checked out? Give its name.",
+   "match": "regex",
+   "accept": [
+    "(\\.git[/\\\\])?HEAD"
+   ],
+   "explain": "`.git/HEAD` normally holds the name of the current branch. When detached it holds a commit hash."
+  },
+  {
+   "id": "git-mm-13",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "You are on the branch `main`. What is the exact one-line content of `.git/HEAD`?",
+   "match": "regex",
+   "accept": [
+    "ref:\\s*refs/heads/main"
+   ],
+   "explain": "`ref: refs/heads/main`. HEAD is a symbolic ref: it names the branch, and the branch holds the commit hash. That is why a commit moves the branch and HEAD follows."
+  },
+  {
+   "id": "git-mm-14",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "In `git status --short`, what two characters mark a file that git has never been told about (untracked)?",
+   "match": "regex",
+   "accept": [
+    "`?\\?\\?`?"
+   ],
+   "explain": "`??`. The file exists in the working tree only: it is in neither the index nor HEAD."
+  },
+  {
+   "id": "git-mm-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Git stores every commit as a full snapshot, yet creating a branch is instant and the repository stays small. Explain how both can be true.",
+   "model_answer": "A commit points at a tree object, and the tree lists blobs and subtrees by the hash of their content. Content that did not change between two commits has the same hash, so the new commit's tree simply refers to the objects that already exist; only changed files and the trees on the path to them are new. A branch is not a copy of anything: it is a ref, a small file holding one commit hash, and HEAD is a pointer to the current branch. Creating a branch writes that one pointer, and switching branches only rewrites the files that differ between the two snapshots.",
+   "rubric": [
+    "A commit refers to a tree, which is a complete description of the project at that point",
+    "Objects are identified by the hash of their content, so unchanged files and directories are reused, not copied",
+    "A branch is only a pointer (ref) to one commit",
+    "HEAD points at the current branch; committing moves that branch forward",
+    "Creating or switching a branch therefore costs almost nothing compared with the size of the history"
+   ],
+   "explain": "The snapshot model and the pointer model together explain most of git: history is a graph of immutable snapshots, and branches, tags and HEAD are just names for nodes in it."
+  },
+  {
+   "id": "git-mm-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Name the three areas a change passes through on its way into history, say which command moves it across each boundary, and say what `git status` reports when you edit a file again after `git add`.",
+   "model_answer": "The working tree holds the files you edit. The index (staging area) holds the content of the next commit. The repository holds the commits. `git add` copies a file's current content from the working tree into the index, and `git commit` turns the index into a new commit. In the other direction, `git restore --staged` copies HEAD's version back into the index and `git restore` copies the index version back into the working tree. If you edit a file after adding it, the index still holds the earlier version, so the file is listed twice: once under changes to be committed and once under changes not staged (`MM` in short form). A commit now would contain only the staged version.",
+   "rubric": [
+    "Working tree, index (staging area), repository (commits)",
+    "`git add` moves content from the working tree to the index",
+    "`git commit` records the index, not the working tree",
+    "`git restore` / `git restore --staged` move content the other way",
+    "After add-then-edit the file shows as both staged and unstaged, and only the staged version would be committed"
+   ],
+   "explain": "There are three versions of every file: HEAD, index and working tree. Most everyday commands copy one of them onto another or compare two of them."
+  }
+ ]
+}

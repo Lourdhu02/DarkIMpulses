@@ -1,0 +1,361 @@
+{
+  "track": "ai",
+  "phase": "Phase 2 · Deep learning core",
+  "order": 16,
+  "title": "RNNs, LSTMs and why attention won",
+  "est_hours": 6,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 11,
+  "questions": [
+    {
+      "id": "ai-p2-rnn-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A vanilla RNN cell computes `h_t = tanh(W_xh x_t + W_hh h_{t−1} + b)` with input size 10, hidden size 20 and a single bias vector. How many parameters does it have?",
+      "match": "number",
+      "accept": [
+        620
+      ],
+      "tol": 0,
+      "explain": "W_xh is 20 × 10 = 200, W_hh is 20 × 20 = 400, b is 20: 620. The count does not depend on sequence length because the same weights are used at every step. PyTorch's `nn.RNN` keeps two bias vectors and has 640."
+    },
+    {
+      "id": "ai-p2-rnn-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "How many parameters does `torch.nn.LSTM(input_size=10, hidden_size=20)` have (one layer, default biases)?",
+      "match": "number",
+      "accept": [
+        2560
+      ],
+      "tol": 0,
+      "explain": "The four gates are stacked: weight_ih_l0 is (80, 10) = 800, weight_hh_l0 is (80, 20) = 1600, and PyTorch keeps two biases b_ih and b_hh of 80 each. Total 2560, four times the vanilla RNN with two biases."
+    },
+    {
+      "id": "ai-p2-rnn-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What are the shapes of `out` and `h_n`?\n\n```python\nlstm = torch.nn.LSTM(10, 20, batch_first=True)\nout, (h_n, c_n) = lstm(torch.randn(3, 7, 10))\n```",
+      "options": [
+        "out (3, 7, 20), h_n (1, 3, 20)",
+        "out (3, 7, 20), h_n (3, 1, 20)",
+        "out (7, 3, 20), h_n (1, 3, 20)",
+        "out (3, 20), h_n (3, 20)"
+      ],
+      "answer": 0,
+      "explain": "`batch_first=True` applies to the input and to `out`, which holds the top layer's hidden state at every step: (batch, seq, hidden). The final states `h_n` and `c_n` are always (num_layers · num_directions, batch, hidden), whatever `batch_first` says, which is a frequent source of shape bugs."
+    },
+    {
+      "id": "ai-p2-rnn-04",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What are the shapes of `out` and `h_n`?\n\n```python\nlstm = torch.nn.LSTM(10, 20, num_layers=2, bidirectional=True)\nout, (h_n, c_n) = lstm(torch.randn(7, 3, 10))\n```",
+      "options": [
+        "out (7, 3, 40), h_n (4, 3, 20)",
+        "out (7, 3, 20), h_n (2, 3, 40)",
+        "out (7, 3, 40), h_n (2, 3, 40)",
+        "out (3, 7, 40), h_n (4, 3, 20)"
+      ],
+      "answer": 0,
+      "explain": "Without `batch_first` the input is (seq, batch, feature). `out` concatenates the forward and backward hidden states of the last layer: 2 · 20 = 40. `h_n` keeps one (batch, hidden) slice per layer and direction: 2 · 2 = 4."
+    },
+    {
+      "id": "ai-p2-rnn-05",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `rnn_forward(xs, Wxh, Whh, b, h0)` for a vanilla tanh RNN on plain lists: `xs` is a list of input vectors, `Wxh` is H × I, `Whh` is H × H, `b` and `h0` have length H. Apply `h_t = tanh(Wxh x_t + Whh h_{t−1} + b)` and return the list of hidden states h_1 … h_T (an empty list for an empty sequence).",
+      "starter": "def rnn_forward(xs, Wxh, Whh, b, h0):\n    pass\n",
+      "solution": "import math\n\ndef rnn_forward(xs, Wxh, Whh, b, h0):\n    h = list(h0)\n    hs = []\n    for x in xs:\n        h = [math.tanh(sum(w * xi for w, xi in zip(Wxh[k], x)) + sum(u * hj for u, hj in zip(Whh[k], h)) + b[k])\n             for k in range(len(h))]\n        hs.append(h)\n    return hs\n",
+      "setup": "WX = [[0.5, -0.3], [0.2, 0.8]]\nWH = [[0.1, -0.4], [0.6, 0.0]]\nB = [0.0, -0.1]\n",
+      "tests": [
+        {
+          "expr": "rnn_forward([[1.0, 0.0]], WX, WH, B, [0.0, 0.0])",
+          "expected": [
+            [
+              0.46211715726000974,
+              0.09966799462495582
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "rnn_forward([[1.0, 0.0], [0.0, 1.0], [-1.0, 2.0]], WX, WH, B, [0.0, 0.0])",
+          "expected": [
+            [
+              0.46211715726000974,
+              0.09966799462495582
+            ],
+            [
+              -0.28549583689938013,
+              0.7518818066873187
+            ],
+            [
+              -0.8915235312284101,
+              0.8105747273692416
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "rnn_forward([[0.0, 0.0], [0.0, 0.0]], WX, WH, B, [1.0, -1.0])",
+          "expected": [
+            [
+              0.46211715726000974,
+              0.46211715726000974
+            ],
+            [
+              -0.13775374715825908,
+              0.17543645016490128
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "rnn_forward([], WX, WH, B, [0.0, 0.0])",
+          "expected": []
+        },
+        {
+          "expr": "rnn_forward([[2.0], [3.0]], [[0.5]], [[0.9]], [0.0], [0.0])",
+          "expected": [
+            [
+              0.7615941559557649
+            ],
+            [
+              0.975035072135073
+            ]
+          ],
+          "tol": 1e-12
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The same three parameters are reused at every step; the only thing carried forward is h. Updating h in place component by component would mix old and new values, so the new state is built from the old one in full before replacing it."
+    },
+    {
+      "id": "ai-p2-rnn-06",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `lstm_step(x, h, c, W_ih, W_hh, b)` for one step of an LSTM cell with PyTorch's layout: `W_ih` is 4H × I and `W_hh` is 4H × H with rows stacked as input gate i, forget gate f, cell candidate g, output gate o; `b` has length 4H (the two PyTorch biases already summed). `i, f, o` use the sigmoid and `g` uses tanh; `c' = f ⊙ c + i ⊙ g`, `h' = o ⊙ tanh(c')`. Return `(h', c')` as lists. The sigmoid must not overflow for pre-activations of magnitude 1000.",
+      "starter": "def lstm_step(x, h, c, W_ih, W_hh, b):\n    pass\n",
+      "solution": "import math\n\ndef _sig(z):\n    if z >= 0:\n        return 1.0 / (1.0 + math.exp(-z))\n    e = math.exp(z)\n    return e / (1.0 + e)\n\ndef lstm_step(x, h, c, W_ih, W_hh, b):\n    H = len(h)\n    a = [sum(w * xi for w, xi in zip(W_ih[r], x)) + sum(u * hj for u, hj in zip(W_hh[r], h)) + b[r]\n         for r in range(4 * H)]\n    i = [_sig(v) for v in a[0:H]]\n    f = [_sig(v) for v in a[H:2 * H]]\n    g = [math.tanh(v) for v in a[2 * H:3 * H]]\n    o = [_sig(v) for v in a[3 * H:4 * H]]\n    c_new = [fk * ck + ik * gk for fk, ck, ik, gk in zip(f, c, i, g)]\n    h_new = [ok * math.tanh(ck) for ok, ck in zip(o, c_new)]\n    return h_new, c_new\n",
+      "setup": "WI1 = [[0.5], [-0.5], [1.0], [0.3]]\nWH1 = [[0.1], [0.2], [-0.3], [0.4]]\nWI2 = [[0.1, -0.2], [0.3, 0.1], [0.0, 0.5], [-0.4, 0.2], [0.2, 0.2], [0.6, -0.1], [0.5, 0.5], [-0.3, 0.0]]\nWH2 = [[0.2, 0.0], [0.1, -0.1], [0.3, 0.2], [0.0, 0.4], [-0.2, 0.1], [0.1, 0.1], [0.2, -0.3], [0.4, 0.0]]\nB2 = [0.0, 0.1, 1.0, 1.0, 0.0, -0.1, 0.2, 0.0]\n",
+      "tests": [
+        {
+          "expr": "lstm_step([1.0], [0.0], [0.0], WI1, WH1, [0.0, 0.0, 0.0, 0.0])",
+          "expected": [
+            [
+              0.2536020064810414
+            ],
+            [
+              0.47406138896346633
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "lstm_step([0.5], [0.2], [-0.3], WI1, WH1, [0.0, 1.0, 0.0, 0.0])",
+          "expected": [
+            [
+              0.015724384330161916
+            ],
+            [
+              0.028225429167865246
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "lstm_step([1.0, -1.0], [0.1, 0.2], [0.5, -0.5], WI2, WH2, B2)",
+          "expected": [
+            [
+              0.1668054306482785,
+              0.004497047844434248
+            ],
+            [
+              0.3193815875744209,
+              0.010329771889346917
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "lstm_step([1000.0], [0.0], [2.0], WI1, WH1, [0.0, 0.0, 0.0, 0.0])",
+          "expected": [
+            [
+              0.7615941559557649
+            ],
+            [
+              1.0
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "lstm_step([-1000.0], [0.0], [2.0], WI1, WH1, [0.0, 0.0, 0.0, 0.0])",
+          "expected": [
+            [
+              4.963007002157636e-131
+            ],
+            [
+              2.0
+            ]
+          ],
+          "tol": 1e-12
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "All four gates come from one stacked affine map, split into blocks of H in the order i, f, g, o. The cell state is updated additively, gated by f, which is the path that lets gradients survive many steps. With a pre-activation of ±1000 the forget gate saturates to exactly 0 or 1, which a naive 1/(1 + exp(−z)) handles only if it never evaluates exp(1000). These values match `torch.nn.LSTMCell` with the bias split between b_ih and b_hh."
+    },
+    {
+      "id": "ai-p2-rnn-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A scalar linear RNN `h_t = 0.9 · h_{t−1}`. What is ∂h_50/∂h_0? Give 4 decimals.",
+      "match": "number",
+      "accept": [
+        0.00515377520732012
+      ],
+      "tol": 0.0001,
+      "explain": "The Jacobian is the product of 50 factors of 0.9: 0.9⁵⁰ ≈ 0.0052. With 1.1 per step it would be about 117. In a vector RNN the same happens with the product of the per-step Jacobians diag(1 − h²) W_hh, governed by the largest singular values: gradients vanish or explode geometrically with distance."
+    },
+    {
+      "id": "ai-p2-rnn-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does the LSTM cell state help with vanishing gradients?",
+      "options": [
+        "∂c_t/∂c_{t−1} is the forget gate f_t applied elementwise (along the direct path), with no weight matrix and no squashing derivative, so when f_t ≈ 1 the gradient passes almost unchanged over many steps",
+        "The cell state is clipped to [−1, 1], so its gradient cannot vanish",
+        "The output gate multiplies the gradient by 2 at every step",
+        "The LSTM uses ReLU inside, whose derivative is 1"
+      ],
+      "answer": 0,
+      "explain": "c_t = f_t ⊙ c_{t−1} + i_t ⊙ g_t is an additive update. Its direct Jacobian is diag(f_t), which the network can learn to hold near 1 for information it needs to keep, in contrast to the repeated W_hh multiplications of a vanilla RNN. It is the same idea as a residual connection, with a learned gate."
+    },
+    {
+      "id": "ai-p2-rnn-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why is the forget-gate bias of an LSTM often initialised to 1 (or larger)?",
+      "options": [
+        "So that f = σ(1) ≈ 0.73 at the start and the cell remembers by default, letting gradients flow over long ranges early in training",
+        "So that the cell state is reset at every step until the model learns otherwise",
+        "To make the gates sum to 1",
+        "To prevent the output gate from saturating"
+      ],
+      "answer": 0,
+      "explain": "With bias 0 the forget gate starts at 0.5 and information halves at every step, so long-range gradients vanish before the model can learn to keep anything. Jozefowicz et al. (2015) found a forget bias of 1 consistently helped."
+    },
+    {
+      "id": "ai-p2-rnn-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Which pair of properties best explains why self-attention replaced recurrence for sequence modelling?",
+      "options": [
+        "All positions are processed in parallel during training (recurrence needs T sequential steps), and any two positions interact in one step (path length O(1) instead of O(T))",
+        "Attention has fewer parameters and lower cost per layer for every sequence length",
+        "Attention cannot overfit, while RNNs always do",
+        "Attention handles unbounded sequence lengths with constant memory, while RNNs cannot"
+      ],
+      "answer": 0,
+      "explain": "An RNN's hidden state at step t depends on step t − 1, which blocks parallelism over time and makes information between distant tokens pass through many squashing steps. Attention costs O(T²) per layer, so it is not cheaper for long sequences, and its memory grows with context; RNNs are the ones with constant state."
+    },
+    {
+      "id": "ai-p2-rnn-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Gradients in an RNN occasionally explode, making the loss jump to NaN. Which fix targets exactly this problem?",
+      "options": [
+        "Clipping the global gradient norm before the optimiser step",
+        "Initialising the forget-gate bias to 1",
+        "Using a larger hidden size",
+        "Replacing tanh with sigmoid"
+      ],
+      "answer": 0,
+      "explain": "Clipping rescales the whole gradient when its norm exceeds a threshold, keeping the direction and bounding the step. It does nothing for vanishing gradients, which need architectural fixes such as gating or residual paths."
+    },
+    {
+      "id": "ai-p2-rnn-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Per layer, self-attention costs on the order of n²·d operations and a recurrent layer n·d² (Vaswani et al., Table 1). For sequence length n = 512 and width d = 1024, what is the ratio attention / recurrent?",
+      "match": "number",
+      "accept": [
+        0.5
+      ],
+      "tol": 1e-09,
+      "explain": "n²d / (nd²) = n/d = 0.5. Attention is cheaper per layer whenever n < d, which holds for many tasks; for n much larger than d, the quadratic term dominates and long-context methods are needed."
+    },
+    {
+      "id": "ai-p2-rnn-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "During training of a sequence model, teacher forcing feeds the true previous token as input at each step. What problem does this cause at generation time?",
+      "options": [
+        "Exposure bias: at inference the model conditions on its own possibly wrong outputs, a distribution it never saw in training, so errors can compound",
+        "It makes training impossible to parallelise",
+        "It leaks the target token into the prediction of that same token",
+        "It doubles the memory needed for the hidden states"
+      ],
+      "answer": 0,
+      "explain": "Teacher forcing gives stable, parallelisable training (for attention models, the whole sequence in one pass with a causal mask). It does not leak the target, because the input at step t is token t − 1. The mismatch between training and generation inputs is called exposure bias."
+    },
+    {
+      "id": "ai-p2-rnn-14",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "How does a GRU differ from an LSTM?",
+      "options": [
+        "It has two gates (reset and update) and no separate cell state, so three gate-sized blocks of weights instead of four",
+        "It has four gates and two cell states",
+        "It has no gates and uses ReLU",
+        "It processes the sequence in both directions"
+      ],
+      "answer": 0,
+      "explain": "The update gate interpolates between the old hidden state and a candidate, which plays the role of the LSTM's forget and input gates together. `nn.GRU` therefore has 3H rows in each weight matrix against the LSTM's 4H."
+    },
+    {
+      "id": "ai-p2-rnn-15",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "How many parameters does `torch.nn.GRU(input_size=10, hidden_size=20)` have (one layer, default biases)?",
+      "match": "number",
+      "accept": [
+        1920
+      ],
+      "tol": 0,
+      "explain": "Three gate blocks: weight_ih (60, 10) = 600, weight_hh (60, 20) = 1200, and two biases of 60: 1920, three quarters of the LSTM's 2560."
+    },
+    {
+      "id": "ai-p2-rnn-16",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Truncated backpropagation through time carries the hidden state across chunks of 50 steps but backpropagates only within each chunk. What does it give up?",
+      "options": [
+        "Gradient signal for dependencies longer than the chunk: the forward state still carries information from earlier chunks, but the model cannot learn through the gradient how to store it",
+        "Nothing: the gradient is exact because the hidden state is carried over",
+        "The ability to process sequences longer than 50 steps at all",
+        "Parameter sharing across chunks"
+      ],
+      "answer": 0,
+      "explain": "Detaching the state at chunk boundaries bounds memory and compute, but the gradient of a loss in one chunk never reaches the computation in the previous one. The model can only learn long-range storage indirectly."
+    },
+    {
+      "id": "ai-p2-rnn-17",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain why gradients vanish or explode in a vanilla RNN trained with backpropagation through time, how the LSTM mitigates it, and why attention-based models replaced RNNs for most sequence tasks.",
+      "model_answer": "With h_t = tanh(W_hh h_{t−1} + W_xh x_t + b), the gradient of a loss at step T with respect to h_k is a product of T − k Jacobians, each diag(1 − h_t²) W_hh. Its norm behaves roughly like a power of the largest singular value of W_hh times the tanh derivatives (at most 1): below 1 it shrinks geometrically, so long-range dependencies get almost no learning signal; above 1 it can grow geometrically, giving loss spikes and NaN. Exploding gradients are handled by clipping the gradient norm; vanishing ones need architecture changes. The LSTM adds a cell state updated additively, c_t = f_t ⊙ c_{t−1} + i_t ⊙ g_t, with h_t = o_t ⊙ tanh(c_t). Along the cell path the Jacobian is diag(f_t), with no weight matrix and no squashing derivative, so if the forget gate stays near 1 the gradient is carried across many steps; gates are learned, so the network decides what to keep. Initialising the forget bias near 1 helps. Even so, information between distant positions must pass through a chain of steps, and the recurrence means the T steps of a sequence cannot be computed in parallel during training. Self-attention connects every pair of positions directly, a path length of 1, and computes all positions in parallel with matrix multiplies, at a cost of O(T²·d) per layer. On modern accelerators that parallelism, plus the direct long-range interaction, let transformers train on far more data and scale better, which is why they displaced RNNs.",
+      "rubric": [
+        "The BPTT gradient is a product of per-step Jacobians diag(1 − h²) W_hh",
+        "Singular values below/above 1 make it shrink/grow geometrically with distance",
+        "Clipping fixes explosion but not vanishing",
+        "The LSTM cell path has Jacobian diag(f_t), additive and gated, so gradients can survive many steps",
+        "Recurrence blocks parallelism over time and gives O(T) path length between distant tokens",
+        "Attention gives O(1) path length and full parallelism, at O(T²) cost per layer"
+      ],
+      "explain": "Recurrence couples two problems, a long multiplicative gradient path and a sequential computation; gating fixes the first only partly, and attention removes both."
+    }
+  ]
+}

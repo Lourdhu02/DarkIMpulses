@@ -1,0 +1,453 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 3: Interview-hard SQL",
+  "order": 6,
+  "title": "Window functions",
+  "est_hours": 10,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-win-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Scores: `a` 90, `b` 90, `c` 80, `d` 70. What is `rank() OVER (ORDER BY score DESC)` for `c`?",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "`rank` gives tied rows the same rank and then skips: 1, 1, 3, 4."
+    },
+    {
+      "id": "pg-win-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Same scores: `a` 90, `b` 90, `c` 80, `d` 70. What is `dense_rank() OVER (ORDER BY score DESC)` for `c`?",
+      "match": "number",
+      "accept": [
+        2
+      ],
+      "explain": "`dense_rank` does not leave gaps after ties: 1, 1, 2, 3. `row_number` would give 1, 2, 3, 4 with an arbitrary order between the tied rows."
+    },
+    {
+      "id": "pg-win-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does `SELECT * FROM emp WHERE row_number() OVER (ORDER BY salary DESC) <= 3;` fail?",
+      "options": [
+        "Window functions are computed after `WHERE`, so they are not allowed there; filter in an outer query or CTE",
+        "`row_number` needs `PARTITION BY`",
+        "`<=` cannot compare a window result",
+        "`OVER` must come before `SELECT`"
+      ],
+      "answer": 0,
+      "explain": "Window functions run after `WHERE`, `GROUP BY` and `HAVING`, during the `SELECT` list. Compute them in a subquery and filter outside."
+    },
+    {
+      "id": "pg-win-04",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "```sql\n-- t(d, x): (1, 10), (2, 20), (2, 5), (3, 1)\nSELECT d, x, sum(x) OVER (ORDER BY d) AS s FROM t;\n```\nWhat is `s` on the row `(2, 20)`?",
+      "match": "number",
+      "accept": [
+        35
+      ],
+      "explain": "With `ORDER BY` and no frame, the default frame is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, which includes all peers (rows with the same `d`). Both `d = 2` rows get 10 + 20 + 5 = 35. Use `ROWS` for a strict row-by-row running total."
+    },
+    {
+      "id": "pg-win-05",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`last_value(price) OVER (PARTITION BY item ORDER BY day)` returns the current row's price instead of the latest price of the item. Why?",
+      "options": [
+        "The default frame ends at the current row (and its peers), so the last value in the frame is the current one; extend the frame to `UNBOUNDED FOLLOWING`",
+        "`last_value` ignores `ORDER BY`",
+        "`PARTITION BY` resets after every row",
+        "`last_value` only works with `ROWS` mode"
+      ],
+      "answer": 0,
+      "explain": "Write `ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING`, or use `first_value(price) OVER (PARTITION BY item ORDER BY day DESC)`."
+    },
+    {
+      "id": "pg-win-06",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does `lag(amount, 1, 0) OVER (ORDER BY day)` return on the first row?",
+      "match": "number",
+      "accept": [
+        0
+      ],
+      "explain": "`lag(expr, offset, default)` returns the default when the offset row does not exist. Without a default it returns `NULL`."
+    },
+    {
+      "id": "pg-win-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the difference between `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` and `RANGE BETWEEN 2 PRECEDING AND CURRENT ROW` when ordering by an integer `day`?",
+      "options": [
+        "`ROWS` counts physical rows; `RANGE` uses values, so it covers days `day - 2` to `day`, however many rows that is",
+        "They are always identical",
+        "`RANGE` is not allowed with an offset",
+        "`ROWS` includes peers and `RANGE` does not"
+      ],
+      "answer": 0,
+      "explain": "With gaps or duplicate days the two differ. `RANGE` with an offset needs exactly one `ORDER BY` column of a numeric or date/time type."
+    },
+    {
+      "id": "pg-win-08",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "How does `sum(amount) OVER (PARTITION BY customer_id)` differ from `sum(amount) ... GROUP BY customer_id`?",
+      "options": [
+        "The window keeps every row and adds the customer's total to each; `GROUP BY` collapses each customer to one row",
+        "They return the same rows",
+        "The window version cannot be combined with other columns",
+        "`PARTITION BY` sorts the result"
+      ],
+      "answer": 0,
+      "explain": "Window functions compute over related rows without collapsing them, which is why they can show each row next to its group total."
+    },
+    {
+      "id": "pg-win-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`ntile(4) OVER (ORDER BY i)` runs over 10 rows. How many rows are in bucket 1?",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "Rows are split as evenly as possible, and the first buckets get the extra rows: 3, 3, 2, 2."
+    },
+    {
+      "id": "pg-win-10",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which frame gives a 7-day moving average over one row per day, ordered by `day`?",
+      "options": [
+        "`avg(v) OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)`",
+        "`avg(v) OVER (ORDER BY day ROWS BETWEEN 7 PRECEDING AND CURRENT ROW)`",
+        "`avg(v) OVER (PARTITION BY day)`",
+        "`avg(v) OVER (ORDER BY day ROWS 7 FOLLOWING)`"
+      ],
+      "answer": 0,
+      "explain": "Six preceding rows plus the current row is seven. The first six rows average over fewer values; filter them out if only full windows count."
+    },
+    {
+      "id": "pg-win-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `100.0 * amount / sum(amount) OVER ()` compute?",
+      "options": [
+        "Each row's share of the grand total, in percent",
+        "A running percentage",
+        "The share within the row's group",
+        "An error: `OVER ()` needs an `ORDER BY`"
+      ],
+      "answer": 0,
+      "explain": "An empty `OVER ()` makes the whole result one partition, so every row sees the total. `100.0` forces numeric division instead of integer division."
+    },
+    {
+      "id": "pg-win-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Several window functions in one query share `PARTITION BY dept ORDER BY salary DESC`. How can you avoid repeating it?",
+      "options": [
+        "Define it once with `WINDOW w AS (PARTITION BY dept ORDER BY salary DESC)` and write `OVER w`",
+        "Put it in a CTE called `OVER`",
+        "Use `GROUP BY dept ORDER BY salary DESC`",
+        "It cannot be shared"
+      ],
+      "answer": 0,
+      "explain": "The `WINDOW` clause names a window definition. Functions over the same window can also be evaluated in one pass."
+    },
+    {
+      "id": "pg-win-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "For every transaction return `account`, `day`, `amount` and the running balance `balance` of that account up to and including that day (one transaction per account per day). Order by `account`, `day`.\n\n```sql\nCREATE TABLE txns (account text, day int, amount int);\nINSERT INTO txns VALUES\n  ('A', 1, 100), ('A', 2, -30), ('B', 1, 50), ('A', 4, 20), ('B', 3, 10), ('B', 2, -60);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT account, day, amount, sum(amount) OVER (PARTITION BY account ORDER BY day ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS balance FROM txns ORDER BY account, day\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE txns (account text, day int, amount int);\\nINSERT INTO txns VALUES\\n  ('A', 1, 100), ('A', 2, -30), ('B', 1, 50), ('A', 4, 20), ('B', 3, 10), ('B', 2, -60);\\n\", 'one': \"CREATE TABLE txns (account text, day int, amount int);\\nINSERT INTO txns VALUES ('Z', 7, 5);\\n\", 'neg': \"CREATE TABLE txns (account text, day int, amount int);\\nINSERT INTO txns VALUES ('C', 3, -1), ('C', 1, -2), ('C', 2, -3), ('D', 1, 0);\\n\", 'empty': 'CREATE TABLE txns (account text, day int, amount int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "A",
+              1,
+              100,
+              100
+            ],
+            [
+              "A",
+              2,
+              -30,
+              70
+            ],
+            [
+              "A",
+              4,
+              20,
+              90
+            ],
+            [
+              "B",
+              1,
+              50,
+              50
+            ],
+            [
+              "B",
+              2,
+              -60,
+              -10
+            ],
+            [
+              "B",
+              3,
+              10,
+              0
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'one')",
+          "expected": [
+            [
+              "Z",
+              7,
+              5,
+              5
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'neg')",
+          "expected": [
+            [
+              "C",
+              1,
+              -2,
+              -2
+            ],
+            [
+              "C",
+              2,
+              -3,
+              -5
+            ],
+            [
+              "C",
+              3,
+              -1,
+              -6
+            ],
+            [
+              "D",
+              1,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Partition per account, order by day, and sum up to the current row. Writing the `ROWS` frame explicitly avoids peer surprises."
+    },
+    {
+      "id": "pg-win-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return `day`, `temp` and `change`: the difference from the previous reading's temperature (by `day`), `NULL` for the first reading. Order by `day`.\n\n```sql\nCREATE TABLE readings (day int PRIMARY KEY, temp int);\nINSERT INTO readings VALUES (1, 20), (2, 23), (3, 21), (5, 21), (6, 25);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT day, temp, temp - lag(temp) OVER (ORDER BY day) AS change FROM readings ORDER BY day\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': 'CREATE TABLE readings (day int PRIMARY KEY, temp int);\\nINSERT INTO readings VALUES (1, 20), (2, 23), (3, 21), (5, 21), (6, 25);\\n', 'one': 'CREATE TABLE readings (day int PRIMARY KEY, temp int);\\nINSERT INTO readings VALUES (9, 0);\\n', 'unordered': 'CREATE TABLE readings (day int PRIMARY KEY, temp int);\\nINSERT INTO readings VALUES (30, 5), (10, 8), (20, 1);\\n', 'empty': 'CREATE TABLE readings (day int PRIMARY KEY, temp int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              1,
+              20,
+              null
+            ],
+            [
+              2,
+              23,
+              3
+            ],
+            [
+              3,
+              21,
+              -2
+            ],
+            [
+              5,
+              21,
+              0
+            ],
+            [
+              6,
+              25,
+              4
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'one')",
+          "expected": [
+            [
+              9,
+              0,
+              null
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'unordered')",
+          "expected": [
+            [
+              10,
+              8,
+              null
+            ],
+            [
+              20,
+              1,
+              -7
+            ],
+            [
+              30,
+              5,
+              4
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`lag` reads the previous row in the window order. Note that day 4 is missing: \"previous reading\" is not \"yesterday\". To compare with the calendar day, join on `day - 1` instead."
+    },
+    {
+      "id": "pg-win-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Return `dept`, `name` and `salary` of every employee whose salary is among the **two highest distinct salaries** of their department (ties included). Order by `dept`, `salary` descending, `name`.\n\n```sql\nCREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\nINSERT INTO employees VALUES\n  (1, 'Ana', 'eng', 140), (2, 'Bo', 'eng', 140), (3, 'Cy', 'eng', 120), (4, 'Di', 'eng', 100),\n  (5, 'Ed', 'ops', 80), (6, 'Fa', 'hr', 70), (7, 'Gu', 'hr', 90);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT dept, name, salary FROM (\n            SELECT dept, name, salary,\n                   dense_rank() OVER (PARTITION BY dept ORDER BY salary DESC) AS r\n            FROM employees\n        ) ranked\n        WHERE r <= 2\n        ORDER BY dept, salary DESC, name\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\\nINSERT INTO employees VALUES\\n  (1, 'Ana', 'eng', 140), (2, 'Bo', 'eng', 140), (3, 'Cy', 'eng', 120), (4, 'Di', 'eng', 100),\\n  (5, 'Ed', 'ops', 80), (6, 'Fa', 'hr', 70), (7, 'Gu', 'hr', 90);\\n\", 'same': \"CREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\\nINSERT INTO employees VALUES (1, 'A', 'x', 5), (2, 'B', 'x', 5), (3, 'C', 'x', 5);\\n\", 'many': \"CREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\\nINSERT INTO employees VALUES (1, 'a', 'd', 1), (2, 'b', 'd', 2), (3, 'c', 'd', 3), (4, 'e', 'd', 3), (5, 'f', 'd', 2);\\n\", 'empty': 'CREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "eng",
+              "Ana",
+              140
+            ],
+            [
+              "eng",
+              "Bo",
+              140
+            ],
+            [
+              "eng",
+              "Cy",
+              120
+            ],
+            [
+              "hr",
+              "Gu",
+              90
+            ],
+            [
+              "hr",
+              "Fa",
+              70
+            ],
+            [
+              "ops",
+              "Ed",
+              80
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'same')",
+          "expected": [
+            [
+              "x",
+              "A",
+              5
+            ],
+            [
+              "x",
+              "B",
+              5
+            ],
+            [
+              "x",
+              "C",
+              5
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'many')",
+          "expected": [
+            [
+              "d",
+              "c",
+              3
+            ],
+            [
+              "d",
+              "e",
+              3
+            ],
+            [
+              "d",
+              "b",
+              2
+            ],
+            [
+              "d",
+              "f",
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "\"Two highest distinct salaries, ties included\" is exactly `dense_rank() <= 2`. `row_number` would drop tied people and `rank` would skip a salary after a tie."
+    },
+    {
+      "id": "pg-win-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Compare `row_number`, `rank` and `dense_rank`, and say which one to use for \"top 3 per group\" in three different business rules.",
+      "model_answer": "All three number rows within a partition in `ORDER BY` order. `row_number` gives unique consecutive numbers, breaking ties arbitrarily unless the order is made unique. `rank` gives tied rows the same number and skips the following numbers (1, 1, 3). `dense_rank` gives ties the same number without gaps (1, 1, 2). Rules: exactly three rows per group, ties broken by a key: `row_number` with a tie-breaker column such as `id`. The top three positions, so a tie at position 3 can return more rows, like a sports table: `rank() <= 3`. The top three distinct values with everyone holding them: `dense_rank() <= 3`. In every case the filter goes in an outer query because window functions are computed after `WHERE`.",
+      "rubric": [
+        "`row_number` is unique per row; add a tie-breaker for determinism",
+        "`rank` shares numbers on ties and leaves gaps",
+        "`dense_rank` shares numbers without gaps",
+        "Maps each function to a rule: exactly N rows, top N positions, top N distinct values",
+        "The filter must be applied in an outer query or CTE"
+      ],
+      "explain": "Pick the ranking function from the business rule about ties."
+    }
+  ]
+}

@@ -1,0 +1,359 @@
+{
+  "track": "python",
+  "phase": "Phase 1 · Core language from memory",
+  "order": 3,
+  "title": "Slicing, comprehensions, unpacking and strings",
+  "est_hours": 5,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-seq-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\ns = \"python\"\nprint(s[1:4], s[-2:], s[::-1][:2])\n```",
+      "options": [
+        "`yth on no`",
+        "`ytho on no`",
+        "`pyt on no`",
+        "`yth on py`"
+      ],
+      "answer": 0,
+      "explain": "`s[1:4]` takes indexes 1, 2, 3. `s[-2:]` is the last two characters. `s[::-1]` reverses the string, and `[:2]` then takes its first two."
+    },
+    {
+      "id": "py-seq-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nx = list(range(10))\nprint(x[8:2:-2])\n```",
+      "options": [
+        "`[8, 6, 4]`",
+        "`[8, 6, 4, 2]`",
+        "`[]`",
+        "`[2, 4, 6, 8]`"
+      ],
+      "answer": 0,
+      "explain": "With a negative step the slice walks down from index 8 and stops before index 2: the stop is always excluded."
+    },
+    {
+      "id": "py-seq-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\na = [1, 2, 3, 4, 5]\na[1:4] = [0]\nprint(a)\n```",
+      "match": "regex",
+      "accept": [
+        "\\[1, ?0, ?5\\]"
+      ],
+      "explain": "Slice assignment replaces the whole slice with the items of the right-hand side, and the lengths need not match. Three items (indexes 1 to 3) are replaced by one."
+    },
+    {
+      "id": "py-seq-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nprint([(i, j) for i in range(3) for j in range(i)])\n```",
+      "options": [
+        "`[(1, 0), (2, 0), (2, 1)]`",
+        "`[(0, 0), (1, 0), (2, 0), (2, 1)]`",
+        "`[(0, 1), (0, 2), (1, 2)]`",
+        "`[(1, 0), (2, 1)]`"
+      ],
+      "answer": 0,
+      "explain": "The `for` clauses nest left to right, like nested loops: `i` is the outer loop. `range(0)` is empty, so `i = 0` contributes nothing."
+    },
+    {
+      "id": "py-seq-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nprint({len(w): w for w in [\"a\", \"bb\", \"c\", \"dd\"]})\n```",
+      "options": [
+        "`{1: 'c', 2: 'dd'}`",
+        "`{1: 'a', 2: 'bb'}`",
+        "`{1: ['a', 'c'], 2: ['bb', 'dd']}`",
+        "`{1: 'a', 2: 'bb', 1: 'c', 2: 'dd'}`"
+      ],
+      "answer": 0,
+      "explain": "A dict holds one value per key. Later items overwrite earlier ones with the same key, while the key keeps its original position."
+    },
+    {
+      "id": "py-seq-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ng = (x * x for x in range(3))\nprint(sum(g), sum(g))\n```",
+      "options": [
+        "`5 0`",
+        "`5 5`",
+        "`0 5`",
+        "`5` and then a `StopIteration` error"
+      ],
+      "answer": 0,
+      "explain": "A generator expression is an iterator: it can be consumed once. The second `sum` gets nothing and returns the start value 0. A list comprehension would give `5 5`."
+    },
+    {
+      "id": "py-seq-07",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\na, *b, c = \"hello\"\nprint(a, b, c)\n```",
+      "options": [
+        "`h ['e', 'l', 'l'] o`",
+        "`h ell o`",
+        "`h ('e', 'l', 'l') o`",
+        "`h e llo`"
+      ],
+      "answer": 0,
+      "explain": "A starred target collects the leftover items and is always a `list`, whatever the type of the right-hand side."
+    },
+    {
+      "id": "py-seq-08",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nfirst, *rest = [1]\nprint(rest)\n```",
+      "match": "exact",
+      "accept": [
+        "[]",
+        "[ ]",
+        "empty list",
+        "an empty list"
+      ],
+      "explain": "The starred name takes whatever is left, and that can be nothing. It is then an empty list, not an error."
+    },
+    {
+      "id": "py-seq-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print? (`|` characters are printed literally.)\n\n```python\nprint(f\"{3.14159:8.2f}|{42:<5}|{'x':^5}|{255:08b}\")\n```",
+      "options": [
+        "`    3.14|42   |  x  |11111111`",
+        "`3.14    |   42|  x  |11111111`",
+        "`    3.14|42   |x    |0b11111111`",
+        "`3.14|42|x|11111111`"
+      ],
+      "answer": 0,
+      "explain": "`8.2f` is width 8 with 2 decimals, and numbers align right by default. `<5` aligns left, `^5` centres, and `08b` is binary, zero-padded to width 8 with no prefix."
+    },
+    {
+      "id": "py-seq-10",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nprint(f\"{1234567.891:,.1f}\")\n```",
+      "match": "exact",
+      "accept": [
+        "1,234,567.9"
+      ],
+      "explain": "`,` adds thousands separators and `.1f` rounds to one decimal place."
+    },
+    {
+      "id": "py-seq-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ns = \"café\"\nprint(len(s), len(s.encode(\"utf-8\")))\n```",
+      "options": [
+        "`4 5`",
+        "`4 4`",
+        "`5 5`",
+        "`5 4`"
+      ],
+      "answer": 0,
+      "explain": "A `str` is a sequence of code points: four here. Encoded as UTF-8, the accented letter takes two bytes, so the `bytes` object has length 5."
+    },
+    {
+      "id": "py-seq-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nprint(sorted([\"bb\", \"a\", \"ccc\", \"dd\"], key=len, reverse=True))\n```",
+      "options": [
+        "`['ccc', 'bb', 'dd', 'a']`",
+        "`['ccc', 'dd', 'bb', 'a']`",
+        "`['a', 'bb', 'dd', 'ccc']`",
+        "`['ccc', 'bb', 'a', 'dd']`"
+      ],
+      "answer": 0,
+      "explain": "`sorted` is stable, and `reverse=True` keeps that stability: items with equal keys stay in their original order, so `'bb'` still comes before `'dd'`."
+    },
+    {
+      "id": "py-seq-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `chunks(xs, n)` that splits the list `xs` into consecutive slices of length `n` and returns them as a list of lists. The last chunk may be shorter. `xs` is not modified.",
+      "starter": "def chunks(xs, n):\n    pass\n",
+      "solution": "def chunks(xs, n):\n    return [xs[i:i + n] for i in range(0, len(xs), n)]\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "chunks([1, 2, 3, 4, 5], 2)",
+          "expected": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ],
+            [
+              5
+            ]
+          ]
+        },
+        {
+          "expr": "chunks([1, 2, 3, 4], 2)",
+          "expected": [
+            [
+              1,
+              2
+            ],
+            [
+              3,
+              4
+            ]
+          ]
+        },
+        {
+          "expr": "chunks([], 3)",
+          "expected": []
+        },
+        {
+          "expr": "chunks([1, 2], 5)",
+          "expected": [
+            [
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "chunks(list('abcdef'), 1)",
+          "expected": [
+            [
+              "a"
+            ],
+            [
+              "b"
+            ],
+            [
+              "c"
+            ],
+            [
+              "d"
+            ],
+            [
+              "e"
+            ],
+            [
+              "f"
+            ]
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`range(0, len(xs), n)` gives each chunk's start, and a slice that runs past the end is simply shorter, so no special case is needed."
+    },
+    {
+      "id": "py-seq-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `fmt_row(name, qty, price)` that returns one line of a report using a single f-string: `name` left-aligned in 8 columns, `qty` right-aligned in 4, and `price` right-aligned in 9 with 2 decimals and thousands separators.",
+      "starter": "def fmt_row(name, qty, price):\n    pass\n",
+      "solution": "def fmt_row(name, qty, price):\n    return f\"{name:<8}{qty:>4}{price:>9,.2f}\"\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "fmt_row('tea', 2, 3.5)",
+          "expected": "tea        2     3.50"
+        },
+        {
+          "expr": "fmt_row('coffee', 10, 1234.567)",
+          "expected": "coffee    10 1,234.57"
+        },
+        {
+          "expr": "len(fmt_row('x', 1, 0))",
+          "expected": 21
+        },
+        {
+          "expr": "fmt_row('', 0, 0.005)",
+          "expected": "           0     0.01"
+        },
+        {
+          "expr": "fmt_row('abcdefgh', 9999, 99999.99)",
+          "expected": "abcdefgh999999,999.99"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The format spec reads `[align][width][,][.precision][type]`: `<8`, `>4`, `>9,.2f`."
+    },
+    {
+      "id": "py-seq-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `rotate(xs, k)` that returns a **new** list with the items of `xs` rotated `k` places to the right, using slicing. `k` may be larger than the length, zero or negative (negative rotates left). An empty list returns an empty list.",
+      "starter": "def rotate(xs, k):\n    pass\n",
+      "solution": "def rotate(xs, k):\n    if not xs:\n        return []\n    k %= len(xs)\n    return xs[len(xs) - k:] + xs[:len(xs) - k]\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "rotate([1, 2, 3, 4, 5], 2)",
+          "expected": [
+            4,
+            5,
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "expr": "rotate([1, 2, 3], 0)",
+          "expected": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "expr": "rotate([1, 2, 3], 4)",
+          "expected": [
+            3,
+            1,
+            2
+          ]
+        },
+        {
+          "expr": "rotate([1, 2, 3], -1)",
+          "expected": [
+            2,
+            3,
+            1
+          ]
+        },
+        {
+          "expr": "rotate([], 3)",
+          "expected": []
+        },
+        {
+          "expr": "(lambda a: (rotate(a, 1), a)[1])([1, 2])",
+          "expected": [
+            1,
+            2
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Reduce `k` with `%`, which also maps negative values into range. Beware `xs[-k:]` when `k` is 0: `xs[-0:]` is the whole list, so compute the split point as `len(xs) - k`."
+    },
+    {
+      "id": "py-seq-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "`sum([x * x for x in data])` and `sum(x * x for x in data)` give the same number. Explain how they differ, when the difference matters, and one situation where the generator expression is the wrong choice.",
+      "model_answer": "The list comprehension builds the whole list in memory first and then sums it. The generator expression is lazy: it produces one value at a time on demand, so memory use stays constant however long `data` is, and it can stop early (for example inside `any` or `next`). That matters for large or unbounded inputs. A generator can be iterated only once and has no `len`, no indexing and no slicing, so it is the wrong choice when the values are needed more than once, in a second pass, or by position; then build a list.",
+      "rubric": [
+        "The list comprehension materialises every item in memory before `sum` runs",
+        "The generator expression is lazy and yields one item at a time",
+        "Memory use is constant, which matters for large or infinite inputs, and it allows early exit",
+        "A generator is single-use and has no `len`, indexing or slicing",
+        "Names a case that needs a list: reuse, two passes, or indexing"
+      ],
+      "explain": "Laziness trades reuse for memory. Pick the list when you need the values again."
+    }
+  ]
+}

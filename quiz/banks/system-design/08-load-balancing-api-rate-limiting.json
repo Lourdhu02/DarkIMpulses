@@ -1,0 +1,339 @@
+{
+ "track": "system-design",
+ "phase": "Phase 1 · Building blocks",
+ "order": 8,
+ "title": "Load balancing, API design and rate limiting",
+ "est_hours": 6,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-api-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What can a layer 7 (HTTP) load balancer do that a layer 4 (TCP) load balancer cannot?",
+   "options": [
+    "Route by URL path, host or header, and terminate TLS to inspect requests",
+    "Balance TCP connections across servers",
+    "Handle more connections per second with less CPU",
+    "Work without any health checks"
+   ],
+   "answer": 0,
+   "explain": "L4 sees addresses and ports and forwards connections, which is cheap and protocol-agnostic. L7 parses HTTP, so it can route /api and /static differently, retry idempotent requests and add headers, at higher CPU cost."
+  },
+  {
+   "id": "sd-api-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Requests to a service vary from 5 ms to 30 s (long report exports). Which balancing algorithm\navoids piling new requests onto a server that is stuck on long ones?",
+   "options": [
+    "Least outstanding requests (least connections)",
+    "Round robin",
+    "Random choice",
+    "Hashing the client IP"
+   ],
+   "answer": 0,
+   "explain": "Round robin and random assume similar request costs, so a server busy with slow exports keeps getting its share. Counting in-flight requests per server adapts to that. \"Power of two choices\" (pick the less loaded of two random servers) gets most of the benefit cheaply."
+  },
+  {
+   "id": "sd-api-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A mobile app's `POST /payments` times out and the app retries. How does the API avoid charging\ntwice?",
+   "options": [
+    "The client sends an idempotency key; the server stores key → result with the payment and returns the stored result on a repeat",
+    "The server rejects every retry",
+    "The client waits longer before retrying",
+    "The server uses PUT instead of POST, which is idempotent by itself"
+   ],
+   "answer": 0,
+   "explain": "A timeout does not tell the client whether the payment happened. With an idempotency key the retry is safe: the first request's outcome is returned. The key must be stored in the same transaction as the effect. Changing the verb alone does nothing unless the server implements the semantics."
+  },
+  {
+   "id": "sd-api-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A feed API pages with `?offset=1000&limit=20` while new posts keep arriving at the top. What goes\nwrong, and what is better?",
+   "options": [
+    "Items shift between requests, so pages repeat or skip items, and large offsets are slow; use a cursor such as \"after post id X\"",
+    "Nothing; offset paging is exact",
+    "The limit must be a power of two",
+    "Offsets only fail for SQL databases"
+   ],
+   "answer": 0,
+   "explain": "Offsets count from the top, which moves as data changes, and the database must walk past every skipped row. A cursor anchors on a stable sort key, so the next page starts exactly where the last ended, and an index seek makes it fast at any depth."
+  },
+  {
+   "id": "sd-api-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A fixed-window limiter allows 100 requests per calendar minute. What is its known weakness?",
+   "options": [
+    "A client can send 100 just before the minute boundary and 100 just after: 200 within a couple of seconds",
+    "It can never allow 100 requests in a minute",
+    "It needs to store every request timestamp",
+    "It cannot be shared between servers"
+   ],
+   "answer": 0,
+   "explain": "Counters reset at boundaries, so the window does not slide. Sliding window log or counter, or a token bucket, bound bursts across boundaries."
+  },
+  {
+   "id": "sd-api-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A fixed-window limiter allows 100 requests per minute, with windows starting on the minute. What\nis the largest number of requests it can allow within some 60-second interval?",
+   "match": "number",
+   "accept": [
+    200
+   ],
+   "tol": 0,
+   "explain": "100 at 0:59.9 and 100 at 1:00.0 fall in different windows, so both batches are allowed, and they sit inside one 60-second interval: 200, double the intended limit."
+  },
+  {
+   "id": "sd-api-07",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A sliding-window counter allows 10 requests per 60 s. The previous fixed window counted 10\nrequests; we are 30 s into the current window, which has counted 2 so far. The estimate is\n`previous × (fraction of the previous window still inside the sliding window) + current`. What is\nthe estimate?",
+   "match": "number",
+   "accept": [
+    7
+   ],
+   "tol": 0.01,
+   "explain": "Half of the previous window still overlaps the last 60 s: 10 × 0.5 + 2 = 7. So 3 more requests are allowed now. It assumes the previous window's requests were spread evenly, which is why it is approximate."
+  },
+  {
+   "id": "sd-api-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A token bucket has capacity 5 and refills 1 token per second. A client spends all 5 tokens at\nt = 0 (a 6th request is denied). How many requests can it make at t = 2.5 s?",
+   "match": "number",
+   "accept": [
+    2
+   ],
+   "tol": 0,
+   "explain": "2.5 tokens have refilled. Each request costs one whole token, so two are allowed and 0.5 remains. Burst size is the capacity; sustained rate is the refill rate."
+  },
+  {
+   "id": "sd-api-09",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What should an API return to a client that is over its rate limit?",
+   "options": [
+    "HTTP 429 Too Many Requests, with a `Retry-After` header saying when to try again",
+    "HTTP 500 Internal Server Error",
+    "HTTP 403 Forbidden, with no headers",
+    "HTTP 200 with an empty body"
+   ],
+   "answer": 0,
+   "explain": "429 tells the client the request was fine but too frequent, and `Retry-After` lets well-behaved clients back off precisely. A 5xx invites immediate retries and hides the cause."
+  },
+  {
+   "id": "sd-api-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Gateway nodes share counters in Redis and do `n = GET key; if n < limit: SET key n + 1`. Under\nload, clients exceed their limit. Why, and what fixes it?",
+   "options": [
+    "The read and write are separate, so concurrent requests read the same value; use an atomic INCR (with EXPIRE) or a Lua script",
+    "Redis loses writes under load",
+    "The limit is stored as a string",
+    "Each gateway node needs its own Redis"
+   ],
+   "answer": 0,
+   "explain": "Read-modify-write without atomicity is a race: ten nodes can all read 99 and all allow. Atomic increments or server-side scripts make check-and-update one step."
+  },
+  {
+   "id": "sd-api-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which job does **not** belong in an API gateway?",
+   "options": [
+    "Business rules such as computing an order's discount",
+    "Authentication and API key checks",
+    "Rate limiting and quotas",
+    "Routing requests to the right backend service"
+   ],
+   "answer": 0,
+   "explain": "A gateway handles cross-cutting concerns for every route. Domain logic in the gateway couples every team to one deploy and turns the gateway into a monolith."
+  },
+  {
+   "id": "sd-api-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A browser must show an LLM's answer token by token as the model produces it, over plain HTTP. Which\ntransport is the usual choice?",
+   "options": [
+    "Server-sent events: one long HTTP response streaming `data:` lines",
+    "Polling the server every 5 seconds",
+    "One response returned when generation is complete",
+    "Email"
+   ],
+   "answer": 0,
+   "explain": "SSE is one-way server push over HTTP, works through most proxies, and is what OpenAI-compatible APIs use for `stream: true`. WebSockets also work but are two-way and heavier; polling adds latency and load."
+  },
+  {
+   "id": "sd-api-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `TokenBucket(capacity, rate)` with `allow(key, now)`. Each key has its own bucket, which\nstarts full at the key's first call. Before deciding, add `(now - last) × rate` tokens, never above\n`capacity`; if time goes backwards, add nothing and keep the later time as `last`. A request costs\n1 token; if fewer than 1 token is available, deny it and take nothing. Return `True` or `False`.\n\nTests call `calls(limiter, [(key, now), ...])`, which returns the list of decisions.",
+   "starter": "class TokenBucket:\n    pass\n",
+   "solution": "class TokenBucket:\n    def __init__(self, capacity, rate):\n        self.capacity = capacity\n        self.rate = rate\n        self.state = {}\n\n    def allow(self, key, now):\n        tokens, last = self.state.get(key, (self.capacity, now))\n        if now > last:\n            tokens = min(self.capacity, tokens + (now - last) * self.rate)\n            last = now\n        if tokens >= 1:\n            self.state[key] = (tokens - 1, last)\n            return True\n        self.state[key] = (tokens, last)\n        return False\n",
+   "setup": "def calls(limiter, seq):\n    return [limiter.allow(key, now) for key, now in seq]\n",
+   "tests": [
+    {
+     "expr": "calls(TokenBucket(5, 1.0), [('k', 0)] * 6 + [('k', 2.5)] * 3)",
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "expr": "calls(TokenBucket(2, 1.0), [('a', 0), ('a', 0), ('b', 0), ('a', 0), ('b', 0), ('b', 0)])",
+     "expected": [
+      true,
+      true,
+      true,
+      false,
+      true,
+      false
+     ]
+    },
+    {
+     "expr": "calls(TokenBucket(3, 1.0), [('k', 0)] * 3 + [('k', 1000)] * 4)",
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false
+     ]
+    },
+    {
+     "expr": "calls(TokenBucket(1, 0.5), [('k', 0), ('k', 1), ('k', 2), ('k', 3), ('k', 4)])",
+     "expected": [
+      true,
+      false,
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "expr": "calls(TokenBucket(2, 1.0), [('k', 10), ('k', 10), ('k', 5), ('k', 10.5), ('k', 11)])",
+     "expected": [
+      true,
+      true,
+      false,
+      false,
+      true
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Refill lazily from the elapsed time on each call, cap at capacity so idle keys cannot hoard tokens, and only subtract when allowing. Two numbers per key (tokens and the last time) are all the state needed."
+  },
+  {
+   "id": "sd-api-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `SlidingLog(limit, window)` with `allow(key, now)`: allow the request if fewer than `limit`\nallowed requests of that key fall in the last `window` seconds, and record it; otherwise deny it\nand record nothing. The window is half-open: a request at time `t` no longer counts at\n`t + window`. Times never go backwards.\n\nTests call `calls(limiter, [(key, now), ...])`.",
+   "starter": "class SlidingLog:\n    pass\n",
+   "solution": "from collections import deque\n\nclass SlidingLog:\n    def __init__(self, limit, window):\n        self.limit = limit\n        self.window = window\n        self.logs = {}\n\n    def allow(self, key, now):\n        log = self.logs.setdefault(key, deque())\n        while log and log[0] <= now - self.window:\n            log.popleft()\n        if len(log) < self.limit:\n            log.append(now)\n            return True\n        return False\n",
+   "setup": "def calls(limiter, seq):\n    return [limiter.allow(key, now) for key, now in seq]\n",
+   "tests": [
+    {
+     "expr": "calls(SlidingLog(5, 10.0), [('k', t) for t in [0, 1, 2, 3, 4, 5, 10, 10.5, 11]])",
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "expr": "calls(SlidingLog(2, 60.0), [('a', 0), ('b', 0), ('a', 59), ('a', 59.5), ('a', 60), ('b', 61)])",
+     "expected": [
+      true,
+      true,
+      true,
+      false,
+      true,
+      true
+     ]
+    },
+    {
+     "expr": "calls(SlidingLog(1, 1.0), [('k', 0), ('k', 0.999), ('k', 1.0), ('k', 1.5), ('k', 2.0)])",
+     "expected": [
+      true,
+      false,
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "expr": "calls(SlidingLog(3, 5.0), [('k', 0)] * 4 + [('k', 4.9), ('k', 5)])",
+     "expected": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      true
+     ]
+    },
+    {
+     "expr": "sum(calls(SlidingLog(100, 600), [('k', i) for i in range(100000)]))",
+     "expected": 16700
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep each key's allowed timestamps in a deque, drop those at or before `now - window`, then compare the count with the limit. It is exact, but memory grows with the limit per key, which is the price the sliding-window counter avoids."
+  },
+  {
+   "id": "sd-api-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Compare four rate-limiting algorithms: fixed window, sliding window log, sliding window counter\nand token bucket. For each give its state per key, how it treats bursts, and when you would use it.",
+   "model_answer": "Fixed window: one counter per window; cheap and simple, but allows up to 2× the limit around a window boundary; fine for coarse quotas such as daily limits. Sliding window log: a timestamp per allowed request; exact for any interval, but memory grows with the limit, so it suits small limits such as login attempts. Sliding window counter: two counters (previous and current window) and a weighted estimate; constant memory, close to exact, small error from assuming the previous window was uniform; a good default for API gateways at scale. Token bucket: tokens and a last-refill time; allows bursts up to the capacity then a steady refill rate, which matches how clients really behave, and supports costs per request (such as LLM tokens). All need atomic updates when shared across servers.",
+   "rubric": [
+    "Fixed window: one counter, boundary double burst, coarse quotas",
+    "Sliding log: timestamps, exact, memory per request; small limits like logins",
+    "Sliding counter: two counters with weighting, constant memory, approximate",
+    "Token bucket: tokens + last time, controlled bursts then steady rate, variable cost",
+    "Atomic check-and-update when the state is shared"
+   ],
+   "explain": "Pick by what you are protecting: exactness for logins, cheap approximate fairness for public APIs, burst tolerance for interactive clients."
+  },
+  {
+   "id": "sd-api-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "50 API gateway nodes must enforce \"100 requests per minute per API key\" together, at 1 million\nrequests per second, adding under 2 ms. Describe the design: where counters live, how updates stay\ncorrect, what happens when the counter store fails, and which clock is used.",
+   "model_answer": "Counters live in a sharded in-memory store (Redis cluster) keyed by key:endpoint, about 1 GB for 10M keys; 1M ops/s at roughly 100K per shard needs at least 10 shards plus headroom. Each request does one atomic operation (INCR with EXPIRE for windows, or a Lua script for token bucket or sliding counter), so concurrent nodes cannot both read the same value. To cut latency and load, nodes can keep local counters and sync every few ms, accepting overshoot of up to nodes × sync interval, or ask the store for a batch of tokens. Use the store's clock (or the time in the script), not 50 node clocks, so window edges agree. If the store is down: decide fail open (allow, keep the API available, with a conservative local per-node limit) or fail closed (deny, protect the backend); fail open with local limits is common. Watch hot keys that overload one shard, and return 429 with Retry-After so clients back off.",
+   "rubric": [
+    "Sharded in-memory counter store keyed by API key (and endpoint), sized from ops/s",
+    "Atomic increments or server-side scripts, never GET then SET",
+    "Optional local counters/batched tokens, with the overshoot this allows",
+    "One authoritative clock (the store's), not each gateway's",
+    "Explicit fail-open vs fail-closed choice with a local fallback",
+    "Hot keys and client signalling (429 + Retry-After)"
+   ],
+   "explain": "A distributed limiter is a small distributed system of its own: capacity, atomicity, clocks and failure policy all need an answer."
+  }
+ ]
+}

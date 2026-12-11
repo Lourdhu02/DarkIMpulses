@@ -1,0 +1,311 @@
+{
+ "track": "system-design",
+ "phase": "Phase 0 · Framework and estimation",
+ "order": 1,
+ "title": "The framework and back-of-envelope estimation",
+ "est_hours": 3.5,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-est-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In the 7-step interview framework, what comes straight after the requirements, before the API\nand before any boxes are drawn?",
+   "options": [
+    "Estimates: QPS, storage, bandwidth, memory",
+    "The high-level diagram",
+    "Deep dives into the hardest part",
+    "Choosing a database product"
+   ],
+   "answer": 0,
+   "explain": "Numbers before boxes. Whether you need sharding, a cache, a CDN or 40 GPUs follows from the estimates; drawing first means guessing and then defending the guess."
+  },
+  {
+   "id": "sd-est-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A service receives 100 million requests per day, spread evenly. Using 86,400 seconds per day,\nwhat is the average number of requests per second? Round to a whole number.",
+   "match": "number",
+   "accept": [
+    1157
+   ],
+   "tol": 12,
+   "explain": "100,000,000 / 86,400 ≈ 1,157 requests/s. A handy rule: 1M per day is about 12 per second."
+  },
+  {
+   "id": "sd-est-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "50 million daily active users each make 20 reads per day. Peak traffic is 3 × the average.\nUsing 86,400 seconds per day, what is the peak read rate in requests per second?",
+   "match": "number",
+   "accept": [
+    34722
+   ],
+   "tol": 350,
+   "explain": "50M × 20 = 1B reads per day; 1B / 86,400 ≈ 11,574 /s on average; × 3 ≈ 34,722 /s at peak. Size for the peak, not the average."
+  },
+  {
+   "id": "sd-est-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A table gains 20 million rows per day, 500 bytes each, and is stored with 3 replicas. How much\nstorage does one year add, in TB (1 TB = 10^12 bytes)? Ignore indexes.",
+   "match": "number",
+   "accept": [
+    10.95
+   ],
+   "tol": 0.1,
+   "explain": "20M × 500 B = 10 GB per day; × 365 = 3.65 TB per year; × 3 replicas = 10.95 TB. Indexes and overhead usually add a sizeable fraction on top."
+  },
+  {
+   "id": "sd-est-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A video site serves 25 million views per day. Each view streams 10 minutes at an average of\n3 Mbps (megabits per second, 10^6 bits). What is the average egress in Gbps (10^9 bits per\nsecond)? Use 86,400 seconds per day.",
+   "match": "number",
+   "accept": [
+    520.8
+   ],
+   "tol": 5,
+   "explain": "25M × 600 s × 3 × 10^6 bits = 4.5 × 10^16 bits per day; / 86,400 ≈ 521 Gbps on average, and more at peak. Egress of this size is why the CDN is the system."
+  },
+  {
+   "id": "sd-est-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Short codes use the 62 characters a–z, A–Z and 0–9. The service must hold 365 billion codes.\nWhat is the smallest code length that gives enough distinct codes?",
+   "match": "number",
+   "accept": [
+    7
+   ],
+   "tol": 0,
+   "explain": "62^6 ≈ 5.7 × 10^10 is below 3.65 × 10^11, while 62^7 ≈ 3.5 × 10^12 is above it, so 7 characters."
+  },
+  {
+   "id": "sd-est-07",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Peak load is 46,000 requests per second. One server handles 2,000 requests per second, and you\nwant each server at most 70% busy at peak. How many servers do you need at least?",
+   "match": "number",
+   "accept": [
+    33
+   ],
+   "tol": 0,
+   "explain": "Each server is planned for 2,000 × 0.7 = 1,400 /s. 46,000 / 1,400 ≈ 32.9, rounded up to 33. Then add spares so that losing a zone or a node keeps you under the target."
+  },
+  {
+   "id": "sd-est-08",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Order these from fastest to slowest: a main memory reference, an SSD random read, a round trip\ninside one data center, a round trip across a continent.",
+   "options": [
+    "Memory reference, SSD random read, round trip in the data center, round trip across a continent",
+    "Memory reference, round trip in the data center, SSD random read, round trip across a continent",
+    "SSD random read, memory reference, round trip across a continent, round trip in the data center",
+    "Round trip in the data center, memory reference, SSD random read, round trip across a continent"
+   ],
+   "answer": 0,
+   "explain": "Roughly 100 ns for memory, tens of microseconds for an SSD random read, about half a millisecond for a round trip inside a data center, and tens to over a hundred milliseconds across a continent. Each step is one or more orders of magnitude."
+  },
+  {
+   "id": "sd-est-09",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "One GiB is 2^30 bytes and one GB is 10^9 bytes. By how many percent is a GiB larger than a GB?\nAnswer to one decimal place.",
+   "match": "number",
+   "accept": [
+    7.4
+   ],
+   "tol": 0.15,
+   "explain": "2^30 = 1,073,741,824, so a GiB is about 7.4% larger. The gap grows with each prefix: about 10% for TiB versus TB. Mixing them up is a common source of GPU-memory errors."
+  },
+  {
+   "id": "sd-est-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Requirements say reads outnumber writes 100 to 1, and data may be a few seconds stale. What does\nthat point to first?",
+   "options": [
+    "A cache and read replicas in front of a single write path",
+    "Sharding the write path across many leaders",
+    "A message queue in front of every read",
+    "Synchronous replication to every replica before each write returns"
+   ],
+   "answer": 0,
+   "explain": "A read-heavy load with tolerated staleness is the textbook case for caching and read replicas. Writes are a small fraction, so they rarely need sharding first; synchronous replication would slow writes without helping reads."
+  },
+  {
+   "id": "sd-est-11",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "You estimate requests per second with 10^5 seconds per day instead of 86,400. What happens to\nthe result?",
+   "options": [
+    "It comes out about 14% too low",
+    "It comes out about 14% too high",
+    "It comes out about 1.4% too low",
+    "It is exact, because 10^5 is the same order of magnitude"
+   ],
+   "answer": 0,
+   "explain": "Dividing by 100,000 instead of 86,400 gives 0.864 of the true value, about 14% low. That is fine for head maths as long as you remember the direction, for example when sizing for peak."
+  },
+  {
+   "id": "sd-est-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A streaming API receives 350 requests per second and each response stays open for 10 seconds on\naverage. How many requests are in flight at once on average?",
+   "match": "number",
+   "accept": [
+    3500
+   ],
+   "tol": 0,
+   "explain": "Little's law: items in the system = arrival rate × time in the system = 350 × 10 = 3,500. It sizes connection pools, worker slots and live sequences in an LLM server."
+  },
+  {
+   "id": "sd-est-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `capacity(daily_requests, peak_factor, per_server_rps, max_util)` returning a tuple\n`(avg_rps, peak_rps, servers)`: average requests per second using 86,400 seconds per day, peak\n= average × `peak_factor`, and the smallest whole number of servers so that none is busier than\n`max_util` (a fraction) at peak. With no traffic, `servers` is 0.\n\nExample: `capacity(86_400_000, 2, 500, 0.5)` is `(1000.0, 2000.0, 8)`.",
+   "starter": "def capacity(daily_requests, peak_factor, per_server_rps, max_util):\n    pass\n",
+   "solution": "import math\n\ndef capacity(daily_requests, peak_factor, per_server_rps, max_util):\n    avg = daily_requests / 86400\n    peak = avg * peak_factor\n    servers = math.ceil(peak / (per_server_rps * max_util) - 1e-9)\n    return (avg, peak, max(servers, 0))\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "capacity(86_400_000, 2, 500, 0.5)",
+     "expected": [
+      1000.0,
+      2000.0,
+      8
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "capacity(100_000_000, 3, 2000, 0.7)",
+     "expected": [
+      1157.4074074074074,
+      3472.222222222222,
+      3
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "capacity(0, 3, 1000, 0.8)",
+     "expected": [
+      0.0,
+      0.0,
+      0
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "capacity(864_000, 1, 10, 1.0)",
+     "expected": [
+      10.0,
+      10.0,
+      1
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "capacity(864_000, 1, 10, 0.99)",
+     "expected": [
+      10.0,
+      10.0,
+      2
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "capacity(1_000_000_000, 2.5, 4000, 0.6)",
+     "expected": [
+      11574.074074074075,
+      28935.185185185186,
+      13
+     ],
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Peak drives the server count, and the utilisation target leaves room for spikes and failures. Round up, never to the nearest: 32.1 servers means 33. The small epsilon stops float error turning an exact 10.0 into 11."
+  },
+  {
+   "id": "sd-est-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `code_length(count, alphabet=62)`: the smallest length `L >= 1` such that `alphabet ** L`\nis at least `count`. Use integer arithmetic only: floating-point logarithms give wrong answers\nat exact powers.\n\nExample: `code_length(365 * 10**9)` is `7`.",
+   "starter": "def code_length(count, alphabet=62):\n    pass\n",
+   "solution": "def code_length(count, alphabet=62):\n    length, total = 1, alphabet\n    while total < count:\n        length += 1\n        total *= alphabet\n    return length\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "code_length(365 * 10**9)",
+     "expected": 7
+    },
+    {
+     "expr": "code_length(62)",
+     "expected": 1
+    },
+    {
+     "expr": "code_length(63)",
+     "expected": 2
+    },
+    {
+     "expr": "code_length(1)",
+     "expected": 1
+    },
+    {
+     "expr": "code_length(0)",
+     "expected": 1
+    },
+    {
+     "expr": "code_length(10**6, 10)",
+     "expected": 6
+    },
+    {
+     "expr": "code_length(10**6 + 1, 10)",
+     "expected": 7
+    },
+    {
+     "expr": "code_length(125, 5)",
+     "expected": 3
+    },
+    {
+     "expr": "code_length(2**64, 2)",
+     "expected": 64
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Multiply until the space is big enough. `math.ceil(math.log(count, alphabet))` looks the same but rounding bites at exact powers: `math.log(125, 5)` is 3.0000000000000004, so it returns 4 instead of 3. It also returns 0 for a count of 1."
+  },
+  {
+   "id": "sd-est-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "An interviewer says: \"100 million daily active users.\" Walk through how you get from that to\nrequests per second, storage per year and the number of servers. Name the assumptions you must\nstate on the way.",
+   "model_answer": "First assume an activity rate: actions per user per day, split into reads and writes (for example 20 reads and 2 writes). Daily requests = users × actions; divide by 86,400 (about 10^5) for the average rate, and multiply by a peak factor (2–3×) for the design point. Storage: writes per day × bytes per record (state the record size) × 365, then × replicas, plus indexes and headroom. Servers: peak rate / per-server capacity at a target utilisation (for example 60–70%), rounded up, plus spares for a failed zone. Check the result for sense, and say which number drives the design (here likely reads, so caching). Every number should be shown so the interviewer can correct an assumption.",
+   "rubric": [
+    "States actions per user per day, split into reads and writes",
+    "Divides by about 86,400 (10^5) for the average, then applies a peak factor",
+    "Storage = writes/day × record size × 365 × replicas, plus indexes/headroom",
+    "Servers = peak / (per-server capacity × target utilisation), rounded up, plus spares",
+    "Names the dominant number and what it implies for the design"
+   ],
+   "explain": "The estimate is a chain of assumptions; saying each one out loud lets the interviewer fix the input rather than the whole answer."
+  },
+  {
+   "id": "sd-est-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Give two examples where a back-of-envelope estimate changes the design itself, not just the\nnumber of machines. For each, say what the number is and what decision it forces.",
+   "model_answer": "Example 1: rate-limiter state for 10M keys × ~100 B is about 1 GB, so it fits in memory on a small Redis cluster: no disk-based store needed, and the decision becomes about atomic operations and shard count (1M ops/s at ~100K per shard ⇒ ≥ 10 shards). Example 2: video egress of ~500 Gbps cannot come from application servers; the CDN becomes the core of the design and cost. Others: a URL table of 36.5 TB forces partitioning, while 20 TB over 7 years for a ledger means a single well-run relational cluster is fine and correctness matters more than scale; a 141 GB model forces multi-GPU tensor parallelism; 0.1% of posts reviewable by humans forces automated thresholds. The pattern: the number crosses a boundary (fits in RAM or not, one machine or many, one GPU or many) and the architecture changes at that boundary.",
+   "rubric": [
+    "A concrete number for the first example, computed",
+    "The design decision it forces (not just more servers)",
+    "A second, different example with its number",
+    "Its design decision",
+    "Names the boundary idea: fits in memory / one node / one GPU or not"
+   ],
+   "explain": "Estimates earn their time in an interview when they decide something. Always say what the number means for the design."
+  }
+ ]
+}

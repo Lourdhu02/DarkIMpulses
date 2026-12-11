@@ -1,0 +1,233 @@
+{
+  "track": "bash",
+  "phase": "Week 3 · Disks and networks",
+  "order": 6,
+  "title": "Networking",
+  "est_hours": 3,
+  "plan_ref": "bash/06-networking.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-06-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A model server listens on `127.0.0.1:8000`. Who can connect to it?",
+      "options": [
+        "Only programs on the same machine",
+        "Any machine on the local network",
+        "Any machine on the internet",
+        "Only root on the same machine"
+      ],
+      "answer": 0,
+      "explain": "`127.0.0.1` is the loopback address. A listen address of `0.0.0.0` would mean every interface."
+    },
+    {
+      "id": "bash-06-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the usual difference between \"connection refused\" and \"connection timed out\"?",
+      "options": [
+        "Refused: DNS failed. Timed out: the certificate is invalid",
+        "Refused: a firewall dropped the packets. Timed out: nothing listens on that port",
+        "Refused: the host answered but nothing listens on that port. Timed out: a firewall dropped the packets or the host is down",
+        "They mean the same; the wording depends on the tool"
+      ],
+      "answer": 2,
+      "explain": "A refusal is an active answer from the host. Silence until the timeout points to a firewall, a security group or a dead host."
+    },
+    {
+      "id": "bash-06-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`curl https://huggingface.co` fails with \"Could not resolve host\". Which layer failed?",
+      "options": [
+        "DNS",
+        "TCP",
+        "TLS",
+        "HTTP"
+      ],
+      "answer": 0,
+      "explain": "The name could not be turned into an IP address. Test with `getent hosts huggingface.co`."
+    },
+    {
+      "id": "bash-06-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A local server answers 404 for `/missing`. What do the two lines print?\n\n```bash\ncurl -s -o /dev/null http://127.0.0.1:8000/missing; echo \"exit $?\"\ncurl -sf -o /dev/null http://127.0.0.1:8000/missing; echo \"exit $?\"\n```",
+      "options": [
+        "A non-zero exit code both times",
+        "`exit 0` both times",
+        "`exit 404` both times",
+        "`exit 0`, then a non-zero exit code"
+      ],
+      "answer": 3,
+      "explain": "curl exits 0 when the transfer worked, whatever the HTTP status. `-f` makes HTTP errors fail (exit code 22), which scripts need."
+    },
+    {
+      "id": "bash-06-05",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the `ss` command that shows listening TCP and UDP sockets with their process and numeric ports.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?ss\\s+-(?=[a-z]*t)(?=[a-z]*u)(?=[a-z]*l)(?=[a-z]*p)(?=[a-z]*n)[tulpn]{5}"
+      ],
+      "explain": "`ss -tulpn`: tcp, udp, listening, process, numeric. With `sudo` it also shows other users' processes."
+    },
+    {
+      "id": "bash-06-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which `curl` flag makes it exit with an error on an HTTP 4xx or 5xx response? Type the flag.",
+      "match": "exact",
+      "accept": [
+        "-f",
+        "--fail",
+        "curl -f",
+        "--fail-with-body",
+        "-fsS",
+        "curl -fsS"
+      ],
+      "explain": "`-f` (`--fail`) turns HTTP errors into a non-zero exit code. `-fsS` is the usual script combination."
+    },
+    {
+      "id": "bash-06-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `nc` command that checks whether TCP port 5432 is open on the host `db.internal`.",
+      "match": "regex",
+      "accept": [
+        "nc\\s+(-zv|-vz|-z|-z\\s+-v|-v\\s+-z)(\\s+-w\\s*\\d+)?\\s+db\\.internal\\s+5432",
+        "nc\\s+-w\\s*\\d+\\s+(-zv|-vz|-z)\\s+db\\.internal\\s+5432"
+      ],
+      "explain": "`nc -zv db.internal 5432`: `-z` only tests the connection, `-v` says what happened. `-w 3` adds a timeout."
+    },
+    {
+      "id": "bash-06-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`T` holds an API token. What is sent?\n\n```bash\ncurl -H 'Authorization: Bearer $T' http://127.0.0.1:8000/v1/models\n```",
+      "options": [
+        "The literal text `Bearer $T`",
+        "`Bearer` followed by the token",
+        "No Authorization header at all",
+        "An empty Authorization header"
+      ],
+      "answer": 0,
+      "explain": "Single quotes stop variable expansion. Use double quotes: `-H \"Authorization: Bearer $T\"`."
+    },
+    {
+      "id": "bash-06-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You add `127.0.0.1 api.local` to `/etc/hosts`. `getent hosts api.local` resolves it, but `dig api.local` finds nothing. Why?",
+      "options": [
+        "`dig` caches old answers for an hour",
+        "`/etc/hosts` only applies to root",
+        "`dig` asks DNS servers directly and ignores `/etc/hosts`; `getent hosts` resolves the way programs do",
+        "`getent` reads a stale cache"
+      ],
+      "answer": 2,
+      "explain": "`/etc/hosts` is checked before DNS by most programs, and `getent hosts` shows what they see."
+    },
+    {
+      "id": "bash-06-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `ip route get 1.1.1.1` tell you?",
+      "options": [
+        "Whether 1.1.1.1 answers pings",
+        "The DNS name of 1.1.1.1",
+        "Every hop on the way to 1.1.1.1",
+        "Which gateway, interface and source IP a packet to that address would use"
+      ],
+      "answer": 3,
+      "explain": "It asks the routing table for one destination, for example `1.1.1.1 via 172.19.192.1 dev eth0 src 172.19.196.67`."
+    },
+    {
+      "id": "bash-06-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A dashboard works with `curl` on the server but not from your laptop. On the server you see:\n\n```text\nLISTEN 0 128 127.0.0.1:8000 0.0.0.0:* users:((\"uvicorn\",pid=4242,fd=6))\n```\n\nWhat is the cause, and the fix that keeps the service private?",
+      "options": [
+        "A firewall blocks port 8000; open the port to everyone",
+        "It is bound to loopback; keep it there and reach it through an SSH tunnel",
+        "DNS is wrong on the laptop; add the server to `/etc/hosts`",
+        "The server is out of file descriptors; restart uvicorn"
+      ],
+      "answer": 1,
+      "explain": "`127.0.0.1:8000` is reachable only from the box itself. A tunnel such as `ssh -N -L 8000:localhost:8000 host` reaches it without exposing it."
+    },
+    {
+      "id": "bash-06-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `curl --json '{\"a\":1}' URL` do, compared with a plain `curl URL`?",
+      "options": [
+        "It sends a GET and pretty-prints the JSON answer",
+        "It sends a POST as form data",
+        "It only validates that the string is JSON, then sends a GET",
+        "It sends a POST with the data and sets both `Content-Type` and `Accept` to JSON"
+      ],
+      "answer": 3,
+      "explain": "`--json` is short for `-X POST -H 'Content-Type: application/json' -H 'Accept: application/json' -d ...`."
+    },
+    {
+      "id": "bash-06-13",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`ping` to a cloud server gets no replies. What can you conclude?",
+      "options": [
+        "The server is down",
+        "Very little: ICMP is often blocked, so test the real port with `nc -zv` or `curl`",
+        "DNS is broken",
+        "Your own network interface is down"
+      ],
+      "answer": 1,
+      "explain": "Many cloud hosts drop ICMP. A failed ping does not prove a host is down."
+    },
+    {
+      "id": "bash-06-14",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which TCP port does SSH use by default? Type the number.",
+      "match": "number",
+      "accept": [
+        22
+      ],
+      "tol": 0,
+      "explain": "22 is ssh. 80 is http, 443 https, 5432 postgres, 8888 jupyter."
+    },
+    {
+      "id": "bash-06-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "`curl https://api.example.com/health` hangs or fails. Walk through the layers a request passes, and name a command that tests each one.",
+      "model_answer": "A request goes DNS, TCP, TLS, HTTP. DNS: `getent hosts api.example.com` (or `dig`) shows whether the name resolves; failure reads \"could not resolve host\". TCP: `nc -zv api.example.com 443` shows whether the port accepts connections; refused means nothing listens, a timeout means a firewall or a dead host. TLS: `curl -v` shows the handshake and any certificate problem. HTTP: `curl -i` or `curl -s -o /dev/null -w '%{http_code}'` shows the status code, 4xx or 5xx. `curl -w` with the time variables shows which layer is slow.",
+      "rubric": [
+        "The order is DNS, TCP, TLS, HTTP",
+        "DNS: `getent hosts` or `dig`",
+        "TCP: `nc -zv host port`; refused versus timed out",
+        "TLS: `curl -v` shows the certificate and handshake",
+        "HTTP: read the status code with `-i` or `-w '%{http_code}'`"
+      ],
+      "explain": "Ask which layer failed, then test that layer."
+    },
+    {
+      "id": "bash-06-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "A web server runs inside WSL2 in the default NAT mode. Explain who can reach it and why.",
+      "model_answer": "In NAT mode the distro has its own `172.x` address behind a virtual network. Windows on the same PC can still reach servers in WSL at `localhost`, because WSL forwards localhost. Other machines on the LAN cannot reach it without extra port forwarding on Windows, and the Windows firewall sits in front. With `networkingMode=mirrored` in `.wslconfig`, WSL shares the Windows interfaces and localhost works both ways.",
+      "rubric": [
+        "WSL2 NAT gives the distro its own `172.x` address",
+        "Windows reaches it at `localhost` through localhost forwarding",
+        "Other LAN machines cannot, without port forwarding",
+        "Mirrored networking mode shares the Windows interfaces"
+      ],
+      "explain": "NAT by default; localhost forwarding from Windows only."
+    }
+  ]
+}

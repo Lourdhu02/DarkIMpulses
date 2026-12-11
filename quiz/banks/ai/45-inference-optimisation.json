@@ -1,0 +1,323 @@
+{
+ "track": "ai",
+ "phase": "Phase 6 · Inference and production",
+ "order": 45,
+ "title": "Inference optimisation: quantisation, speculative decoding, batching",
+ "est_hours": 10,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p6-inf-01",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `int8_roundtrip(w)` for symmetric per-tensor int8 quantisation of a list of floats: `scale = max|w| / 127` (use 1.0 if all weights are zero), `q = round(w / scale)` clamped to [-127, 127] with Python's `round`, and dequantised `q * scale`. Return `(q, scale, max_abs_error)`.",
+   "starter": "def int8_roundtrip(w):\n    pass\n",
+   "solution": "def int8_roundtrip(w):\n    m = max((abs(x) for x in w), default=0.0)\n    scale = m / 127 if m > 0 else 1.0\n    q = [max(-127, min(127, round(x / scale))) for x in w]\n    err = max((abs(x - qi * scale) for x, qi in zip(w, q)), default=0.0)\n    return q, scale, err\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "int8_roundtrip([1.27, -0.5, 0.0])",
+     "expected": [
+      [
+       127,
+       -50,
+       0
+      ],
+      0.01,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "int8_roundtrip([0.0, 0.0])",
+     "expected": [
+      [
+       0,
+       0
+      ],
+      1.0,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "int8_roundtrip([-2.0, 0.3, 1.0])",
+     "expected": [
+      [
+       -127,
+       19,
+       64
+      ],
+      0.015748031496062992,
+      0.007874015748031482
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "int8_roundtrip([100.0, 0.01, -0.02])",
+     "expected": [
+      [
+       127,
+       0,
+       0
+      ],
+      0.7874015748031497,
+      0.02
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "int8_roundtrip([0.7])",
+     "expected": [
+      [
+       127
+      ],
+      0.005511811023622047,
+      0.0
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The largest magnitude maps to ±127 exactly; every other value is off by at most scale / 2. The last-but-one case shows the outlier problem: with a weight of 100, both small weights round to 0."
+  },
+  {
+   "id": "ai-p6-inf-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Symmetric int8 quantisation of a tensor whose largest magnitude is 2.54. What is the largest possible rounding error for a value inside the range? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.01
+   ],
+   "tol": 0.0005,
+   "explain": "scale = 2.54 / 127 = 0.02; rounding to the nearest step errs by at most half a step, 0.01."
+  },
+  {
+   "id": "ai-p6-inf-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why is per-channel (per output row) quantisation usually more accurate than per-tensor for weights?",
+   "options": [
+    "It uses more bits",
+    "One large-magnitude row no longer sets the scale for every other row, so rows with small weights keep their resolution",
+    "It avoids rounding",
+    "It quantises activations as well"
+   ],
+   "answer": 1,
+   "explain": "The scale is set by the largest magnitude in the group. Smaller groups (per-channel, or blocks of 64 to 128 values) track local ranges, at the cost of storing more scales."
+  },
+  {
+   "id": "ai-p6-inf-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "LLM.int8() (Dettmers et al. 2022) handles outlier features in activations how?",
+   "options": [
+    "Clips them to the int8 range",
+    "Mixed-precision decomposition: the few feature dimensions with outliers are multiplied in fp16, the rest in int8 with vector-wise scales",
+    "Retrains the model without outliers",
+    "Quantises them to int4"
+   ],
+   "answer": 1,
+   "explain": "The paper finds systematic large-magnitude features that appear as models grow (around 6.7B parameters in their study), which break naive int8 quantisation of activations."
+  },
+  {
+   "id": "ai-p6-inf-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does GPTQ (Frantar et al. 2022) do?",
+   "options": [
+    "Quantisation-aware training from scratch",
+    "One-shot post-training weight quantisation that quantises columns in turn and updates the not-yet-quantised weights to compensate, using approximate second-order information from calibration data",
+    "Rounds every weight to the nearest value independently",
+    "Prunes half of the weights"
+   ],
+   "answer": 1,
+   "explain": "It builds on optimal brain quantisation with an inverse-Hessian of the layer's inputs. It quantises very large models to 3 or 4 bits in a few GPU hours."
+  },
+  {
+   "id": "ai-p6-inf-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "AWQ (Lin et al. 2023) protects salient weights. How does it find and protect them?",
+   "options": [
+    "By weight magnitude, keeping them in fp16",
+    "By activation magnitude on calibration data; it scales the corresponding weight channels up (and inputs down) before quantising, instead of keeping mixed precision",
+    "By gradient size during fine-tuning",
+    "By random selection"
+   ],
+   "answer": 1,
+   "explain": "The paper observes that a small fraction of weight channels, those with large input activations, matter most. Per-channel scaling reduces their relative quantisation error while keeping one uniform format."
+  },
+  {
+   "id": "ai-p6-inf-07",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "How many GB (10^9 bytes) are the weights of a 70B-parameter model at 4 bits per weight, ignoring scales?",
+   "match": "number",
+   "accept": [
+    35
+   ],
+   "tol": 0,
+   "explain": "35 GB, against 140 GB in bf16. That is the difference between needing two 80 GB GPUs and fitting on one."
+  },
+  {
+   "id": "ai-p6-inf-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does weight-only int4 quantisation speed up batch-1 decoding even though the matmul still runs in 16-bit after dequantisation?",
+   "options": [
+    "int4 matmuls are free",
+    "Batch-1 decoding is memory-bound: the time is spent reading weights from HBM, and 4-bit weights are a quarter of the bytes",
+    "It reduces the number of layers",
+    "It shrinks the KV cache"
+   ],
+   "answer": 1,
+   "explain": "Dequantisation happens in registers after the load. At large batch sizes decoding becomes compute-bound and the gain shrinks."
+  },
+  {
+   "id": "ai-p6-inf-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Speculative decoding (Leviathan et al. 2022): the draft model q proposes token x and the target model has probability p(x). What is the acceptance rule?",
+   "options": [
+    "Accept if p(x) > 0.5",
+    "Accept with probability min(1, p(x) / q(x)); on rejection, sample from the normalised max(0, p - q)",
+    "Accept if x is the target's argmax",
+    "Always accept and correct later"
+   ],
+   "answer": 1,
+   "explain": "This modified rejection sampling makes every emitted token distributed exactly according to p, so output quality is unchanged; only speed depends on how well q matches p."
+  },
+  {
+   "id": "ai-p6-inf-10",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `residual(p, q)`: the distribution sampled from after a rejection in speculative decoding, `max(0, p - q)` normalised to sum to 1. If p and q are identical (nothing left), return `p`.",
+   "starter": "def residual(p, q):\n    pass\n",
+   "solution": "def residual(p, q):\n    r = [max(0.0, a - b) for a, b in zip(p, q)]\n    s = sum(r)\n    if s == 0:\n        return list(p)\n    return [x / s for x in r]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "residual([0.5, 0.3, 0.2], [0.2, 0.5, 0.3])",
+     "expected": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "residual([0.4, 0.4, 0.2], [0.1, 0.3, 0.6])",
+     "expected": [
+      0.75,
+      0.25000000000000006,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "residual([0.3, 0.7], [0.3, 0.7])",
+     "expected": [
+      0.3,
+      0.7
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "residual([0.5, 0.5, 0.0], [0.0, 0.0, 1.0])",
+     "expected": [
+      0.5,
+      0.5,
+      0.0
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Tokens where the draft over-proposes (q > p) get zero residual mass; the residual exactly fills in the mass that acceptance left short. Acceptance plus residual together reproduce p."
+  },
+  {
+   "id": "ai-p6-inf-11",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Target p = [0.5, 0.3, 0.2], draft q = [0.2, 0.5, 0.3]. What is the probability that a drafted token is accepted?",
+   "match": "number",
+   "accept": [
+    0.7
+   ],
+   "tol": 1e-09,
+   "explain": "Acceptance rate α = Σ_x min(p(x), q(x)) = 0.2 + 0.3 + 0.2 = 0.7, which equals 1 minus the total-variation distance between p and q."
+  },
+  {
+   "id": "ai-p6-inf-12",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "With acceptance rate α = 0.8 per token (independent) and γ = 4 drafted tokens per step, what is the expected number of tokens produced per target-model forward pass? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    3.3616
+   ],
+   "tol": 0.001,
+   "explain": "Leviathan et al. give (1 - α^(γ+1)) / (1 - α) = (1 - 0.8^5) / 0.2 = 3.362. The extra 1 comes from the target's own token after the last acceptance or at the rejection point."
+  },
+  {
+   "id": "ai-p6-inf-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What is continuous (iteration-level) batching, as introduced by Orca (Yu et al. 2022)?",
+   "options": [
+    "Batching requests that arrive within the same second",
+    "Scheduling at each decoding iteration: finished sequences leave the batch and new requests join immediately, instead of waiting for the whole batch to finish",
+    "Running prefill and decode on different GPUs",
+    "Batching across several models"
+   ],
+   "answer": 1,
+   "explain": "With request-level batching, short requests wait for the longest one in their batch and slots sit idle. Iteration-level scheduling keeps the batch full."
+  },
+  {
+   "id": "ai-p6-inf-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does PagedAttention (Kwon et al. 2023, vLLM) change about the KV cache?",
+   "options": [
+    "It compresses keys and values to int4",
+    "It stores each sequence's cache in fixed-size blocks mapped through a block table, like virtual-memory pages, so memory is allocated on demand and blocks can be shared copy-on-write",
+    "It moves the cache to CPU memory",
+    "It recomputes keys and values each step"
+   ],
+   "answer": 1,
+   "explain": "Reserving a contiguous region for the maximum length wastes memory to fragmentation and over-reservation. Paging fixes that and lets parallel samples or beams share a prompt's blocks."
+  },
+  {
+   "id": "ai-p6-inf-15",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A server reserves contiguous KV memory for 2,048 tokens per request, but requests use 512 tokens on average. What percentage of reserved KV memory is unused on average?",
+   "match": "number",
+   "accept": [
+    75
+   ],
+   "tol": 0,
+   "explain": "1 - 512 / 2,048 = 75 percent. Allocating blocks on demand reduces this to the unused part of the last block per sequence."
+  },
+  {
+   "id": "ai-p6-inf-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Prove that speculative decoding with the acceptance rule min(1, p/q) and the residual max(0, p - q) emits tokens distributed exactly as p.",
+   "model_answer": "Let x be drafted from q and accepted with probability min(1, p(x)/q(x)). The probability of emitting x through acceptance is q(x) min(1, p(x)/q(x)) = min(q(x), p(x)). The total acceptance probability is α = Σ_y min(p(y), q(y)), so rejection happens with probability 1 - α = Σ_y (p(y) - min(p(y), q(y))) = Σ_y max(0, p(y) - q(y)). After a rejection we sample from r(x) = max(0, p(x) - q(x)) / (1 - α). The probability of emitting x through this path is (1 - α) r(x) = max(0, p(x) - q(x)). Adding both paths: min(p(x), q(x)) + max(0, p(x) - q(x)) = p(x). So each emitted token has distribution p regardless of q; a better draft only raises α and therefore speed.",
+   "rubric": [
+    "Acceptance path gives probability min(p(x), q(x))",
+    "Rejection probability equals Σ max(0, p - q)",
+    "Residual path gives max(0, p(x) - q(x))",
+    "Sum is exactly p(x)",
+    "Draft quality affects only speed (α), not the output distribution"
+   ],
+   "explain": "This is the guarantee that makes speculative decoding a pure speed optimisation (Leviathan et al. 2022; Chen et al. 2023 independently)."
+  }
+ ]
+}

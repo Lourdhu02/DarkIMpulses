@@ -1,0 +1,530 @@
+{
+  "track": "ai",
+  "phase": "Phase 1 · Classic ML",
+  "order": 8,
+  "title": "Evaluation: bias–variance, cross-validation, leakage, metrics",
+  "est_hours": 12,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p1-ev-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is the precision of the positive class?\n\n```text\n              predicted +   predicted −\nactual +          40            20\nactual −          10           930\n```",
+      "match": "number",
+      "accept": [
+        0.8
+      ],
+      "tol": 0.005,
+      "explain": "Precision = TP / (TP + FP) = 40 / 50 = 0.8: of everything flagged positive, the fraction that really is. Dividing by the actual positives (60) gives recall instead."
+    },
+    {
+      "id": "ai-p1-ev-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is the recall of the positive class? Give 3 decimals.\n\n```text\n              predicted +   predicted −\nactual +          40            20\nactual −          10           930\n```",
+      "match": "number",
+      "accept": [
+        0.666667
+      ],
+      "tol": 0.005,
+      "explain": "Recall = TP / (TP + FN) = 40 / 60 ≈ 0.667: of the real positives, the fraction found."
+    },
+    {
+      "id": "ai-p1-ev-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the F1 score of the positive class? Give 3 decimals.\n\n```text\n              predicted +   predicted −\nactual +          40            20\nactual −          10           930\n```",
+      "match": "number",
+      "accept": [
+        0.727273
+      ],
+      "tol": 0.003,
+      "explain": "F1 = 2PR / (P + R) = 2 · 0.8 · 0.667 / 1.467 ≈ 0.727, or directly 2TP / (2TP + FP + FN) = 80 / 110. The harmonic mean sits closer to the smaller of the two; the arithmetic mean 0.733 is the usual slip."
+    },
+    {
+      "id": "ai-p1-ev-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the false positive rate? Give 4 decimals.\n\n```text\n              predicted +   predicted −\nactual +          40            20\nactual −          10           930\n```",
+      "match": "number",
+      "accept": [
+        0.010638
+      ],
+      "tol": 0.0005,
+      "explain": "FPR = FP / (FP + TN) = 10 / 940 ≈ 0.0106. Its denominator is the actual negatives, so with many negatives it stays tiny even when a fifth of the positive predictions are wrong."
+    },
+    {
+      "id": "ai-p1-ev-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "This confusion matrix gives 97% accuracy. Why is that number weak evidence that the classifier is good?\n\n```text\n              predicted +   predicted −\nactual +          40            20\nactual −          10           930\n```",
+      "options": [
+        "Accuracy ignores true negatives, which are most of the data",
+        "Accuracy cannot be computed when the classes are imbalanced",
+        "Only 6% of examples are positive, so predicting negative for everything already scores 94%",
+        "97% is within one standard error of 50% at this sample size"
+      ],
+      "answer": 2,
+      "explain": "Accuracy = (40 + 930) / 1000 = 0.97, but the majority-class baseline is 940 / 1000. The model's value is in the positives it finds: recall 0.667 and precision 0.8 say much more than the 3-point gain in accuracy."
+    },
+    {
+      "id": "ai-p1-ev-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Positives have scores 0.9, 0.6, 0.4 and negatives have scores 0.7, 0.3, 0.2. What is the ROC-AUC? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.777778
+      ],
+      "tol": 0.002,
+      "explain": "AUC is the fraction of (positive, negative) pairs ranked correctly. 0.9 beats all 3 negatives, 0.6 beats 2, 0.4 beats 2: 7 of 9 pairs, about 0.778."
+    },
+    {
+      "id": "ai-p1-ev-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Predicted probabilities 0.9, 0.2, 0.6 have true labels 1, 0, 0. What is the Brier score? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.136667
+      ],
+      "tol": 0.002,
+      "explain": "The mean squared error between probability and outcome: (0.01 + 0.04 + 0.36) / 3 ≈ 0.137. Lower is better; always predicting 0.5 scores 0.25."
+    },
+    {
+      "id": "ai-p1-ev-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Every score a classifier outputs is replaced by its cube. What happens to ROC-AUC and to calibration (scores are in (0, 1))?",
+      "options": [
+        "Both are unchanged",
+        "ROC-AUC is unchanged; calibration changes",
+        "ROC-AUC changes; calibration is unchanged",
+        "Both change"
+      ],
+      "answer": 1,
+      "explain": "AUC depends only on the ordering of the scores, and cubing preserves order. Calibration asks whether a score of 0.8 means 80% positives, which a non-linear rescaling destroys. A model can rank perfectly and still be badly calibrated."
+    },
+    {
+      "id": "ai-p1-ev-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "The decision threshold on a classifier's score is lowered. What is guaranteed?",
+      "options": [
+        "Recall does not decrease and precision does not increase",
+        "Precision does not decrease; recall may go up or down",
+        "Recall does not decrease; precision may go up or down",
+        "Both recall and the false positive rate decrease"
+      ],
+      "answer": 2,
+      "explain": "A lower threshold only adds positive predictions, so true positives can only grow and the denominator of recall is fixed. Precision usually falls, but not necessarily: if the newly included examples are all true positives it rises."
+    },
+    {
+      "id": "ai-p1-ev-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which pipeline leaks information from the test set?",
+      "options": [
+        "Split, fit the scaler on the training set, then apply it to both sets",
+        "Split, then choose hyperparameters by cross-validation inside the training set",
+        "Standardise all the data with its overall mean and standard deviation, then split into train and test",
+        "Split, then drop training rows that have missing labels"
+      ],
+      "answer": 2,
+      "explain": "Statistics computed on all rows include the test rows, so the model has seen something of the test distribution. Every fitted step (scaling, imputation, feature selection, target encoding) must be fitted on training data only, and inside each fold during cross-validation."
+    },
+    {
+      "id": "ai-p1-ev-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A medical dataset has several scans per patient. A random row-level split gives 99% test accuracy; the model then does poorly on a new hospital's patients. What is the most likely flaw?",
+      "options": [
+        "The test set was too large, leaving too little training data",
+        "Random splitting makes the test set harder than the training set",
+        "Accuracy was computed on the training set by mistake",
+        "Scans of the same patient are in both train and test, so the model can recognise patients instead of learning the condition"
+      ],
+      "answer": 3,
+      "explain": "Rows from one patient are strongly correlated. With row-level splitting the test set is not independent of the training set, and the score measures memorisation of patient identity. The split must be by group (patient), and by time when predicting the future."
+    },
+    {
+      "id": "ai-p1-ev-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A model has 70% accuracy on the training set and 69% on the validation set; the task is known to be solvable at 95%. What is the diagnosis and remedy?",
+      "options": [
+        "High variance: collect more data or regularise more",
+        "Leakage: the validation score is too close to the training score",
+        "High variance: reduce the model's capacity",
+        "High bias: use a more expressive model or better features"
+      ],
+      "answer": 3,
+      "explain": "Train and validation errors are both high and close together, so the model underfits; more data or regularisation would not help. High variance shows as a low training error with a large gap to validation."
+    },
+    {
+      "id": "ai-p1-ev-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Fifty hyperparameter settings are compared by test-set accuracy and the best is reported with that same test accuracy. What is wrong?",
+      "options": [
+        "Nothing, as long as the test set was never used for gradient updates",
+        "The reported number is optimistically biased: the maximum of 50 noisy estimates overstates the true accuracy of the chosen setting",
+        "The reported number is pessimistic, because the best setting was tuned for a different split",
+        "The test accuracy is unbiased but has 50 times the variance"
+      ],
+      "answer": 1,
+      "explain": "Selecting on the test set fits the selection to its noise. Model selection belongs on a validation set or inner cross-validation loop, with the test set touched once at the end (or nested cross-validation)."
+    },
+    {
+      "id": "ai-p1-ev-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Among all examples a model scores between 0.85 and 0.95, 60% are actually positive. What does this say?",
+      "options": [
+        "The model is under-confident in that range",
+        "The model's ROC-AUC must be below 0.6",
+        "The model is over-confident in that range; its ranking ability is a separate question",
+        "The decision threshold should be raised to 0.95"
+      ],
+      "answer": 2,
+      "explain": "Calibration compares predicted probability with observed frequency per bin: predicted about 0.9, observed 0.6. A reliability curve below the diagonal means over-confidence. It can be fixed after training (Platt or temperature scaling, isotonic regression) without changing the ranking."
+    },
+    {
+      "id": "ai-p1-ev-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `prf(y_true, y_pred)` for binary labels (lists of 0/1) returning `(precision, recall, f1)` for class 1. Any ratio with a zero denominator is `0.0`.",
+      "starter": "def prf(y_true, y_pred):\n    pass\n",
+      "solution": "def prf(y_true, y_pred):\n    tp = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 1)\n    fp = sum(1 for t, p in zip(y_true, y_pred) if t == 0 and p == 1)\n    fn = sum(1 for t, p in zip(y_true, y_pred) if t == 1 and p == 0)\n    precision = tp / (tp + fp) if tp + fp else 0.0\n    recall = tp / (tp + fn) if tp + fn else 0.0\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return precision, recall, f1\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "prf([1, 1, 0, 0], [1, 0, 1, 0])",
+          "expected": [
+            0.5,
+            0.5,
+            0.5
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "prf([1, 1, 1, 0, 0, 0, 0, 0], [1, 1, 0, 1, 0, 0, 0, 0])",
+          "expected": [
+            0.6666666666666666,
+            0.6666666666666666,
+            0.6666666666666666
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "prf([1, 0, 1], [0, 0, 0])",
+          "expected": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "prf([0, 0, 0], [1, 1, 0])",
+          "expected": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "prf([1, 1], [1, 1])",
+          "expected": [
+            1.0,
+            1.0,
+            1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "prf([0, 0], [0, 0])",
+          "expected": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "prf([1, 0, 0, 0, 1, 1], [1, 1, 1, 0, 1, 0])",
+          "expected": [
+            0.5,
+            0.6666666666666666,
+            0.5714285714285715
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Count TP, FP and FN, then precision = TP / (TP + FP), recall = TP / (TP + FN), F1 = harmonic mean. True negatives appear in none of the three, which is why these metrics suit rare positives."
+    },
+    {
+      "id": "ai-p1-ev-16",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `roc_auc(y_true, scores)` for binary labels (0/1) and float scores. A tied positive–negative pair counts as half. It must run in O(n log n): the tests include 200 000 examples. Raise `ValueError` if only one class is present.",
+      "starter": "def roc_auc(y_true, scores):\n    pass\n",
+      "solution": "def roc_auc(y_true, scores):\n    n_pos = sum(y_true)\n    n_neg = len(y_true) - n_pos\n    if n_pos == 0 or n_neg == 0:\n        raise ValueError(\"need both classes\")\n    order = sorted(range(len(scores)), key=scores.__getitem__)\n    rank_sum = 0.0\n    i = 0\n    while i < len(order):\n        j = i\n        while j + 1 < len(order) and scores[order[j + 1]] == scores[order[i]]:\n            j += 1\n        avg_rank = (i + j) / 2 + 1\n        for k in range(i, j + 1):\n            if y_true[order[k]] == 1:\n                rank_sum += avg_rank\n        i = j + 1\n    return (rank_sum - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)\n",
+      "setup": "import random\n_r = random.Random(7)\nBIG_Y = [_r.randint(0, 1) for _ in range(200000)]\nBIG_S = [round(_r.random() * 0.6 + 0.3 * t, 3) for t in BIG_Y]\n\ndef one_class():\n    try:\n        roc_auc([1, 1, 1], [0.1, 0.5, 0.9])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "roc_auc([1, 1, 1, 0, 0, 0], [0.9, 0.6, 0.4, 0.7, 0.3, 0.2])",
+          "expected": 0.7777777777777778,
+          "tol": 1e-09
+        },
+        {
+          "expr": "roc_auc([0, 0, 1, 1], [0.1, 0.2, 0.8, 0.9])",
+          "expected": 1.0,
+          "tol": 1e-09
+        },
+        {
+          "expr": "roc_auc([1, 1, 0, 0], [0.1, 0.2, 0.8, 0.9])",
+          "expected": 0.0,
+          "tol": 1e-09
+        },
+        {
+          "expr": "roc_auc([0, 1, 0, 1], [0.5, 0.5, 0.5, 0.5])",
+          "expected": 0.5,
+          "tol": 1e-09
+        },
+        {
+          "expr": "roc_auc([0, 1, 1, 0, 1], [0.3, 0.3, 0.8, 0.1, 0.1])",
+          "expected": 0.6666666666666666,
+          "tol": 1e-09
+        },
+        {
+          "expr": "roc_auc(BIG_Y, BIG_S)",
+          "expected": 0.8746017328349616,
+          "tol": 1e-09
+        },
+        {
+          "expr": "one_class()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 10,
+      "explain": "AUC is the Mann–Whitney U statistic: sort once, give tied scores their average rank, sum the ranks of the positives, subtract the smallest possible sum n₊(n₊ + 1)/2 and divide by n₊·n₋. Comparing every pair is the same quantity in O(n²), which times out on the large test."
+    },
+    {
+      "id": "ai-p1-ev-17",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `kfold(n, k)` returning a list of `k` pairs `(train_indices, val_indices)` for indices `0..n-1` without shuffling. Folds are contiguous blocks; the first `n % k` folds have one extra element. Raise `ValueError` if `k < 2` or `k > n`.",
+      "starter": "def kfold(n, k):\n    pass\n",
+      "solution": "def kfold(n, k):\n    if k < 2 or k > n:\n        raise ValueError(\"need 2 <= k <= n\")\n    sizes = [n // k + (1 if i < n % k else 0) for i in range(k)]\n    folds = []\n    start = 0\n    for size in sizes:\n        val = list(range(start, start + size))\n        train = list(range(0, start)) + list(range(start + size, n))\n        folds.append((train, val))\n        start += size\n    return folds\n",
+      "setup": "def bad(n, k):\n    try:\n        kfold(n, k)\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "kfold(6, 3)",
+          "expected": [
+            [
+              [
+                2,
+                3,
+                4,
+                5
+              ],
+              [
+                0,
+                1
+              ]
+            ],
+            [
+              [
+                0,
+                1,
+                4,
+                5
+              ],
+              [
+                2,
+                3
+              ]
+            ],
+            [
+              [
+                0,
+                1,
+                2,
+                3
+              ],
+              [
+                4,
+                5
+              ]
+            ]
+          ]
+        },
+        {
+          "expr": "kfold(5, 2)",
+          "expected": [
+            [
+              [
+                3,
+                4
+              ],
+              [
+                0,
+                1,
+                2
+              ]
+            ],
+            [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3,
+                4
+              ]
+            ]
+          ]
+        },
+        {
+          "expr": "kfold(7, 3)",
+          "expected": [
+            [
+              [
+                3,
+                4,
+                5,
+                6
+              ],
+              [
+                0,
+                1,
+                2
+              ]
+            ],
+            [
+              [
+                0,
+                1,
+                2,
+                5,
+                6
+              ],
+              [
+                3,
+                4
+              ]
+            ],
+            [
+              [
+                0,
+                1,
+                2,
+                3,
+                4
+              ],
+              [
+                5,
+                6
+              ]
+            ]
+          ]
+        },
+        {
+          "expr": "kfold(4, 4)",
+          "expected": [
+            [
+              [
+                1,
+                2,
+                3
+              ],
+              [
+                0
+              ]
+            ],
+            [
+              [
+                0,
+                2,
+                3
+              ],
+              [
+                1
+              ]
+            ],
+            [
+              [
+                0,
+                1,
+                3
+              ],
+              [
+                2
+              ]
+            ],
+            [
+              [
+                0,
+                1,
+                2
+              ],
+              [
+                3
+              ]
+            ]
+          ]
+        },
+        {
+          "expr": "[len(v) for _, v in kfold(10, 3)]",
+          "expected": [
+            4,
+            3,
+            3
+          ]
+        },
+        {
+          "expr": "sorted(i for _, v in kfold(11, 4) for i in v) == list(range(11))",
+          "expected": true
+        },
+        {
+          "expr": "all(not set(t) & set(v) and len(t) + len(v) == 9 for t, v in kfold(9, 4))",
+          "expected": true
+        },
+        {
+          "expr": "bad(3, 5)",
+          "expected": true
+        },
+        {
+          "expr": "bad(5, 1)",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Every index is in exactly one validation fold and in the training set of all the others. Fold sizes differ by at most one, with the larger folds first, which is the convention of scikit-learn's unshuffled KFold."
+    },
+    {
+      "id": "ai-p1-ev-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Derive the bias–variance decomposition of the expected squared error of a regression model at a fixed input `x`, where `y = f(x) + ε` with zero-mean noise of variance σ², and say what each term means.",
+      "model_answer": "Let ŷ be the model's prediction at x; it is random because the training set is random. Write ȳ = E[ŷ] for its average over training sets. The expected error is E[(y − ŷ)²] with the expectation over the noise in y and over training sets. Substitute y = f + ε and add and subtract ȳ: y − ŷ = ε + (f − ȳ) + (ȳ − ŷ). Squaring and taking expectations gives three squared terms plus cross terms. The cross terms vanish: ε has zero mean and is independent of ŷ (the test noise is not in the training set); (f − ȳ) is a constant and E[ȳ − ŷ] = 0. So E[(y − ŷ)²] = σ² + (f − ȳ)² + E[(ŷ − ȳ)²]. The first term is irreducible noise: no model can beat it. The second is squared bias: how far the average prediction is from the truth, caused by a model family too rigid or wrong assumptions. The third is variance: how much the prediction changes from one training set to another, caused by fitting noise. Increasing capacity usually lowers bias and raises variance; more data lowers variance but not bias; regularisation trades variance for bias.",
+      "rubric": [
+        "The expectation is over training sets and over the noise in y; ȳ = E[ŷ] is the average prediction",
+        "Decompose y − ŷ = ε + (f − ȳ) + (ȳ − ŷ)",
+        "Cross terms vanish because ε has zero mean and is independent of ŷ, and E[ŷ − ȳ] = 0",
+        "Result: error = σ² (noise) + (f − ȳ)² (bias²) + E[(ŷ − ȳ)²] (variance)",
+        "Bias is systematic error of the average model; variance is sensitivity to the particular training set",
+        "Capacity, data size and regularisation move the two terms in known directions"
+      ],
+      "explain": "Adding and subtracting the mean prediction splits the error into what no model can fix, what this model family gets wrong on average, and what this particular training set got wrong."
+    }
+  ]
+}

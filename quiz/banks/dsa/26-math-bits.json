@@ -1,0 +1,444 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 26,
+ "title": "Math & bit manipulation",
+ "est_hours": 3.5,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-mb-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "For a positive integer `x`, what does `x & (x - 1)` produce?",
+   "options": [
+    "`x` with its lowest set bit cleared",
+    "`x` with its highest set bit cleared",
+    "Only the lowest set bit of `x`",
+    "`x` with every bit flipped"
+   ],
+   "answer": 0,
+   "explain": "Subtracting 1 turns the lowest 1 bit into 0 and all the 0 bits below it into 1s; the bits above are unchanged. ANDing with `x` therefore removes exactly that lowest 1: `12 & 11` is `0b1100 & 0b1011 = 0b1000`. Isolating the lowest set bit is `x & -x`."
+  },
+  {
+   "id": "dsa-mb-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A list of 10 million integers contains every value exactly twice, except one value that appears once. You must find it in one pass using O(1) extra memory. Which technique fits?",
+   "options": [
+    "XOR all the numbers together",
+    "Insert the numbers into a set and remove them on the second sighting",
+    "Sort the list and compare neighbours",
+    "Count occurrences with a `Counter`"
+   ],
+   "answer": 0,
+   "explain": "`a ^ a == 0` and `a ^ 0 == a`, and XOR can be applied in any order, so every pair cancels and the single value is left. The set and the counter use O(n) memory, and sorting is O(n log n)."
+  },
+  {
+   "id": "dsa-mb-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the value of `5 ^ 9 ^ 5` in Python?",
+   "match": "number",
+   "accept": [
+    9
+   ],
+   "explain": "XOR is commutative and associative, so this is `(5 ^ 5) ^ 9 = 0 ^ 9 = 9`."
+  },
+  {
+   "id": "dsa-mb-04",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the value of `(5 << 2) | 1` in Python?",
+   "match": "number",
+   "accept": [
+    21
+   ],
+   "explain": "`5 << 2` shifts `0b101` left two places: `0b10100` = 20 (the same as 5 * 4). OR with 1 sets the lowest bit: 21."
+  },
+  {
+   "id": "dsa-mb-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This should return `True` exactly when `n` is a power of two (1, 2, 4, 8, ...). For which input is the result wrong?\n\n```python\ndef is_power_of_two(n):\n    return n & (n - 1) == 0\n```",
+   "options": [
+    "`0`",
+    "`1`",
+    "`6`",
+    "`16`"
+   ],
+   "answer": 0,
+   "explain": "`0 & -1` is 0, so the function says `True` for 0, which is not a power of two. A power of two has exactly one set bit, so clearing the lowest set bit must leave 0 **and** the number must be positive: `n > 0 and n & (n - 1) == 0`. (In Python `&` binds tighter than `==`, so the expression itself is grouped as intended.)"
+  },
+  {
+   "id": "dsa-mb-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You must rotate a square matrix 90 degrees **clockwise** in place. Which pair of steps does it?",
+   "options": [
+    "Transpose (swap `m[i][j]` with `m[j][i]`), then reverse each row",
+    "Transpose, then reverse the order of the rows",
+    "Reverse each row, then reverse the order of the rows",
+    "Transpose only"
+   ],
+   "answer": 0,
+   "explain": "For `[[1, 2], [3, 4]]` the transpose is `[[1, 3], [2, 4]]` and reversing each row gives `[[3, 1], [4, 2]]`, the clockwise rotation. Transpose then reversing the row order is the counter-clockwise rotation; reversing rows and row order is a 180 degree turn."
+  },
+  {
+   "id": "dsa-mb-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`bits[i]` should hold the number of 1 bits in `i`, filled for `i` from 1 upwards with `bits[0] = 0`. Which recurrence is correct?",
+   "options": [
+    "`bits[i] = bits[i >> 1] + (i & 1)`",
+    "`bits[i] = bits[i - 1] + 1`",
+    "`bits[i] = bits[i >> 1] + 1`",
+    "`bits[i] = bits[i & (i - 1)]`"
+   ],
+   "answer": 0,
+   "explain": "`i >> 1` is `i` without its last bit, a smaller index that is already filled; add the last bit back with `i & 1`. Each entry is O(1), so the whole table is O(n). The last option would be correct only with `+ 1`, since `i & (i - 1)` has exactly one set bit fewer."
+  },
+  {
+   "id": "dsa-mb-08",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "This adds two integers without `+`, a method that works on fixed-width machine integers. What happens for `add(-1, 1)` in Python?\n\n```python\ndef add(a, b):\n    while b:\n        a, b = a ^ b, (a & b) << 1\n    return a\n```",
+   "options": [
+    "It never terminates: the carry keeps moving left forever",
+    "It returns 0 after about 32 iterations",
+    "It raises `OverflowError`",
+    "It returns -2"
+   ],
+   "answer": 0,
+   "explain": "Python integers have unlimited width, and -1 behaves like an infinite run of 1 bits. The carry goes 2, 4, 8, ... and never falls off the top, so `b` never becomes 0. On 32-bit integers the carry is discarded after bit 31. In Python you must mask to 32 bits (`& 0xFFFFFFFF`) each step and convert the result back to a signed value."
+  },
+  {
+   "id": "dsa-mb-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Exponentiation by squaring computes `x ** n` by halving the exponent at each step. How many multiplications does it need, as a function of `n`? Answer as `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*log\\s*2?\\s*\\(?\\s*n\\s*\\)?\\s*\\)",
+    "O\\(\\s*lg\\s*\\(?\\s*n\\s*\\)?\\s*\\)"
+   ],
+   "explain": "The exponent is halved each step, so there are about log2(n) steps with at most two multiplications each: O(log n), against O(n) for multiplying `x` in a loop."
+  },
+  {
+   "id": "dsa-mb-10",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Every value in a list appears exactly twice, except one that appears once. Explain why XOR-ing all the elements together leaves exactly that value. Name the properties of XOR you rely on.",
+   "model_answer": "XOR works on each bit position independently: a result bit is 1 when the two input bits differ. Three properties follow. It is commutative and associative, so the elements can be regrouped in any order without changing the result. Any value XOR itself is 0, because all its bits match. And any value XOR 0 is the value itself. So regroup the whole expression so that the two copies of each repeated value sit next to each other: each pair becomes 0, and what remains is the single value XOR a row of zeros, which is the single value. Equivalently, for each bit position the pairs contribute an even number of 1s, which cancel, so the bit of the result equals the bit of the unpaired value.",
+   "rubric": [
+    "XOR is commutative and associative, so order and grouping do not matter",
+    "x ^ x == 0: the two copies of a value cancel",
+    "x ^ 0 == x: the unpaired value survives",
+    "Concludes that all pairs cancel and only the single value remains (or argues per bit with parity)"
+   ],
+   "explain": "The same parity idea finds a missing number: XOR all indices and all values, and everything except the missing one cancels."
+  },
+  {
+   "id": "dsa-mb-11",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain why this computes `x ** n` for an integer `n >= 0`, by stating the loop invariant, and why it takes O(log n) iterations.\n\n```python\ndef power(x, n):\n    result = 1\n    while n > 0:\n        if n & 1:\n            result *= x\n        x *= x\n        n >>= 1\n    return result\n```",
+   "model_answer": "Call the original inputs X and N. The invariant is: result * x ** n == X ** N at the top of every iteration. It holds at the start because result is 1, x is X and n is N. In one iteration, if n is odd, n = 2k + 1 and x ** n = x * (x * x) ** k, so multiplying result by x, squaring x and setting n to k keeps the product the same. If n is even, n = 2k and x ** n = (x * x) ** k, so squaring x and halving n keeps it the same without touching result. When the loop ends n is 0, so x ** n is 1 and the invariant says result == X ** N. Each iteration halves n (integer division), so the loop runs once per binary digit of N: about log2(N) + 1 times. Another way to see it: the loop walks the bits of N, and x holds X to the power 1, 2, 4, 8, ...; result collects the powers whose bit is set.",
+   "rubric": [
+    "States the invariant: result * x ** n equals the original x ** n",
+    "Odd n: one factor x moves into result, then x is squared and n halved",
+    "Even n: x ** n == (x * x) ** (n / 2), so result is unchanged",
+    "At n == 0 the invariant gives result as the answer",
+    "n halves every iteration, so there are about log2(n) iterations (one per bit)"
+   ],
+   "explain": "An invariant that holds before the loop, is preserved by each iteration and gives the answer at exit is the standard way to prove a loop correct."
+  },
+  {
+   "id": "dsa-mb-12",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "A warehouse scanner logs a tag ID when a crate enters and again when it leaves. Exactly one crate is still inside, so every ID in `scans` appears twice except one.\n\nWrite `still_inside(scans)` returning that ID, using O(1) extra memory. IDs are integers and may be negative or very large.",
+   "starter": "def still_inside(scans):\n    pass\n",
+   "solution": "def still_inside(scans):\n    acc = 0\n    for x in scans:\n        acc ^= x\n    return acc\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "still_inside([7])",
+     "expected": 7
+    },
+    {
+     "expr": "still_inside([2, 3, 2])",
+     "expected": 3
+    },
+    {
+     "expr": "still_inside([0, 1, 1])",
+     "expected": 0
+    },
+    {
+     "expr": "still_inside([-4, 5, -4])",
+     "expected": 5
+    },
+    {
+     "expr": "still_inside([9, 9, -1])",
+     "expected": -1
+    },
+    {
+     "expr": "still_inside([10**12, 3, 10**12])",
+     "expected": 3
+    },
+    {
+     "expr": "still_inside(list(range(100000)) + [424242424242] + list(range(99999, -1, -1)))",
+     "expected": 424242424242
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "XOR everything: pairs cancel to 0 and the unpaired ID remains. This also works for negative Python integers, because XOR is applied bit by bit on their two's-complement form."
+  },
+  {
+   "id": "dsa-mb-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `bit_counts(n)` returning a list of length `n + 1` whose item `i` is the number of 1 bits in the binary form of `i`, for `n >= 0`. Build each entry from an earlier entry in O(1); do not count the bits of every number separately.",
+   "starter": "def bit_counts(n):\n    pass\n",
+   "solution": "def bit_counts(n):\n    bits = [0] * (n + 1)\n    for i in range(1, n + 1):\n        bits[i] = bits[i >> 1] + (i & 1)\n    return bits\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "bit_counts(0)",
+     "expected": [
+      0
+     ]
+    },
+    {
+     "expr": "bit_counts(1)",
+     "expected": [
+      0,
+      1
+     ]
+    },
+    {
+     "expr": "bit_counts(5)",
+     "expected": [
+      0,
+      1,
+      1,
+      2,
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "bit_counts(8)",
+     "expected": [
+      0,
+      1,
+      1,
+      2,
+      1,
+      2,
+      2,
+      3,
+      1
+     ]
+    },
+    {
+     "expr": "sum(bit_counts(1023))",
+     "expected": 5120
+    },
+    {
+     "expr": "bit_counts(2**17 - 1)[-1]",
+     "expected": 17
+    },
+    {
+     "expr": "sum(bit_counts(2**17 - 1))",
+     "expected": 1114112
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`i >> 1` drops the last bit and is already in the table; `i & 1` adds that bit back. Among the numbers 0 to 2^k - 1 each of the k bit positions is set in exactly half of them, which is where the totals 10 * 512 and 17 * 65536 come from."
+  },
+  {
+   "id": "dsa-mb-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `power_mod(base, exp, mod)` returning `base ** exp % mod` for integers `base >= 0`, `exp >= 0`, `mod >= 1`, using exponentiation by squaring (do not call the built-in `pow` or `**` with the full exponent). `exp` can be as large as 10^18. Any number to the power 0 is 1, so the result for `exp == 0` is `1 % mod`.",
+   "starter": "def power_mod(base, exp, mod):\n    pass\n",
+   "solution": "def power_mod(base, exp, mod):\n    result = 1 % mod\n    base %= mod\n    while exp > 0:\n        if exp & 1:\n            result = result * base % mod\n        base = base * base % mod\n        exp >>= 1\n    return result\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "power_mod(2, 10, 1000)",
+     "expected": 24
+    },
+    {
+     "expr": "power_mod(3, 0, 7)",
+     "expected": 1
+    },
+    {
+     "expr": "power_mod(5, 1, 1)",
+     "expected": 0
+    },
+    {
+     "expr": "power_mod(3, 0, 1)",
+     "expected": 0
+    },
+    {
+     "expr": "power_mod(7, 2, 5)",
+     "expected": 4
+    },
+    {
+     "expr": "power_mod(10, 3, 7)",
+     "expected": 6
+    },
+    {
+     "expr": "power_mod(0, 5, 9)",
+     "expected": 0
+    },
+    {
+     "expr": "power_mod(2, 10**18, 10**9 + 7) == pow(2, 10**18, 10**9 + 7)",
+     "expected": true
+    },
+    {
+     "expr": "power_mod(123456789, 10**18 + 3, 998244353) == pow(123456789, 10**18 + 3, 998244353)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Walk the bits of the exponent: square the base each step and multiply it into the result when the current bit is 1, reducing modulo `mod` every time so the numbers stay small. About 60 iterations for 10^18, where a plain loop would need 10^18."
+  },
+  {
+   "id": "dsa-mb-15",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "A printer head reads a rectangular sheet of numbers starting at the top-left corner, moving right along the top edge, then down the right edge, left along the bottom, up the left edge, and so on inwards, clockwise.\n\nWrite `spiral(matrix)` returning the numbers in the order they are read. `matrix` is a list of equal-length rows and may be empty.",
+   "starter": "def spiral(matrix):\n    pass\n",
+   "solution": "def spiral(matrix):\n    out = []\n    if not matrix or not matrix[0]:\n        return out\n    top, bottom = 0, len(matrix) - 1\n    left, right = 0, len(matrix[0]) - 1\n    while top <= bottom and left <= right:\n        for c in range(left, right + 1):\n            out.append(matrix[top][c])\n        top += 1\n        for r in range(top, bottom + 1):\n            out.append(matrix[r][right])\n        right -= 1\n        if top <= bottom:\n            for c in range(right, left - 1, -1):\n                out.append(matrix[bottom][c])\n            bottom -= 1\n        if left <= right:\n            for r in range(bottom, top - 1, -1):\n                out.append(matrix[r][left])\n            left += 1\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "spiral([])",
+     "expected": []
+    },
+    {
+     "expr": "spiral([[1]])",
+     "expected": [
+      1
+     ]
+    },
+    {
+     "expr": "spiral([[1, 2, 3]])",
+     "expected": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "spiral([[1], [2], [3]])",
+     "expected": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "spiral([[1, 2], [3, 4]])",
+     "expected": [
+      1,
+      2,
+      4,
+      3
+     ]
+    },
+    {
+     "expr": "spiral([[1, 2, 3], [4, 5, 6], [7, 8, 9]])",
+     "expected": [
+      1,
+      2,
+      3,
+      6,
+      9,
+      8,
+      7,
+      4,
+      5
+     ]
+    },
+    {
+     "expr": "spiral([[1, 2], [3, 4], [5, 6]])",
+     "expected": [
+      1,
+      2,
+      4,
+      6,
+      5,
+      3
+     ]
+    },
+    {
+     "expr": "spiral([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]])",
+     "expected": [
+      1,
+      2,
+      3,
+      4,
+      8,
+      12,
+      11,
+      10,
+      9,
+      5,
+      6,
+      7
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep four boundaries and peel one layer per loop. After the top row and right column are taken, the bottom row and left column must be re-checked (`top <= bottom`, `left <= right`), otherwise a single remaining row or column is read twice."
+  },
+  {
+   "id": "dsa-mb-16",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Lockers are numbered `0..n`. `taken` lists `n` distinct locker numbers from that range, in any order, so exactly one locker number is absent.\n\nWrite `free_locker(taken)` returning the absent number, in O(n) time and O(1) extra memory (no sorting, no set).",
+   "starter": "def free_locker(taken):\n    pass\n",
+   "solution": "def free_locker(taken):\n    acc = len(taken)\n    for i, x in enumerate(taken):\n        acc ^= i ^ x\n    return acc\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "free_locker([])",
+     "expected": 0
+    },
+    {
+     "expr": "free_locker([0])",
+     "expected": 1
+    },
+    {
+     "expr": "free_locker([1])",
+     "expected": 0
+    },
+    {
+     "expr": "free_locker([3, 0, 1])",
+     "expected": 2
+    },
+    {
+     "expr": "free_locker([0, 1, 2])",
+     "expected": 3
+    },
+    {
+     "expr": "free_locker([2, 4, 1, 0])",
+     "expected": 3
+    },
+    {
+     "expr": "free_locker([i for i in range(200001) if i != 123456])",
+     "expected": 123456
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "XOR every index 0..n with every value: each present number appears once as an index and once as a value and cancels, leaving the absent one. The sum formula `n * (n + 1) // 2 - sum(taken)` is an equally valid O(1)-memory answer."
+  }
+ ]
+}

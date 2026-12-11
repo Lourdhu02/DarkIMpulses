@@ -1,0 +1,450 @@
+{
+ "track": "dsa",
+ "phase": "Phase 1 · Build it yourself",
+ "order": 4,
+ "title": "Stack, ring-buffer queue, deque",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-sq-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does this print?\n\n```python\ns = Stack()\ns.push(1); s.push(2); s.push(3)\nprint(s.pop(), s.peek(), len(s))\n```",
+   "options": [
+    "3 2 2",
+    "1 2 2",
+    "3 3 2",
+    "3 2 3"
+   ],
+   "answer": 0,
+   "explain": "A stack is last in, first out. `pop` removes 3; `peek` then shows 2 without removing it, so two items remain."
+  },
+  {
+   "id": "dsa-sq-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "According to the specification, what happens on `Stack().pop()` and `Queue(2).dequeue()`?",
+   "options": [
+    "Both raise `IndexError`",
+    "Both return `None`",
+    "`pop` raises `IndexError`, `dequeue` raises `ValueError`",
+    "Both raise `KeyError`"
+   ],
+   "answer": 0,
+   "explain": "Removing or peeking at an empty stack, queue or deque raises `IndexError`. `ValueError` is reserved for a bad constructor argument such as `capacity < 1`."
+  },
+  {
+   "id": "dsa-sq-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A ring-buffer `Queue(4)` runs: enqueue 1, 2, 3, 4; dequeue twice; enqueue 5, 6. Which\nraw storage and front index does it have now?",
+   "options": [
+    "`[5, 6, 3, 4]`, front at index 2",
+    "`[3, 4, 5, 6]`, front at index 0",
+    "`[1, 2, 3, 4, 5, 6, None, None]`, front at index 2",
+    "`[3, 4, 5, 6, None, None, None, None]`, front at index 0"
+   ],
+   "answer": 0,
+   "explain": "Dequeue does not shift anything; it only advances the front index to 2. The next writes go to (front + size) % capacity, which wraps to slots 0 and 1. Four items fit in four slots, so there is no growth."
+  },
+  {
+   "id": "dsa-sq-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Continue from a `Queue(4)` that holds 3, 4, 5, 6 with its storage wrapped around. What do\n`q.capacity` and `list(q)` give after `q.enqueue(7)`?",
+   "options": [
+    "`8` and `[3, 4, 5, 6, 7]`",
+    "`4` and `[4, 5, 6, 7]`",
+    "`8` and `[5, 6, 3, 4, 7]`",
+    "`5` and `[3, 4, 5, 6, 7]`"
+   ],
+   "answer": 0,
+   "explain": "Every slot is in use, so capacity doubles to 8, and the order of the items must be kept. `[5, 6, 3, 4, 7]` is what a growth that copies raw slots without unwrapping would produce."
+  },
+  {
+   "id": "dsa-sq-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A ring buffer has capacity 8, its front item is at index 6, and it holds 5 items. At which\nindex does the next enqueue write?",
+   "match": "number",
+   "accept": [
+    3
+   ],
+   "explain": "The next free slot is (front + size) % capacity = (6 + 5) % 8 = 3."
+  },
+  {
+   "id": "dsa-sq-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This growth routine runs when a ring-buffer queue is full. What is wrong with it?\n\n```python\ndef _grow(self):\n    new = [None] * (2 * self._cap)\n    for i in range(self._size):\n        new[i] = self._data[i]\n    self._data = new\n    self._cap *= 2\n    self._head = 0\n```",
+   "options": [
+    "It copies raw slots, so a wrapped queue comes out in the wrong order; it must copy `self._data[(self._head + i) % self._cap]`",
+    "It must keep `self._head` unchanged, because the front item has not moved",
+    "The new storage must have `self._cap + 1` slots, not twice as many",
+    "The loop must run over `2 * self._cap` slots"
+   ],
+   "answer": 0,
+   "explain": "Item i of the queue lives at slot (head + i) % capacity. Copying slot i to slot i and then resetting the head to 0 only works when the head was already 0. Unwrapping while copying puts the front at index 0."
+  },
+  {
+   "id": "dsa-sq-07",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the time cost of `dequeue` on the ring-buffer `Queue` holding n items? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\s*\\(\\s*1\\s*\\)"
+   ],
+   "explain": "It reads the slot at the front index and advances that index with a modulo. Nothing is shifted."
+  },
+  {
+   "id": "dsa-sq-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A ring buffer stores only a `head` index and a `tail` index (the next slot to write), with\nno item count. What problem does that cause?",
+   "options": [
+    "`head == tail` is true both when the buffer is empty and when it is completely full",
+    "The buffer can no longer wrap around the end of the storage",
+    "`dequeue` becomes O(n) because the tail has to be searched for",
+    "Capacity can no longer be doubled"
+   ],
+   "answer": 0,
+   "explain": "After filling every slot the tail wraps round to the head, the same state as an empty buffer. Storing the size (or leaving one slot unused) removes the ambiguity."
+  },
+  {
+   "id": "dsa-sq-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A `Deque` is built on a singly linked list that keeps references to its first and last node.\nWhich operation is not O(1)?",
+   "options": [
+    "`pop_back`",
+    "`push_back`",
+    "`pop_front`",
+    "`peek_back`"
+   ],
+   "answer": 0,
+   "explain": "Removing at the back needs the node before the last one, which a singly linked list can only find by walking. That is why the specification asks for a doubly linked list or a ring buffer."
+  },
+  {
+   "id": "dsa-sq-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A `Stack` can be built on a `DynamicArray` or on a `SinglyLinkedList`. Where must the top of\nthe stack be so that `push` and `pop` do not cost O(n)?",
+   "options": [
+    "At the end of the array, or at the front of the linked list",
+    "At index 0 of the array, or at the front of the linked list",
+    "At the end of the array, or at the back of the linked list",
+    "At index 0 of the array, or at the back of the linked list"
+   ],
+   "answer": 0,
+   "explain": "The array adds and removes cheaply only at its end (index 0 would shift everything). The singly linked list pushes and pops in O(1) at the front; popping at its back is O(n)."
+  },
+  {
+   "id": "dsa-sq-11",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "A ring buffer is described by its raw `storage` list, the index `head` of the front item\nand the number of items `size`. Write `ring_items(storage, head, size)` that returns the\nitems from front to back as a new list.",
+   "starter": "def ring_items(storage, head, size):\n    pass\n",
+   "solution": "def ring_items(storage, head, size):\n    cap = len(storage)\n    return [storage[(head + i) % cap] for i in range(size)]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "ring_items([5, 6, 3, 4], 2, 4)",
+     "expected": [
+      3,
+      4,
+      5,
+      6
+     ]
+    },
+    {
+     "expr": "ring_items([1, 2, None, None], 0, 2)",
+     "expected": [
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "ring_items([None, None, None, None], 3, 0)",
+     "expected": []
+    },
+    {
+     "expr": "ring_items([9], 0, 1)",
+     "expected": [
+      9
+     ]
+    },
+    {
+     "expr": "ring_items([7, None, None, 8], 3, 2)",
+     "expected": [
+      8,
+      7
+     ]
+    },
+    {
+     "expr": "ring_items([None, None, None, None, 1], 4, 2)",
+     "expected": [
+      1,
+      null
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Item i sits at slot (head + i) % capacity. The size, not a `None` check, decides how many slots to read, so `None` can be a stored value."
+  },
+  {
+   "id": "dsa-sq-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `ring_grow(storage, head, size)` for a ring buffer. It returns `(new_storage, new_head)`\nwhere `new_storage` is a raw list with twice the capacity that holds the same items in\nqueue order starting at index 0, with `None` in the unused slots, and `new_head` is 0.\nThe input list must not be modified.",
+   "starter": "def ring_grow(storage, head, size):\n    pass\n",
+   "solution": "def ring_grow(storage, head, size):\n    cap = len(storage)\n    new = [None] * (2 * cap)\n    for i in range(size):\n        new[i] = storage[(head + i) % cap]\n    return new, 0\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "ring_grow([5, 6, 3, 4], 2, 4)",
+     "expected": [
+      [
+       3,
+       4,
+       5,
+       6,
+       null,
+       null,
+       null,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "expr": "ring_grow([1], 0, 1)",
+     "expected": [
+      [
+       1,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "expr": "ring_grow([2, 1], 1, 2)",
+     "expected": [
+      [
+       1,
+       2,
+       null,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "expr": "ring_grow([None, None], 0, 0)",
+     "expected": [
+      [
+       null,
+       null,
+       null,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "expr": "ring_grow([4, 1, 2, 3], 1, 4)",
+     "expected": [
+      [
+       1,
+       2,
+       3,
+       4,
+       null,
+       null,
+       null,
+       null
+      ],
+      0
+     ]
+    },
+    {
+     "expr": "(lambda s: [ring_grow(s, 2, 4), s][1])([5, 6, 3, 4])",
+     "expected": [
+      5,
+      6,
+      3,
+      4
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Growing is the moment to unwrap: copy item i from slot (head + i) % capacity into slot i of the new list, so the front lands at index 0 and the order is kept."
+  },
+  {
+   "id": "dsa-sq-13",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write the class `Queue`, a FIFO queue on a ring buffer:\n\n- `Queue(capacity=4)`; `capacity < 1` raises `ValueError`\n- `enqueue(value)`, `dequeue()`, `peek()`, `is_empty()`, `len(q)`, iteration front to back\n- read-only property `capacity`\n- `dequeue` and `peek` on an empty queue raise `IndexError`\n- slots freed by `dequeue` are reused; capacity doubles only when an item is enqueued and\n  every slot is in use, and the order of items is kept\n\nStorage is one raw list created as `[None] * capacity`, used only through indexing.",
+   "starter": "class Queue:\n    pass\n",
+   "solution": "class Queue:\n    def __init__(self, capacity=4):\n        if capacity < 1:\n            raise ValueError(\"capacity must be at least 1\")\n        self._data = [None] * capacity\n        self._cap = capacity\n        self._head = 0\n        self._size = 0\n\n    @property\n    def capacity(self):\n        return self._cap\n\n    def __len__(self):\n        return self._size\n\n    def is_empty(self):\n        return self._size == 0\n\n    def enqueue(self, value):\n        if self._size == self._cap:\n            new = [None] * (2 * self._cap)\n            for i in range(self._size):\n                new[i] = self._data[(self._head + i) % self._cap]\n            self._data = new\n            self._cap *= 2\n            self._head = 0\n        self._data[(self._head + self._size) % self._cap] = value\n        self._size += 1\n\n    def dequeue(self):\n        if self._size == 0:\n            raise IndexError(\"dequeue from an empty queue\")\n        value = self._data[self._head]\n        self._data[self._head] = None\n        self._head = (self._head + 1) % self._cap\n        self._size -= 1\n        return value\n\n    def peek(self):\n        if self._size == 0:\n            raise IndexError(\"peek at an empty queue\")\n        return self._data[self._head]\n\n    def __iter__(self):\n        for i in range(self._size):\n            yield self._data[(self._head + i) % self._cap]\n",
+   "setup": "def filled(capacity, items, drop=0, more=()):\n    q = Queue(capacity)\n    for x in items:\n        q.enqueue(x)\n    out = [q.dequeue() for _ in range(drop)]\n    for x in more:\n        q.enqueue(x)\n    return q, out\n\ndef raises(exc, fn, *args):\n    try:\n        fn(*args)\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "(lambda r: [r[1], r[0].capacity, list(r[0])])(filled(4, [1, 2, 3, 4], 2, [5, 6]))",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      4,
+      [
+       3,
+       4,
+       5,
+       6
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda r: [r[0].capacity, list(r[0]), len(r[0])])(filled(4, [1, 2, 3, 4], 2, [5, 6, 7]))",
+     "expected": [
+      8,
+      [
+       3,
+       4,
+       5,
+       6,
+       7
+      ],
+      5
+     ]
+    },
+    {
+     "expr": "raises(IndexError, Queue(2).dequeue)",
+     "expected": true
+    },
+    {
+     "expr": "raises(IndexError, Queue(2).peek)",
+     "expected": true
+    },
+    {
+     "expr": "raises(ValueError, Queue, 0)",
+     "expected": true
+    },
+    {
+     "expr": "(lambda q: [[q.enqueue(i), q.dequeue()][1] for i in range(1000)][-1] == 999 and q.capacity)(Queue(2))",
+     "expected": 2
+    },
+    {
+     "expr": "(lambda r: [r[0].peek(), r[0].is_empty(), r[0].capacity, Queue().capacity, Queue().is_empty()])(filled(1, [7, 8, 9]))",
+     "expected": [
+      7,
+      false,
+      4,
+      4,
+      true
+     ]
+    },
+    {
+     "expr": "(lambda r: [r[1], len(r[0]), list(r[0])])(filled(2, [1, 2], 2, [3]))",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      1,
+      [
+       3
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep `head` and `size`; write at (head + size) % capacity and read at head. Growth copies the items in queue order into a list twice as long and resets head to 0, which is what keeps the order when the buffer was wrapped."
+  },
+  {
+   "id": "dsa-sq-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write the class `Stack` on your own linked nodes (no Python list as storage):\n\n- `push(value)`, `pop()`, `peek()`, `is_empty()`, `len(s)`\n- `pop` and `peek` on an empty stack raise `IndexError`\n- every operation is O(1)",
+   "starter": "class Stack:\n    pass\n",
+   "solution": "class _Node:\n    def __init__(self, value, next):\n        self.value = value\n        self.next = next\n\n\nclass Stack:\n    def __init__(self):\n        self._top = None\n        self._size = 0\n\n    def push(self, value):\n        self._top = _Node(value, self._top)\n        self._size += 1\n\n    def pop(self):\n        if self._top is None:\n            raise IndexError(\"pop from an empty stack\")\n        node = self._top\n        self._top = node.next\n        self._size -= 1\n        return node.value\n\n    def peek(self):\n        if self._top is None:\n            raise IndexError(\"peek at an empty stack\")\n        return self._top.value\n\n    def is_empty(self):\n        return self._size == 0\n\n    def __len__(self):\n        return self._size\n",
+   "setup": "def raises(exc, fn, *args):\n    try:\n        fn(*args)\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "(lambda s: [s.push(1), s.push(2), s.push(3), s.pop(), s.peek(), len(s)][3:])(Stack())",
+     "expected": [
+      3,
+      2,
+      2
+     ]
+    },
+    {
+     "expr": "Stack().is_empty()",
+     "expected": true
+    },
+    {
+     "expr": "raises(IndexError, Stack().pop)",
+     "expected": true
+    },
+    {
+     "expr": "raises(IndexError, Stack().peek)",
+     "expected": true
+    },
+    {
+     "expr": "(lambda s: [s.push(None), len(s), s.pop(), s.is_empty()][1:])(Stack())",
+     "expected": [
+      1,
+      null,
+      true
+     ]
+    },
+    {
+     "expr": "(lambda s: [[s.push(i) for i in range(50000)], [s.pop() for _ in range(50000)] == list(range(49999, -1, -1)), raises(IndexError, s.pop), s.push(7), s.peek()][1:])(Stack())",
+     "expected": [
+      true,
+      true,
+      null,
+      7
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The top of the stack is the head of the chain: push links a new node in front, pop unlinks it. Emptiness is decided by the node reference or the size, never by the value, so `None` can be pushed."
+  },
+  {
+   "id": "dsa-sq-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain how a ring-buffer queue gives O(1) `dequeue` without shifting items, how it reuses\nfreed slots, and what must happen when an item is enqueued into a full buffer whose\ncontents are wrapped around.",
+   "model_answer": "The queue keeps the index of the front item and the number of items. `dequeue` returns the\nitem at the front index and moves that index forward by one, modulo the capacity; nothing\nelse moves, so it is O(1). `enqueue` writes at (front + size) % capacity, so after the\nwrite position passes the end of the storage it continues at slot 0, reusing the slots that\nearlier dequeues freed. Capacity therefore does not grow while size < capacity. When every\nslot is in use, a new list of twice the capacity is created and the items are copied in\nqueue order, starting from the front index and wrapping, into slots 0, 1, 2, ..., and the\nfront index is reset to 0. Copying the raw slots in storage order would scramble the order.",
+   "rubric": [
+    "A front index and a size (or tail) are tracked instead of moving items",
+    "`dequeue` only advances the front index modulo capacity: O(1)",
+    "`enqueue` writes at (front + size) % capacity, wrapping into freed slots",
+    "No growth while size < capacity",
+    "Growth copies items in queue order (unwrapping) and resets the front to 0"
+   ],
+   "explain": "Modulo arithmetic turns a fixed list into a circle. The only delicate step is growth, where the wrapped contents have to be laid out straight again."
+  },
+  {
+   "id": "dsa-sq-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "The specification lets you build `Deque` on your own `DoublyLinkedList` or on a ring buffer.\nCompare the two for the four push and pop operations and for memory, and explain why a\nsingly linked list is not offered as a choice.",
+   "model_answer": "On a doubly linked list all four operations are O(1) in the worst case: each end is reached\ndirectly and each node knows both neighbours. The cost is one node object and two links per\nitem, and nodes scattered in memory. On a ring buffer, pops are O(1) and pushes are O(1)\namortized: a push into full storage copies everything into a list twice as long. Pushing at\nthe front moves the front index back by one modulo the capacity. It stores only the items\nin one contiguous list, with some unused capacity. A singly linked list cannot remove at\nthe back in O(1), because the node before the last one can only be found by walking from\nthe front, so `pop_back` would be O(n).",
+   "rubric": [
+    "Doubly linked list: all four operations O(1) worst case",
+    "Ring buffer: pops O(1), pushes O(1) amortized because of growth",
+    "Linked list pays per-item overhead (node and two links); ring buffer has spare capacity but compact storage",
+    "Ring buffer `push_front` moves the front index backwards modulo capacity",
+    "Singly linked list makes `pop_back` O(n): no way back to the previous node"
+   ],
+   "explain": "Both designs meet the target table. The trade is worst-case guarantees against memory overhead and locality."
+  }
+ ]
+}

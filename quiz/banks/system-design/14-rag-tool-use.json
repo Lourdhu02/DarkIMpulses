@@ -1,0 +1,345 @@
+{
+ "track": "system-design",
+ "phase": "Phase 4 · LLM systems",
+ "order": 14,
+ "title": "RAG systems and tool use",
+ "est_hours": 14,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-rag-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In a RAG pipeline, what is the trade-off when choosing chunk size?",
+   "options": [
+    "Small chunks match precisely but lose surrounding context; large chunks keep context but dilute the embedding and fill the prompt with less relevant text",
+    "Larger chunks are always better because the model sees more",
+    "Chunk size only affects storage cost",
+    "Smaller chunks always give better answers"
+   ],
+   "answer": 0,
+   "explain": "One vector per chunk summarises all its text, so a long chunk about several topics matches none of them well. Too-small chunks drop the sentence that explains the match. Measure retrieval recall at a few sizes rather than guessing."
+  },
+  {
+   "id": "sd-rag-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A company has 10 million documents of about 2,000 tokens each, split into 500-token chunks with no\noverlap. How many chunks is that, in millions?",
+   "match": "number",
+   "accept": [
+    40.0
+   ],
+   "tol": 0,
+   "explain": "10M × 2,000 / 500 = 40M chunks. Overlap between chunks would add more."
+  },
+  {
+   "id": "sd-rag-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "The 40 million chunks are embedded into 768-dimensional float32 vectors. How much memory do the raw\nvectors take, in GB (10^9 bytes)? Answer to one decimal place.",
+   "match": "number",
+   "accept": [
+    122.9
+   ],
+   "tol": 0.5,
+   "explain": "40M × 768 × 4 B ≈ 122.9 GB; half that in fp16. An HNSW graph adds links per vector on top, so plan the index across machines or compress it."
+  },
+  {
+   "id": "sd-rag-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "1% of those 10 million documents change each day, and each document has 4 chunks. How many chunks\nmust be re-embedded per day, in thousands?",
+   "match": "number",
+   "accept": [
+    400.0
+   ],
+   "tol": 0,
+   "explain": "1% × 10M = 100K documents × 4 chunks = 400K chunks per day, about 5 per second on average: modest for embedding workers, but deletes and permission changes must propagate faster than edits."
+  },
+  {
+   "id": "sd-rag-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The embedding model accepts at most 512 tokens and the chunker produces 800-token chunks. What\nhappens?",
+   "options": [
+    "The input is silently truncated, so the last 288 tokens of each chunk never influence its vector and cannot be found by dense search",
+    "The model averages two embeddings automatically",
+    "The embedding call fails loudly for every chunk",
+    "Nothing: the vector covers all 800 tokens"
+   ],
+   "answer": 0,
+   "explain": "Most embedding libraries truncate without an error. The text is still shown to the generator if retrieved, but dense retrieval cannot match on it. Chunk below the model's limit, counting tokens with the model's own tokenizer."
+  },
+  {
+   "id": "sd-rag-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Users search internal docs for error codes such as `E4021` and product SKUs. Dense retrieval alone\nmisses many of these. What is the usual fix?",
+   "options": [
+    "Hybrid retrieval: add BM25 keyword search and fuse its ranking with the dense one",
+    "A larger embedding model",
+    "Lower the similarity threshold",
+    "Remove numbers from the documents"
+   ],
+   "answer": 0,
+   "explain": "Embeddings capture meaning but blur exact rare tokens; BM25 matches them exactly. Fusing the two rankings (for example reciprocal rank fusion) keeps the strengths of both."
+  },
+  {
+   "id": "sd-rag-07",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Reciprocal rank fusion scores a document as the sum over rankings of `1 / (k + rank)`, with ranks\nstarting at 1 and `k = 60`. A chunk is 1st in the BM25 ranking and 3rd in the dense ranking. What\nis its fused score? Answer to four decimal places.",
+   "match": "number",
+   "accept": [
+    0.03227
+   ],
+   "tol": 0.0001,
+   "explain": "1/61 + 1/63 ≈ 0.01639 + 0.01587 ≈ 0.0323. RRF uses only ranks, so it needs no calibration between BM25 scores and cosine similarities."
+  },
+  {
+   "id": "sd-rag-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Retrieval returns 50 candidate chunks and a cross-encoder reranks them to keep the best 8. Why not\nuse the cross-encoder for retrieval directly?",
+   "options": [
+    "It scores each query-chunk pair jointly, which is accurate but far too slow to run over millions of chunks; it is affordable on 50",
+    "Cross-encoders cannot score short texts",
+    "Rerankers only work with BM25",
+    "It would return the same order as the embeddings"
+   ],
+   "answer": 0,
+   "explain": "Bi-encoders precompute chunk vectors, so retrieval is one ANN search. A cross-encoder must run once per pair. The two-stage pattern buys precision on a small set, and fewer, better chunks also cut prefill cost."
+  },
+  {
+   "id": "sd-rag-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Enterprise RAG must never show a user content they cannot access. Where is the permission check\ndone?",
+   "options": [
+    "Inside retrieval: filter by the user's principals stored on each chunk, then re-check the final top results against the source before building the prompt",
+    "After generation, by removing sentences from restricted documents",
+    "Only at ingestion: restricted documents are not indexed",
+    "In the prompt, by telling the model not to reveal restricted content"
+   ],
+   "answer": 0,
+   "explain": "Once restricted text is in the prompt, it can leak through the answer whatever the instructions say. Filtering in the index is fast but can lag behind permission changes, so a final check on the few chosen chunks closes the gap."
+  },
+  {
+   "id": "sd-rag-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which statement compares HNSW and IVF vector indexes correctly?",
+   "options": [
+    "HNSW gives high recall at low latency but uses more memory for graph links; IVF clusters vectors and probes a few lists, using less memory, with recall tuned by the number of lists probed",
+    "IVF is exact and HNSW is approximate",
+    "HNSW needs no memory beyond the vectors",
+    "IVF does not need training"
+   ],
+   "answer": 0,
+   "explain": "Both are approximate. HNSW stores neighbours per vector and handles inserts well; IVF needs k-means training and trades recall for speed through `nprobe`. Product quantisation is often combined with IVF to cut memory further."
+  },
+  {
+   "id": "sd-rag-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A RAG system gives wrong answers. What should you measure first to find out whether retrieval or\ngeneration is at fault?",
+   "options": [
+    "Retrieval recall@k on a labelled set of questions with known source chunks",
+    "The generator's perplexity",
+    "The number of chunks in the index",
+    "Average answer length"
+   ],
+   "answer": 0,
+   "explain": "If the right chunk is not in the top k, no prompt change will fix the answer. If it is, look at faithfulness: whether the answer sticks to the retrieved text."
+  },
+  {
+   "id": "sd-rag-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A support bot can call a `refund(order_id, amount)` tool. Which design is safe?",
+   "options": [
+    "The backend authorises each call with the signed-in user's identity, checks order ownership and limits, and requires confirmation or a human above a threshold",
+    "The model decides alone, because it was told the refund policy in its instructions",
+    "The tool trusts the order id the model extracted from the conversation",
+    "Refunds run without timeouts so they always complete"
+   ],
+   "answer": 0,
+   "explain": "The model only proposes actions. Authorisation must not depend on the conversation, which a user (or injected text) can steer. Step limits and timeouts on tool calls keep loops and hangs bounded."
+  },
+  {
+   "id": "sd-rag-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `rrf(rankings, k=60)`. `rankings` is a list of ranked lists of ids (best first). Each id's\nscore is the sum of `1 / (k + rank)` over the lists it appears in, with ranks starting at 1. Return a\nlist of `(id, score)` pairs, highest score first, ties broken by the smaller id.\n\nExample: `rrf([['a', 'b'], ['b', 'c']])` starts with `('b', 1/62 + 1/61)`.",
+   "starter": "def rrf(rankings, k=60):\n    pass\n",
+   "solution": "def rrf(rankings, k=60):\n    scores = {}\n    for ranking in rankings:\n        for rank, doc in enumerate(ranking, start=1):\n            scores[doc] = scores.get(doc, 0.0) + 1.0 / (k + rank)\n    return sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "rrf([['a', 'b'], ['b', 'c']])",
+     "expected": [
+      [
+       "b",
+       0.03252247488101534
+      ],
+      [
+       "a",
+       0.01639344262295082
+      ],
+      [
+       "c",
+       0.016129032258064516
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "rrf([])",
+     "expected": []
+    },
+    {
+     "expr": "rrf([['x']])",
+     "expected": [
+      [
+       "x",
+       0.01639344262295082
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "rrf([['a', 'b'], ['b', 'a']])",
+     "expected": [
+      [
+       "a",
+       0.03252247488101534
+      ],
+      [
+       "b",
+       0.03252247488101534
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "rrf([['d1', 'd2', 'd3'], ['d3', 'd2', 'd1'], ['d2']], k=1)",
+     "expected": [
+      [
+       "d2",
+       1.1666666666666665
+      ],
+      [
+       "d1",
+       0.75
+      ],
+      [
+       "d3",
+       0.75
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "[d for d, _ in rrf([['a', 'b', 'c'], ['c', 'b', 'a']], k=0)]",
+     "expected": [
+      "a",
+      "c",
+      "b"
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Rank fusion ignores raw scores, so BM25 and cosine values never need to be put on one scale. A document that is fairly high in both lists beats one that is first in one list and missing from the other."
+  },
+  {
+   "id": "sd-rag-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `chunk_words(text, size, overlap)`: split `text` on whitespace into words and return chunks of\n`size` words joined by single spaces, each starting `size - overlap` words after the previous one.\nStop after the first chunk that reaches the last word. Empty text gives `[]`. Raise `ValueError` if\n`size < 1`, `overlap < 0` or `overlap >= size`.\n\nExample: `chunk_words('a b c d e', 3, 1)` is `['a b c', 'c d e']`.",
+   "starter": "def chunk_words(text, size, overlap):\n    pass\n",
+   "solution": "def chunk_words(text, size, overlap):\n    if size < 1 or overlap < 0 or overlap >= size:\n        raise ValueError('need size >= 1 and 0 <= overlap < size')\n    words = text.split()\n    out = []\n    step = size - overlap\n    i = 0\n    while i < len(words):\n        out.append(' '.join(words[i:i + size]))\n        if i + size >= len(words):\n            break\n        i += step\n    return out\n",
+   "setup": "def err(f):\n    try:\n        f()\n        return 'no error'\n    except Exception as e:\n        return type(e).__name__\n",
+   "tests": [
+    {
+     "expr": "chunk_words('a b c d e', 3, 1)",
+     "expected": [
+      "a b c",
+      "c d e"
+     ]
+    },
+    {
+     "expr": "chunk_words('a b c d e f', 3, 1)",
+     "expected": [
+      "a b c",
+      "c d e",
+      "e f"
+     ]
+    },
+    {
+     "expr": "chunk_words('a b', 5, 2)",
+     "expected": [
+      "a b"
+     ]
+    },
+    {
+     "expr": "chunk_words('   ', 3, 0)",
+     "expected": []
+    },
+    {
+     "expr": "chunk_words('one  two\\nthree four', 2, 0)",
+     "expected": [
+      "one two",
+      "three four"
+     ]
+    },
+    {
+     "expr": "err(lambda: chunk_words('a b', 2, 2))",
+     "expected": "ValueError"
+    },
+    {
+     "expr": "err(lambda: chunk_words('a b', 0, 0))",
+     "expected": "ValueError"
+    },
+    {
+     "expr": "len(chunk_words(' '.join(['w'] * 100000), 200, 30))",
+     "expected": 589
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The step is size minus overlap, so overlapping words appear at the end of one chunk and the start of the next, keeping a sentence that straddles a boundary findable. Stopping when a chunk reaches the end avoids a final chunk that only repeats the overlap."
+  },
+  {
+   "id": "sd-rag-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Design permission handling for RAG over a company's wiki, drive and tickets, where every document\nhas its own access list and access changes daily. Compare checking permissions at index time and\nat query time, and give your design.",
+   "model_answer": "Early binding: store the allowed principals (users, groups) on every chunk and filter inside the vector and keyword index query with the asking user's principals. It is fast and the top k is already permitted, but permission changes must be re-synced to every chunk of the document, so there is a lag; group membership must be expanded or stored as group ids. Late binding: retrieve candidates, then ask the source system whether the user can read each one. Always correct, but slow, and if most candidates are filtered out the top k may be empty, so you over-fetch. Design: early binding with group-level principals plus an ACL sync from each source's change events, and a late check of the final top few chunks against the source (or a fresh ACL cache) before they enter the prompt. Revocations and deletes are propagated with priority. Never filter after generation, and test for leaks explicitly with users who lack access.",
+   "rubric": [
+    "Early binding: principals on chunks, filtered in the index query; fast but lags on ACL changes",
+    "Late binding: check with the source per candidate; correct but slow, needs over-fetching",
+    "Chosen hybrid: early filter plus a final check on the top results before prompting",
+    "ACL sync from source change events, with revocations and deletes prioritised",
+    "Never post-generation filtering; explicit leak tests"
+   ],
+   "explain": "Permissions are the failure that ends an enterprise RAG project; design them before ranking."
+  },
+  {
+   "id": "sd-rag-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A RAG question-answering system often gives confident wrong answers. Describe how you would find the cause and\nwhat you would measure, separating retrieval problems from generation problems.",
+   "model_answer": "Build a labelled set of real questions with the chunks or documents that answer them (including some the corpus cannot answer). Measure retrieval alone: recall@k and MRR for BM25, dense and hybrid, so you know whether the right chunk reaches the prompt at all. If it does not, look at chunking (too large, split across chunks, over the embedding limit), missing hybrid search for exact terms, stale or missing documents, permission filters, and reranking. If retrieval is fine, measure generation: faithfulness (every claim supported by a cited chunk), citation accuracy, and answer correctness, using a model-graded check calibrated on human labels. Fixes there: instruct to answer only from context and to say when the context is insufficient, fewer and better chunks, ordering, a stronger model. For unanswerable questions, check that low retrieval scores trigger a refusal. Track all of this as a regression suite so changes do not silently break it.",
+   "rubric": [
+    "Labelled question set with known sources, including unanswerable ones",
+    "Retrieval metrics first: recall@k/MRR per retrieval mode",
+    "Retrieval causes: chunking, embedding limits, missing keyword search, stale index, filters",
+    "Generation metrics: faithfulness and citation accuracy, judge calibrated on humans",
+    "Refusal on weak retrieval, and a regression suite"
+   ],
+   "explain": "Separate the two stages with measurements before changing prompts; most failures are retrieval failures."
+  }
+ ]
+}

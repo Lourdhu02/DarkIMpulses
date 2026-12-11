@@ -1,0 +1,351 @@
+{
+  "track": "ai",
+  "phase": "Phase 2 · Deep learning core",
+  "order": 14,
+  "title": "Regularisation: dropout, weight decay, data augmentation",
+  "est_hours": 6,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 11,
+  "questions": [
+    {
+      "id": "ai-p2-reg-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "How does inverted dropout with rate p, as in `torch.nn.Dropout`, behave in training and in evaluation?",
+      "options": [
+        "Training: each element is zeroed with probability p and survivors are multiplied by 1/(1 − p); evaluation: the identity",
+        "Training: each element is zeroed with probability p, no rescaling; evaluation: outputs are multiplied by 1 − p",
+        "Training: survivors are multiplied by 1 − p; evaluation: the identity",
+        "Training and evaluation both zero elements with probability p, so predictions are random"
+      ],
+      "answer": 0,
+      "explain": "Scaling survivors by 1/(1 − p) keeps the expected value of every activation unchanged, so the network needs no change at test time. The original paper instead scaled the weights by the keep probability at test time; the two are equivalent in expectation."
+    },
+    {
+      "id": "ai-p2-reg-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "`torch.nn.Dropout(p=0.2)` in training mode receives a tensor of ones. What value does every surviving (non-zero) element have?",
+      "match": "number",
+      "accept": [
+        1.25
+      ],
+      "tol": 1e-09,
+      "explain": "Survivors are scaled by 1/(1 − 0.2) = 1.25. The fraction of zeros is about 0.2, and the mean of the output is about 1."
+    },
+    {
+      "id": "ai-p2-reg-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Inverted dropout with p = 0.5 is applied to a single activation of value 2. What is the variance of the output over the random mask?",
+      "match": "number",
+      "accept": [
+        4.0
+      ],
+      "tol": 1e-09,
+      "explain": "The output is 2/(1 − p) = 4 with probability 0.5 and 0 otherwise. Mean 2, E[out²] = 0.5 · 16 = 8, variance 8 − 4 = 4. In general Var = x² · p/(1 − p): the noise grows quickly as p approaches 1."
+    },
+    {
+      "id": "ai-p2-reg-04",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `dropout(x, p, keep, training=True)` on a list `x`. `keep` is a list of 0/1 flags (1 means the element survives) standing in for the random mask. In training, zero the dropped elements and scale survivors by `1 / (1 - p)`; with `training=False` or `p == 0` return a copy of `x`; with `p == 1` return all zeros without dividing by zero. Raise `ValueError` if `p` is outside [0, 1].",
+      "starter": "def dropout(x, p, keep, training=True):\n    pass\n",
+      "solution": "def dropout(x, p, keep, training=True):\n    if not 0.0 <= p <= 1.0:\n        raise ValueError(\"p must be in [0, 1]\")\n    if not training or p == 0.0:\n        return list(x)\n    if p == 1.0:\n        return [0.0] * len(x)\n    scale = 1.0 / (1.0 - p)\n    return [v * scale if k else 0.0 for v, k in zip(x, keep)]\n",
+      "setup": "def _raises(p):\n    try:\n        dropout([1.0], p, [1])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "dropout([1.0, 2.0, 3.0, 4.0], 0.5, [1, 0, 1, 0])",
+          "expected": [
+            2.0,
+            0.0,
+            6.0,
+            0.0
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "dropout([1.0, 2.0, 3.0, 4.0], 0.2, [1, 1, 0, 1])",
+          "expected": [
+            1.25,
+            2.5,
+            0.0,
+            5.0
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "dropout([1.0, 2.0, 3.0], 0.5, [0, 0, 0], training=False)",
+          "expected": [
+            1.0,
+            2.0,
+            3.0
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "dropout([1.0, -2.0], 0.0, [0, 0])",
+          "expected": [
+            1.0,
+            -2.0
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "dropout([5.0, 6.0], 1.0, [0, 0])",
+          "expected": [
+            0.0,
+            0.0
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "[_raises(-0.1), _raises(1.5), _raises(0.3)]",
+          "expected": [
+            true,
+            true,
+            false
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Evaluation mode and p = 0 are the identity, which is what makes inverted dropout free at inference. p = 1 must be special-cased because 1/(1 − p) is undefined; every element is dropped anyway. In autograd the same mask and scale multiply the incoming gradient, so dropped units get no gradient on that step."
+    },
+    {
+      "id": "ai-p2-reg-05",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `augment(img, pad, top, left, flip=False)`, the standard CIFAR-style augmentation with its random choices passed in. `img` is an H × W list of rows. Zero-pad it by `pad` on every side, crop an H × W window whose top-left corner is at (`top`, `left`) in the padded image (0 ≤ top, left ≤ 2·pad), then mirror every row if `flip`. Return a new image; do not modify `img`.",
+      "starter": "def augment(img, pad, top, left, flip=False):\n    pass\n",
+      "solution": "def augment(img, pad, top, left, flip=False):\n    h, w = len(img), len(img[0])\n    padded = [[0] * (w + 2 * pad) for _ in range(h + 2 * pad)]\n    for i in range(h):\n        for j in range(w):\n            padded[i + pad][j + pad] = img[i][j]\n    out = [row[left:left + w] for row in padded[top:top + h]]\n    if flip:\n        out = [row[::-1] for row in out]\n    return out\n",
+      "setup": "IMG = [[1, 2, 3], [4, 5, 6]]\n_ORIG = [[1, 2, 3], [4, 5, 6]]\n",
+      "tests": [
+        {
+          "expr": "augment(IMG, 1, 1, 1)",
+          "expected": [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              4,
+              5,
+              6
+            ]
+          ]
+        },
+        {
+          "expr": "augment(IMG, 1, 0, 0)",
+          "expected": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "augment(IMG, 1, 2, 2)",
+          "expected": [
+            [
+              5,
+              6,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "expr": "augment(IMG, 2, 1, 3, flip=True)",
+          "expected": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              3,
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "augment([[7]], 0, 0, 0, flip=True)",
+          "expected": [
+            [
+              7
+            ]
+          ]
+        },
+        {
+          "expr": "(augment(IMG, 1, 0, 2, True), IMG == _ORIG)[1]",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Padding then cropping is a random translation by up to `pad` pixels, with zeros filling the exposed border; the centre crop (top = left = pad) returns the original. A horizontal flip is label-preserving for natural images. Both are applied on the fly, so each epoch sees a different version of every training image."
+    },
+    {
+      "id": "ai-p2-reg-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "For plain SGD, compare an L2 penalty (λ/2)·‖w‖² added to the loss with the decoupled update `w ← (1 − η·λ)·w − η·g`. Which is true?",
+      "options": [
+        "They give identical updates: the gradient of the penalty is λw, so w − η(g + λw) = (1 − ηλ)w − ηg",
+        "They differ by a factor of 2 in the effective decay",
+        "The decoupled version decays only the weights that received a gradient",
+        "They differ unless momentum is used"
+      ],
+      "answer": 0,
+      "explain": "For SGD the two are the same update. With momentum they still produce the same trajectory only if the decay term goes through the momentum buffer too, and for adaptive methods like Adam they genuinely differ, which is the point of AdamW."
+    },
+    {
+      "id": "ai-p2-reg-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`torch.optim.SGD(lr=0.1, weight_decay=0.01)`, no momentum. A weight starts at 1.0 and its loss gradient is 0 for 100 steps. What is its value afterwards? Give 4 decimals.",
+      "match": "number",
+      "accept": [
+        0.9047921471137089
+      ],
+      "tol": 0.0001,
+      "explain": "Each step the gradient is 0 + 0.01·w, so w ← w − 0.1·0.01·w = 0.999·w. After 100 steps 0.999¹⁰⁰ ≈ 0.9048. Weight decay shrinks every weight geometrically unless the data gradient pushes back."
+    },
+    {
+      "id": "ai-p2-reg-08",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "This module's validation accuracy is noisy and changes on every evaluation run, even after `model.eval()`. What is the bug?\n\n```python\nclass Net(nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.fc1 = nn.Linear(784, 256)\n        self.fc2 = nn.Linear(256, 10)\n    def forward(self, x):\n        h = F.relu(self.fc1(x))\n        h = F.dropout(h, p=0.5)\n        return self.fc2(h)\n```",
+      "options": [
+        "`F.dropout` defaults to `training=True` and does not see the module's mode; it must be called with `training=self.training`, or replaced by an `nn.Dropout` submodule",
+        "Dropout must come before the ReLU, not after it",
+        "`model.eval()` must be followed by `torch.no_grad()` to disable dropout",
+        "p = 0.5 is too high for a 256-unit layer"
+      ],
+      "answer": 0,
+      "explain": "The functional form takes `training` as an argument, documented with default True. `model.eval()` only flips the `training` flag of registered submodules, and a functional call is not one. `no_grad` controls autograd, not dropout."
+    },
+    {
+      "id": "ai-p2-reg-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Cross-entropy with label smoothing ε = 0.1 over K = 10 classes, as in `torch.nn.CrossEntropyLoss(label_smoothing=0.1)`. What probability does the smoothed target give the true class?",
+      "match": "number",
+      "accept": [
+        0.91
+      ],
+      "tol": 1e-09,
+      "explain": "The target becomes (1 − ε)·onehot + ε/K: the true class gets 0.9 + 0.01 = 0.91 and every other class 0.01. The model is no longer rewarded for pushing logits toward infinity, which improves calibration."
+    },
+    {
+      "id": "ai-p2-reg-10",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which augmentation is wrong for handwritten-digit classification (MNIST)?",
+      "options": [
+        "Rotating images by 180 degrees",
+        "Shifting images by one or two pixels",
+        "Small elastic distortions",
+        "Rotating by a few degrees"
+      ],
+      "answer": 0,
+      "explain": "Augmentation must preserve the label. A 6 rotated by 180 degrees is a 9, so that transform teaches the model wrong labels. Small shifts, rotations and elastic distortions are classic MNIST augmentations. The same reasoning rules out horizontal flips for text."
+    },
+    {
+      "id": "ai-p2-reg-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "For a linear least-squares model trained by gradient descent from w = 0, how does early stopping relate to L2 regularisation?",
+      "options": [
+        "Stopping after t steps of size η acts roughly like an L2 penalty of strength about 1/(ηt): directions with small curvature have not yet been fitted, just as ridge shrinks them",
+        "They are unrelated: early stopping only saves compute",
+        "Early stopping is exactly ridge regression with λ = ηt",
+        "Early stopping acts like an L1 penalty, setting small weights to exactly zero"
+      ],
+      "answer": 0,
+      "explain": "Along an eigendirection with curvature λᵢ, gradient descent from 0 has fitted a fraction 1 − (1 − ηλᵢ)ᵗ of the solution; ridge fits λᵢ / (λᵢ + α). Both fit high-curvature directions fully and suppress low-curvature ones, and the two filters roughly match for α ≈ 1/(ηt). The correspondence is approximate, not exact."
+    },
+    {
+      "id": "ai-p2-reg-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Many large language models are pretrained with dropout 0. What is the main reason?",
+      "options": [
+        "They see each token about once, so they are not in the overfitting regime that dropout addresses, and dropout would only slow learning",
+        "Dropout is incompatible with attention",
+        "Dropout breaks the causal mask",
+        "Dropout cannot be used with mixed precision"
+      ],
+      "answer": 0,
+      "explain": "Dropout fights overfitting to a training set that is seen many times. A single-epoch run over a huge corpus is limited by capacity and compute instead, and the noise just wastes updates. Dropout is still common when fine-tuning on small datasets."
+    },
+    {
+      "id": "ai-p2-reg-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "In evaluation mode, an inverted-dropout network computes one deterministic output instead of averaging over all 2ⁿ dropout masks. For which model is that output exactly the average over masks?",
+      "options": [
+        "A model in which the dropped units feed only into a linear function of them (for example dropout right before a final linear regression layer)",
+        "Any network with ReLU activations",
+        "Any network, because inverted dropout preserves expectations at every layer",
+        "Only networks with a softmax output"
+      ],
+      "answer": 0,
+      "explain": "Inverted dropout makes each unit's expectation match its evaluation value. The expectation of a linear function equals the function of the expectation, so the result is exact for a linear dependence. A non-linearity after the dropped units breaks this, and the evaluation pass is only an approximation to the ensemble average (Srivastava et al. call it the weight-scaling approximation)."
+    },
+    {
+      "id": "ai-p2-reg-14",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "The loss includes an L2 term (λ/2)·‖w‖² with λ = 0.1. For a weight w = 3, what does this term add to ∂L/∂w?",
+      "match": "number",
+      "accept": [
+        0.3
+      ],
+      "tol": 1e-09,
+      "explain": "The derivative of (λ/2)w² is λw = 0.3. Writing the penalty with the 1/2 keeps the gradient free of a factor 2; without it the contribution would be 0.6."
+    },
+    {
+      "id": "ai-p2-reg-15",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A linear layer is followed by BatchNorm, so the network's output does not change when that layer's weight matrix W is multiplied by any positive constant. What does weight decay on W do?",
+      "options": [
+        "It cannot change the function directly, but shrinking ‖W‖ increases the effective learning rate, because the gradient with respect to W scales like 1/‖W‖ and the relative update grows as ‖W‖ shrinks",
+        "It has no effect at all, because the function is unchanged",
+        "It regularises the function exactly as it would without BatchNorm",
+        "It makes the BatchNorm running statistics converge faster"
+      ],
+      "answer": 0,
+      "explain": "For a scale-invariant f(W) = f(cW), the gradient is orthogonal to W and scales as 1/‖W‖, so the angular step size is about η‖g‖/‖W‖ ∝ η/‖W‖². Weight decay keeps ‖W‖ small and so keeps the effective step large (van Laarhoven 2017). Its effect is on optimisation dynamics, not on a penalty on the function."
+    },
+    {
+      "id": "ai-p2-reg-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain how inverted dropout works in training and evaluation, why survivors are scaled by 1/(1 − p), what happens to gradients of dropped units, and why dropout regularises.",
+      "model_answer": "In training, each element of the activation is kept independently with probability 1 − p and set to zero otherwise; kept elements are multiplied by 1/(1 − p). For an input x, the output is x/(1 − p) with probability 1 − p and 0 otherwise, so its expectation is x: the next layer sees inputs whose expected value equals the evaluation-time value. In evaluation mode dropout is the identity and nothing needs rescaling; the older formulation instead left training unscaled and multiplied the weights by 1 − p at test time. The variance added is x²·p/(1 − p). In the backward pass the same mask and scale multiply the upstream gradient, so a dropped unit gets zero gradient for that step and survivors get a gradient scaled by 1/(1 − p). As regularisation, dropout trains an exponential family of thinned networks that share weights, and the evaluation pass approximates averaging them (exact only for linear dependence on the dropped units). It prevents co-adaptation: a unit cannot rely on any particular other unit being present, so features must be useful on their own and redundant. It also injects multiplicative noise, which penalises solutions that are sensitive to individual activations. The cost is slower convergence, and it helps most when the model can overfit a training set seen for many epochs.",
+      "rubric": [
+        "Training zeroes each element with probability p and scales survivors by 1/(1 − p)",
+        "Shows the expectation is unchanged, so evaluation can be the identity",
+        "Dropped units receive zero gradient; survivors' gradients are scaled by the same factor",
+        "Interprets dropout as averaging an ensemble of weight-sharing thinned networks, approximate at evaluation",
+        "Explains the regularising effect: prevents co-adaptation and adds noise, useful when overfitting"
+      ],
+      "explain": "Every part of dropout follows from one requirement: the expectation of each activation in training must equal its value at evaluation."
+    }
+  ]
+}

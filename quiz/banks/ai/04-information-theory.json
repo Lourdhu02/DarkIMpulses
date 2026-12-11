@@ -1,0 +1,351 @@
+{
+  "track": "ai",
+  "phase": "Phase 0 · Maths and tools",
+  "order": 4,
+  "title": "Information theory: entropy, cross-entropy, KL",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p0-it-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is the entropy in bits of `p = (1/2, 1/4, 1/4)`?",
+      "match": "number",
+      "accept": [
+        1.5
+      ],
+      "tol": 1e-06,
+      "explain": "0.5 · 1 + 0.25 · 2 + 0.25 · 2 = 1.5 bits. An optimal code uses 1 bit for the first outcome and 2 bits for each of the others."
+    },
+    {
+      "id": "ai-p0-it-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`p = (1/2, 1/4, 1/4)` and `q` is uniform on 3 outcomes. What is the cross-entropy H(p, q) in bits? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        1.584963
+      ],
+      "tol": 0.002,
+      "explain": "−Σ pᵢ log₂ qᵢ = log₂ 3 ≈ 1.585, because q is constant and p sums to 1. It is larger than H(p) = 1.5: coding p with a code built for q wastes bits."
+    },
+    {
+      "id": "ai-p0-it-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`p = (1/2, 1/4, 1/4)` and `q` is uniform on 3 outcomes. What is KL(p ‖ q) in bits? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.084963
+      ],
+      "tol": 0.001,
+      "explain": "KL(p ‖ q) = H(p, q) − H(p) = log₂ 3 − 1.5 ≈ 0.085 bits."
+    },
+    {
+      "id": "ai-p0-it-04",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "`p = (1/2, 1/4, 1/4)` and `q` is uniform on 3 outcomes. What is KL(q ‖ p) in bits? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.081704
+      ],
+      "tol": 0.001,
+      "explain": "Σ qᵢ log₂(qᵢ / pᵢ) = −log₂ 3 + (1/3)(1 + 2 + 2) = 5/3 − 1.585 ≈ 0.082 bits. It differs from KL(p ‖ q) ≈ 0.085: KL is not symmetric."
+    },
+    {
+      "id": "ai-p0-it-05",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A classifier outputs the uniform distribution over 10 classes for every input. What is its cross-entropy loss in nats? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        2.302585
+      ],
+      "tol": 0.002,
+      "explain": "−ln(1/10) = ln 10 ≈ 2.303. A freshly initialised 10-class network should start near this value; a much larger initial loss means the initial logits are too large."
+    },
+    {
+      "id": "ai-p0-it-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the entropy in bits of a coin that lands heads with probability 0.1? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.468996
+      ],
+      "tol": 0.002,
+      "explain": "−0.1 log₂ 0.1 − 0.9 log₂ 0.9 ≈ 0.332 + 0.137 = 0.469 bits. A predictable source carries well under 1 bit per outcome."
+    },
+    {
+      "id": "ai-p0-it-07",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Two binary variables have joint distribution `[[0.4, 0.1], [0.1, 0.4]]` (rows X, columns Y). What is their mutual information in bits? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.278072
+      ],
+      "tol": 0.002,
+      "explain": "Both marginals are (0.5, 0.5), so I = Σ p(x, y) log₂(p(x, y) / 0.25) = 0.8 log₂ 1.6 + 0.2 log₂ 0.4 ≈ 0.278 bits. Equivalently H(Y) − H(Y | X) = 1 − H(0.8, 0.2) = 1 − 0.722."
+    },
+    {
+      "id": "ai-p0-it-08",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Over K outcomes, which distribution has the largest entropy and what is that entropy?",
+      "options": [
+        "A one-hot distribution, with entropy log K",
+        "The uniform distribution, with entropy K",
+        "The uniform distribution, with entropy log K",
+        "A one-hot distribution, with entropy 1"
+      ],
+      "answer": 2,
+      "explain": "Entropy measures average surprise. It is 0 for a certain outcome and reaches its maximum log K when every outcome is equally likely."
+    },
+    {
+      "id": "ai-p0-it-09",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "With a one-hot target on class `t` and predicted probabilities `q`, what does the cross-entropy reduce to?",
+      "options": [
+        "−Σᵢ q[i] log q[i]",
+        "1 − q[t]",
+        "−log q[t]",
+        "−log(1 − q[t])"
+      ],
+      "answer": 2,
+      "explain": "−Σ pᵢ log qᵢ keeps only the term where pᵢ = 1. The loss is the negative log-probability the model gave to the correct class; the other probabilities matter only through normalisation."
+    },
+    {
+      "id": "ai-p0-it-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "The target distribution `p` is fixed and the model `q` is trained. Why is minimising the cross-entropy H(p, q) the same as minimising KL(p ‖ q)?",
+      "options": [
+        "H(p, q) = KL(p ‖ q) · H(p), and H(p) is a positive constant",
+        "H(p, q) = KL(q ‖ p) + H(q), and H(q) is constant during training",
+        "They are equal only when p is one-hot; otherwise the minima differ",
+        "H(p, q) = H(p) + KL(p ‖ q), and H(p) does not depend on q"
+      ],
+      "answer": 3,
+      "explain": "−Σ p log q = −Σ p log p + Σ p log(p/q). The entropy of the data is a constant offset, so both objectives have the same gradient and the same minimiser q = p. For one-hot p, H(p) = 0 and the two are numerically equal."
+    },
+    {
+      "id": "ai-p0-it-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "With the convention 0 · log 0 = 0, when is KL(p ‖ q) infinite?",
+      "options": [
+        "When some outcome has p > 0 and q = 0",
+        "When some outcome has q > 0 and p = 0",
+        "Whenever p and q have different supports, in either direction",
+        "Never: KL is bounded by log K"
+      ],
+      "answer": 0,
+      "explain": "The term p log(p/q) blows up when q = 0 where p > 0: the model called something impossible that actually happens. Where p = 0 the term is 0 whatever q is. This is why a classifier must never output an exact zero probability."
+    },
+    {
+      "id": "ai-p0-it-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which inequality proves KL(p ‖ q) ≥ 0?",
+      "options": [
+        "The Cauchy–Schwarz inequality applied to p and q",
+        "The triangle inequality, since KL is a distance",
+        "Markov's inequality applied to log(p/q)",
+        "Jensen's inequality applied to the concave logarithm"
+      ],
+      "answer": 3,
+      "explain": "−KL = Σ p log(q/p) ≤ log Σ p · (q/p) = log Σ q ≤ log 1 = 0 by Jensen. Equality needs q/p constant, so p = q. KL is not a distance: it is asymmetric and breaks the triangle inequality."
+    },
+    {
+      "id": "ai-p0-it-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A single Gaussian `q` is fitted to a two-mode target `p`. How do the two directions of KL behave?",
+      "options": [
+        "Minimising KL(p ‖ q) locks q onto one mode; minimising KL(q ‖ p) spreads q over both modes",
+        "Minimising KL(p ‖ q) spreads q over both modes; minimising KL(q ‖ p) locks q onto one mode",
+        "Both give the same q, because the minimum of either is at q = p",
+        "Both spread q over both modes; only the variance differs"
+      ],
+      "answer": 1,
+      "explain": "KL(p ‖ q) averages under p and punishes q ≈ 0 wherever p has mass, so q must cover everything (mass-covering). KL(q ‖ p) averages under q and punishes q for putting mass where p ≈ 0, so q avoids the valley between modes and picks one (mode-seeking). Maximum likelihood is the first; variational inference commonly uses the second."
+    },
+    {
+      "id": "ai-p0-it-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`Y` is computed from `X` by an invertible deterministic function. What is the mutual information I(X; Y)?",
+      "options": [
+        "H(X)",
+        "0",
+        "H(X) + H(Y)",
+        "Infinite, for any X"
+      ],
+      "answer": 0,
+      "explain": "I(X; Y) = H(X) − H(X | Y). Knowing Y pins down X exactly, so H(X | Y) = 0 and all of X's entropy is shared. Zero mutual information would mean independence."
+    },
+    {
+      "id": "ai-p0-it-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `entropy(p, base=None)` for a discrete distribution given as a list. `base=None` means natural log. Use the convention 0 · log 0 = 0. Raise `ValueError` if an entry is negative or the entries do not sum to 1 within 1e-8.",
+      "starter": "def entropy(p, base=None):\n    pass\n",
+      "solution": "import math\n\ndef entropy(p, base=None):\n    if any(x < 0 for x in p) or abs(sum(p) - 1) > 1e-8:\n        raise ValueError(\"not a distribution\")\n    h = -sum(x * math.log(x) for x in p if x > 0)\n    return h if base is None else h / math.log(base)\n",
+      "setup": "def bad(p):\n    try:\n        entropy(p)\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "entropy([0.5, 0.25, 0.25], base=2)",
+          "expected": 1.5,
+          "tol": 1e-06
+        },
+        {
+          "expr": "entropy([0.5, 0.5])",
+          "expected": 0.6931471805599453,
+          "tol": 1e-06
+        },
+        {
+          "expr": "entropy([1.0, 0.0, 0.0])",
+          "expected": -0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "entropy([0.25] * 4, base=2)",
+          "expected": 2.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "entropy([0.1, 0.9], base=2)",
+          "expected": 0.46899559358928117,
+          "tol": 1e-06
+        },
+        {
+          "expr": "entropy([0.2, 0.3, 0.5], base=10)",
+          "expected": 0.44717262228329563,
+          "tol": 1e-06
+        },
+        {
+          "expr": "bad([0.5, 0.6])",
+          "expected": true
+        },
+        {
+          "expr": "bad([1.5, -0.5])",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Skip zero entries rather than evaluating log(0). Changing base divides by log(base): every information quantity scales by the same constant."
+    },
+    {
+      "id": "ai-p0-it-16",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `kl_divergence(p, q)` in nats for two distributions given as equal-length lists. Use 0 · log 0 = 0, and return `math.inf` when some entry has `p > 0` and `q == 0`.",
+      "starter": "def kl_divergence(p, q):\n    pass\n",
+      "solution": "import math\n\ndef kl_divergence(p, q):\n    total = 0.0\n    for a, c in zip(p, q):\n        if a == 0:\n            continue\n        if c == 0:\n            return math.inf\n        total += a * math.log(a / c)\n    return total\n",
+      "setup": "import math\n",
+      "tests": [
+        {
+          "expr": "kl_divergence([0.5, 0.25, 0.25], [1/3, 1/3, 1/3])",
+          "expected": 0.05889151782819174,
+          "tol": 1e-06
+        },
+        {
+          "expr": "kl_divergence([1/3, 1/3, 1/3], [0.5, 0.25, 0.25])",
+          "expected": 0.056633012265132426,
+          "tol": 1e-06
+        },
+        {
+          "expr": "kl_divergence([0.2, 0.8], [0.2, 0.8])",
+          "expected": 0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "kl_divergence([1.0, 0.0], [0.5, 0.5])",
+          "expected": 0.6931471805599453,
+          "tol": 1e-06
+        },
+        {
+          "expr": "kl_divergence([0.5, 0.5], [1.0, 0.0]) == math.inf",
+          "expected": true
+        },
+        {
+          "expr": "kl_divergence([0.0, 1.0], [0.0, 1.0])",
+          "expected": 0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "kl_divergence([0.9, 0.1], [0.1, 0.9])",
+          "expected": 1.7577796618689758,
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Terms with p = 0 contribute nothing even when q = 0 there; a term with p > 0 and q = 0 makes the divergence infinite. The first two tests are the two directions on the same pair and differ."
+    },
+    {
+      "id": "ai-p0-it-17",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `mutual_information(joint)` in nats, where `joint[i][j] = P(X = i, Y = j)` is a list of rows summing to 1 overall. Use 0 · log 0 = 0.",
+      "starter": "def mutual_information(joint):\n    pass\n",
+      "solution": "import math\n\ndef mutual_information(joint):\n    px = [sum(row) for row in joint]\n    py = [sum(col) for col in zip(*joint)]\n    mi = 0.0\n    for i, row in enumerate(joint):\n        for j, v in enumerate(row):\n            if v > 0:\n                mi += v * math.log(v / (px[i] * py[j]))\n    return mi\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "mutual_information([[0.25, 0.25], [0.25, 0.25]])",
+          "expected": 0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "mutual_information([[0.5, 0.0], [0.0, 0.5]])",
+          "expected": 0.6931471805599453,
+          "tol": 1e-06
+        },
+        {
+          "expr": "mutual_information([[0.4, 0.1], [0.1, 0.4]])",
+          "expected": 0.19274475702175753,
+          "tol": 1e-06
+        },
+        {
+          "expr": "mutual_information([[0.1, 0.2, 0.1], [0.3, 0.1, 0.2]])",
+          "expected": 0.06616910818484531,
+          "tol": 1e-06
+        },
+        {
+          "expr": "mutual_information([[0.06, 0.14], [0.24, 0.56]])",
+          "expected": 0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "mutual_information([[1.0]])",
+          "expected": 0.0,
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "I(X; Y) = Σ p(x, y) log(p(x, y) / (p(x) p(y))): the KL divergence between the joint and the product of its marginals. It is 0 for a product distribution and log 2 when two fair bits are identical."
+    },
+    {
+      "id": "ai-p0-it-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain why the standard loss for classification is cross-entropy: derive it from maximum likelihood and state its relation to KL divergence.",
+      "model_answer": "A classifier defines a conditional distribution q(y | x; θ). Assuming independent examples, the likelihood of the training set is the product of q(yᵢ | xᵢ; θ). Maximising it is the same as minimising the negative log-likelihood −Σ log q(yᵢ | xᵢ; θ), and dividing by n gives the average. For one example with a one-hot target p, −log q(yᵢ) is exactly the cross-entropy −Σ_k p_k log q_k. So average cross-entropy is the negative log-likelihood per example. Taking the expectation over the data distribution, the expected loss is H(p, q) = H(p) + KL(p ‖ q), where p is the true conditional distribution. H(p) does not depend on θ, so minimising cross-entropy minimises the KL divergence from the data distribution to the model, which is zero only when the model matches the data. Compared with squared error on probabilities, the log makes the penalty unbounded for confident wrong answers and, combined with softmax, gives the simple gradient p_model − p_target on the logits, which does not vanish when the model is confidently wrong.",
+      "rubric": [
+        "The model defines q(y | x); the likelihood of independent examples is a product",
+        "Negative log-likelihood is a sum of −log q(true class), which is the cross-entropy with a one-hot target",
+        "H(p, q) = H(p) + KL(p ‖ q), with H(p) independent of the model",
+        "So minimising cross-entropy is maximum likelihood and also minimises KL from data to model",
+        "The gradient on the logits is q − p, which stays large for confident wrong predictions"
+      ],
+      "explain": "Cross-entropy is not an arbitrary choice: it is the negative log-likelihood of the labels, and it differs from the KL divergence to the true distribution only by a constant."
+    }
+  ]
+}

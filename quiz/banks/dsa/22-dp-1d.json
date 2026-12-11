@@ -1,0 +1,386 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 22,
+ "title": "1-D dynamic programming",
+ "est_hours": 14,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-d1-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A robot climbs a ladder of `n` rungs (n up to 100 000). Each move goes up 1, 2 or 3 rungs. You need the number of different move sequences that reach rung `n` exactly, modulo 1 000 000 007. Which approach fits?",
+   "options": [
+    "1-D dynamic programming: `ways[i]` built from `ways[i-1]`, `ways[i-2]`, `ways[i-3]`",
+    "Backtracking that generates every sequence and counts them",
+    "Greedy: always take the largest step that fits",
+    "Binary search on the number of moves"
+   ],
+   "answer": 0,
+   "explain": "The count for rung i depends only on the counts for the three rungs below it, and the same sub-counts are needed again and again: overlapping subproblems, one index of state. Enumerating sequences is exponential; greedy and binary search do not count anything."
+  },
+  {
+   "id": "dsa-d1-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "```python\nfrom functools import cache\n\n@cache\ndef ways(n):\n    if n <= 1:\n        return 1\n    return ways(n - 1) + ways(n - 2)\n```\n\nWhat is the time complexity of `ways(n)` (count the additions as O(1))? Answer as `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "With the cache each argument from 0 to n is computed once, and each computation does O(1) work: O(n). Without `@cache` the same code is exponential."
+  },
+  {
+   "id": "dsa-d1-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "The fewest-coins table `dp[a]` is filled for every amount `a` from 1 to `A`, trying each of `k` coin values at every amount. Give the time complexity as `O(...)` using `A` and `k`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*(a\\s*[*·x×]?\\s*k|k\\s*[*·x×]?\\s*a)\\s*\\)"
+   ],
+   "explain": "There are A table cells and each tries k coins with O(1) work: O(A * k)."
+  },
+  {
+   "id": "dsa-d1-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Coin values are `[1, 3, 4]` and the amount is `6`. A greedy that always takes the largest coin that fits uses 3 coins (4 + 1 + 1). What does the DP `dp[a] = 1 + min(dp[a - c] for c in coins if c <= a)` give for `dp[6]`?",
+   "options": [
+    "2",
+    "3",
+    "4",
+    "6"
+   ],
+   "answer": 0,
+   "explain": "dp[0..6] = 0, 1, 2, 1, 1, 2, 2. dp[6] = 1 + min(dp[5], dp[3], dp[2]) = 1 + dp[3] = 2, using 3 + 3. The DP considers every last coin, so it finds the answer the greedy misses."
+  },
+  {
+   "id": "dsa-d1-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`can_sum(nums, target)` should say whether some subset of `nums`, **each item used at most once**, adds up to `target`. Which call exposes the bug?\n\n```python\ndef can_sum(nums, target):\n    ok = [False] * (target + 1)\n    ok[0] = True\n    for x in nums:\n        for s in range(x, target + 1):\n            if ok[s - x]:\n                ok[s] = True\n    return ok[target]\n```",
+   "options": [
+    "`can_sum([3], 6)` returns `True`",
+    "`can_sum([3, 3], 6)` returns `False`",
+    "`can_sum([1, 2], 3)` returns `False`",
+    "`can_sum([5], 3)` raises `IndexError`"
+   ],
+   "answer": 0,
+   "explain": "The inner loop goes upwards, so `ok[3]` set by item 3 is read again in the same pass to set `ok[6]`: the item is used twice. For the 0/1 version iterate the sums downwards, `range(target, x - 1, -1)`, so every read still refers to the state before this item."
+  },
+  {
+   "id": "dsa-d1-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The O(n log n) longest-increasing-subsequence method keeps a list `tails`, where `tails[k]` is the smallest possible last value of an increasing subsequence of length `k + 1`. For each `x` it finds a position `i` and does `tails[i] = x` (or appends). For a **strictly** increasing subsequence, which position is correct?",
+   "options": [
+    "`bisect.bisect_left(tails, x)`",
+    "`bisect.bisect_right(tails, x)`",
+    "`len(tails) - 1` always",
+    "`tails.index(x)`"
+   ],
+   "answer": 0,
+   "explain": "`bisect_left` gives the first position with `tails[i] >= x`, so an equal value replaces itself and cannot extend a subsequence. `bisect_right` would place an equal value after its twin and count `[2, 2]` as length 2, which is the non-decreasing variant."
+  },
+  {
+   "id": "dsa-d1-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "This should return the largest product of a non-empty contiguous run. Which input gives a wrong result?\n\n```python\ndef max_product(a):\n    best = cur = a[0]\n    for x in a[1:]:\n        cur = max(x, cur * x)\n        best = max(best, cur)\n    return best\n```",
+   "options": [
+    "`[-2, 3, -4]`",
+    "`[2, 3, 4]`",
+    "`[0, 5]`",
+    "`[-1]`"
+   ],
+   "answer": 0,
+   "explain": "It returns 3, but the whole run has product 24. A negative `x` turns the most negative product so far into the largest, so the state must carry both the maximum and the minimum product ending at the current position. One number per position is not enough state."
+  },
+  {
+   "id": "dsa-d1-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`best[i] = max(best[i-1], best[i-2] + value[i])` is filled left to right and only `best[n-1]` is returned. What is the smallest extra space this needs?",
+   "options": [
+    "O(1): keep only the last two values",
+    "O(n): the whole table is required to compute the last cell",
+    "O(n) for the table plus O(n) for the recursion stack",
+    "O(log n)"
+   ],
+   "answer": 0,
+   "explain": "Each cell reads only the two cells before it, so two variables that roll forward are enough. The full table is needed only if you must reconstruct which items were chosen."
+  },
+  {
+   "id": "dsa-d1-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Using the `tails` list with binary search, what is the time complexity of finding the length of the longest increasing subsequence of `n` numbers? Answer as `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*[*·x×]?\\s*log\\s*2?\\s*\\(?\\s*n\\s*\\)?\\s*\\)",
+    "O\\(\\s*n\\s*lg\\s*\\(?\\s*n\\s*\\)?\\s*\\)"
+   ],
+   "explain": "One binary search (O(log n)) per element: O(n log n). The plain `dp[i] = 1 + max(dp[j] for j < i if a[j] < a[i])` table is O(n^2)."
+  },
+  {
+   "id": "dsa-d1-10",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "For the fewest-coins problem, explain why the recurrence `dp[a] = 1 + min(dp[a - c])` over all coins `c <= a` (with `dp[0] = 0`) gives the true minimum, while \"take the largest coin first\" does not always.",
+   "model_answer": "Any way of paying amount a > 0 has some last coin c. Remove it and what remains pays a - c. If that remainder were not paid with the fewest possible coins, we could swap in a better way of paying a - c and improve the whole, so an optimal solution for a consists of one coin c plus an optimal solution for a - c. We do not know which c the optimum ends with, so we try every coin and take the best; the smaller amounts are already solved because the table is filled in increasing order, and dp[0] = 0 anchors it. So by induction every dp[a] is optimal. Greedy commits to one c (the largest) without checking the others, and that choice can force a bad remainder: with coins 1, 3, 4 and amount 6 it takes 4 and needs 1 + 1, while 3 + 3 is better.",
+   "rubric": [
+    "Every solution has a last coin, leaving a smaller amount a - c",
+    "Optimal substructure: the remainder must itself be paid optimally, or the whole could be improved",
+    "The recurrence tries every possible last coin, so the optimal one is among them",
+    "Smaller amounts are solved first, with dp[0] = 0 as the base case",
+    "Greedy fixes one choice without comparing; gives a counterexample such as coins 1, 3, 4 and amount 6"
+   ],
+   "explain": "The pattern for arguing any DP: define the state, show an optimal solution is built from optimal solutions of smaller states, and show the recurrence covers every possible last decision."
+  },
+  {
+   "id": "dsa-d1-11",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "A naive recursive solution to a counting problem takes exponential time, and adding `@cache` makes it linear. Explain what property of the problem makes that possible, and what the cache costs.",
+   "model_answer": "The recursion tree is exponential only because the same subproblems appear many times: the number of distinct arguments is small (for example n + 1 values) even though the number of calls is huge. These are overlapping subproblems. The cache stores the answer the first time an argument is solved and returns it immediately afterwards, so each distinct subproblem is computed once; total time is the number of distinct states times the work per state. The cost is memory: one stored result per state, plus the recursion depth on the call stack, which in Python can hit the recursion limit for deep chains. A bottom-up table removes the stack depth problem.",
+   "rubric": [
+    "Names overlapping subproblems: few distinct states, many repeated calls",
+    "With the cache each distinct state is computed only once",
+    "Time becomes number of states times work per state",
+    "The cost is memory for the stored results",
+    "Mentions recursion depth or the alternative of a bottom-up table"
+   ],
+   "explain": "If subproblems did not repeat (as in merge sort), caching would save nothing. DP pays off exactly when the state space is much smaller than the call tree."
+  },
+  {
+   "id": "dsa-d1-12",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "A frog must land exactly on stone `n`, starting from stone 0. `jumps` is a list of distinct positive jump lengths it may use, any number of times, in any order.\n\nWrite `count_routes(n, jumps)` returning the number of different jump sequences that end exactly on stone `n`. Order matters: with jumps `[1, 2]`, `1 + 2` and `2 + 1` are different. `count_routes(0, jumps)` is 1 (the empty sequence).",
+   "starter": "def count_routes(n, jumps):\n    pass\n",
+   "solution": "def count_routes(n, jumps):\n    ways = [0] * (n + 1)\n    ways[0] = 1\n    for i in range(1, n + 1):\n        total = 0\n        for j in jumps:\n            if j <= i:\n                total += ways[i - j]\n        ways[i] = total\n    return ways[n]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_routes(4, [1, 2])",
+     "expected": 5
+    },
+    {
+     "expr": "count_routes(5, [2, 1])",
+     "expected": 8
+    },
+    {
+     "expr": "count_routes(0, [1, 2])",
+     "expected": 1
+    },
+    {
+     "expr": "count_routes(3, [2])",
+     "expected": 0
+    },
+    {
+     "expr": "count_routes(4, [1, 3, 4])",
+     "expected": 4
+    },
+    {
+     "expr": "count_routes(1, [5])",
+     "expected": 0
+    },
+    {
+     "expr": "count_routes(60, [1, 2]) == 2504730781961",
+     "expected": true
+    },
+    {
+     "expr": "count_routes(3000, [1, 2, 3]) % 1000000007",
+     "expected": 386517674
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`ways[i]` is the sum of `ways[i - j]` over every allowed last jump `j`. Plain recursion without a table recomputes the same stones exponentially often."
+  },
+  {
+   "id": "dsa-d1-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Market stalls stand in a row; stall `i` offers a prize worth `values[i]` (values may be negative or zero). You may collect from any set of stalls as long as **no two chosen stalls are neighbours**. Choosing nothing is allowed.\n\nWrite `best_haul(values)` returning the largest total you can collect. The row can hold 200 000 stalls.",
+   "starter": "def best_haul(values):\n    pass\n",
+   "solution": "def best_haul(values):\n    skip = take = 0\n    for v in values:\n        skip, take = max(skip, take), skip + v\n    return max(skip, take)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "best_haul([])",
+     "expected": 0
+    },
+    {
+     "expr": "best_haul([7])",
+     "expected": 7
+    },
+    {
+     "expr": "best_haul([5, 1, 1, 5])",
+     "expected": 10
+    },
+    {
+     "expr": "best_haul([2, 7, 9, 3, 1])",
+     "expected": 12
+    },
+    {
+     "expr": "best_haul([-3, -1])",
+     "expected": 0
+    },
+    {
+     "expr": "best_haul([4, 4, 4])",
+     "expected": 8
+    },
+    {
+     "expr": "best_haul([1, 10, 1])",
+     "expected": 10
+    },
+    {
+     "expr": "best_haul([(i * 37) % 101 for i in range(200000)])",
+     "expected": 6007900
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Two rolling values: the best total when the current stall is skipped and when it is taken. Taking stall i is only allowed on top of \"skipped stall i - 1\". Picking every other stall greedily fails on `[5, 1, 1, 5]`."
+  },
+  {
+   "id": "dsa-d1-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A post office sells stamps in the denominations listed in `stamps` (distinct positive integers), with unlimited stock.\n\nWrite `fewest_stamps(amount, stamps)` returning the smallest number of stamps whose values add up to exactly `amount`, or `-1` if no combination does. `fewest_stamps(0, ...)` is 0.",
+   "starter": "def fewest_stamps(amount, stamps):\n    pass\n",
+   "solution": "def fewest_stamps(amount, stamps):\n    inf = float(\"inf\")\n    dp = [0] + [inf] * amount\n    for a in range(1, amount + 1):\n        best = inf\n        for s in stamps:\n            if s <= a and dp[a - s] + 1 < best:\n                best = dp[a - s] + 1\n        dp[a] = best\n    return -1 if dp[amount] == inf else dp[amount]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "fewest_stamps(6, [1, 3, 4])",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_stamps(0, [5])",
+     "expected": 0
+    },
+    {
+     "expr": "fewest_stamps(7, [2, 4])",
+     "expected": -1
+    },
+    {
+     "expr": "fewest_stamps(11, [1, 5, 6, 9])",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_stamps(3, [5])",
+     "expected": -1
+    },
+    {
+     "expr": "fewest_stamps(10, [10])",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_stamps(12, [9, 6, 5, 1])",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_stamps(20000, [1, 7, 13, 29])",
+     "expected": 694
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`dp[a]` is one stamp plus the best of `dp[a - s]` over every stamp value. Largest-first greedy returns 3 for `(6, [1, 3, 4])` and 4 for `(12, [9, 6, 5, 1])`; the table finds 2 in both."
+  },
+  {
+   "id": "dsa-d1-15",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "A sensor logs one reading per minute. Write `longest_climb(readings)` returning the length of the longest **strictly increasing subsequence** of the readings (readings picked in order, not necessarily next to each other).\n\nThe log can hold 40 000 readings, so an O(n^2) table is too slow.",
+   "starter": "def longest_climb(readings):\n    pass\n",
+   "solution": "from bisect import bisect_left\n\ndef longest_climb(readings):\n    tails = []\n    for x in readings:\n        i = bisect_left(tails, x)\n        if i == len(tails):\n            tails.append(x)\n        else:\n            tails[i] = x\n    return len(tails)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "longest_climb([])",
+     "expected": 0
+    },
+    {
+     "expr": "longest_climb([5])",
+     "expected": 1
+    },
+    {
+     "expr": "longest_climb([3, 1, 4, 1, 5, 9, 2, 6])",
+     "expected": 4
+    },
+    {
+     "expr": "longest_climb([2, 2, 2])",
+     "expected": 1
+    },
+    {
+     "expr": "longest_climb([5, 4, 3])",
+     "expected": 1
+    },
+    {
+     "expr": "longest_climb([1, 2, 3, 4])",
+     "expected": 4
+    },
+    {
+     "expr": "longest_climb([-1, -5, 0, -3, 2])",
+     "expected": 3
+    },
+    {
+     "expr": "longest_climb([(i * 7919) % 10007 for i in range(40000)])",
+     "expected": 255
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`tails[k]` holds the smallest value that can end an increasing subsequence of length k + 1. Each reading replaces the first tail that is not smaller than it (`bisect_left`, so equal values do not extend), or extends the list. The length of `tails` is the answer."
+  },
+  {
+   "id": "dsa-d1-16",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `can_split(text, vocab)` returning `True` if `text` can be cut into consecutive pieces so that every piece is a word in the list `vocab` (words may be reused), else `False`. The empty text can always be split.",
+   "starter": "def can_split(text, vocab):\n    pass\n",
+   "solution": "def can_split(text, vocab):\n    words = set(vocab)\n    longest = max((len(w) for w in words), default=0)\n    n = len(text)\n    ok = [False] * (n + 1)\n    ok[0] = True\n    for i in range(1, n + 1):\n        for j in range(max(0, i - longest), i):\n            if ok[j] and text[j:i] in words:\n                ok[i] = True\n                break\n    return ok[n]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "can_split('sunsetsun', ['sun', 'set', 'sunset'])",
+     "expected": true
+    },
+    {
+     "expr": "can_split('', ['a'])",
+     "expected": true
+    },
+    {
+     "expr": "can_split('abcd', ['ab', 'abc', 'd'])",
+     "expected": true
+    },
+    {
+     "expr": "can_split('abcd', ['ab', 'abc'])",
+     "expected": false
+    },
+    {
+     "expr": "can_split('aaaa', ['aa'])",
+     "expected": true
+    },
+    {
+     "expr": "can_split('aaa', ['aa'])",
+     "expected": false
+    },
+    {
+     "expr": "can_split('x', [])",
+     "expected": false
+    },
+    {
+     "expr": "can_split('a' * 300 + 'b', ['a', 'aa', 'aaa', 'aaaa'])",
+     "expected": false
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`ok[i]` says whether the first i characters can be split: true if some earlier `ok[j]` is true and `text[j:i]` is a word. Committing to the shortest matching word fails on `('abcd', ['ab', 'abc', 'd'])`, and trying every choice without a table is exponential on the last test."
+  }
+ ]
+}

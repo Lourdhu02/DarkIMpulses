@@ -1,0 +1,228 @@
+{
+  "track": "bash",
+  "phase": "Week 4 · Packages and scripting",
+  "order": 7,
+  "title": "Packages",
+  "est_hours": 3,
+  "plan_ref": "bash/07-packages.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-07-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "On a fresh machine, `sudo apt install jq` fails with \"unable to locate package\". What is the usual fix?",
+      "options": [
+        "Run `sudo apt update` first, then install",
+        "Run `sudo apt upgrade` first, then install",
+        "Download the `.deb` and use `sudo dpkg -i`",
+        "Add `--no-install-recommends`"
+      ],
+      "answer": 0,
+      "explain": "apt works from a local copy of each repository's index. `apt update` refreshes it; until then apt does not know the package exists."
+    },
+    {
+      "id": "bash-07-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the difference between `sudo apt remove pkg` and `sudo apt purge pkg`?",
+      "options": [
+        "`remove` keeps dependencies, `purge` removes them too",
+        "`remove` keeps the config files in `/etc`, `purge` deletes them as well",
+        "`remove` only marks the package, `purge` deletes the files",
+        "They are the same; `purge` is an old alias"
+      ],
+      "answer": 1,
+      "explain": "After `remove`, `dpkg -l` shows the package as `rc` and a reinstall brings old settings back. `purge` gives a clean slate."
+    },
+    {
+      "id": "bash-07-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print on Ubuntu?\n\n```bash\ndpkg -S /usr/bin/ss\n```",
+      "options": [
+        "`/usr/bin/ss`",
+        "`iproute2: /usr/bin/ss`",
+        "`ss is /usr/bin/ss`",
+        "The list of every file in the `iproute2` package"
+      ],
+      "answer": 1,
+      "explain": "`dpkg -S` searches installed packages for a file and prints `package: path`. `dpkg -L pkg` goes the other way and lists a package's files."
+    },
+    {
+      "id": "bash-07-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A line of `dpkg -l` starts with `rc`. What does that mean?",
+      "options": [
+        "Release candidate version installed",
+        "Installed and held at its current version",
+        "Removed, but its config files are still on disk",
+        "Reinstall required after a failed configure"
+      ],
+      "answer": 2,
+      "explain": "First letter is the desired state (`r` remove), second the current state (`c` config-files only). `apt purge` clears it."
+    },
+    {
+      "id": "bash-07-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`apt upgrade` lists some packages as \"kept back\". Which is a reason it does that?",
+      "options": [
+        "The packages are snaps",
+        "The download mirror is down",
+        "The package was installed with `dpkg -i`",
+        "The upgrade needs new dependencies, or the package is held with `apt-mark hold`"
+      ],
+      "answer": 3,
+      "explain": "`upgrade` never adds or removes packages, and it respects holds. `full-upgrade` installs new dependencies; read what it will remove first."
+    },
+    {
+      "id": "bash-07-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why is `sudo apt install ./tool_1.0_amd64.deb` preferred over `sudo dpkg -i tool_1.0_amd64.deb`?",
+      "options": [
+        "apt resolves and downloads the package's dependencies; dpkg does not",
+        "dpkg cannot install `.deb` files from the current folder",
+        "apt checks the file against the vendor's website",
+        "dpkg installs into `/usr/local` instead of `/usr`"
+      ],
+      "answer": 0,
+      "explain": "dpkg installs exactly one file. Note the `./`: without it apt searches the repositories for a package with that name."
+    },
+    {
+      "id": "bash-07-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A script `ls` sits in `/tmp/lab/bin`, and you run this in a script (no aliases). What does `command -v ls` print?\n\n```bash\nPATH=\"/tmp/lab/bin:$PATH\"; hash -r\ncommand -v ls\n```",
+      "options": [
+        "`/usr/bin/ls`",
+        "`/tmp/lab/bin/ls`",
+        "Both paths, one per line",
+        "`ls is a shell builtin`"
+      ],
+      "answer": 1,
+      "explain": "`PATH` is searched in order and the first match wins. `command -v` prints only that match; `type -a` and `which -a` list every match."
+    },
+    {
+      "id": "bash-07-08",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that freezes the package `nvidia-driver-580` at its current version.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?apt-mark\\s+hold\\s+nvidia-driver-580"
+      ],
+      "explain": "`sudo apt-mark hold nvidia-driver-580`. `apt-mark showhold` lists holds, `apt-mark unhold` releases one."
+    },
+    {
+      "id": "bash-07-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that lists the files installed by the package `curl`.",
+      "match": "regex",
+      "accept": [
+        "dpkg\\s+(-L|--listfiles)\\s+curl"
+      ],
+      "explain": "`dpkg -L curl`. Lower-case `-l` lists packages instead, and `-S` finds the package that owns a file."
+    },
+    {
+      "id": "bash-07-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that shows the installed and candidate versions of `curl` and which repository each comes from.",
+      "match": "regex",
+      "accept": [
+        "apt-cache\\s+policy\\s+curl",
+        "apt\\s+policy\\s+curl"
+      ],
+      "explain": "`apt-cache policy curl`. Use it when Ubuntu and a PPA both offer a package and the version surprises you."
+    },
+    {
+      "id": "bash-07-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that downloads the `.deb` file for `jq` into the current folder without installing it and without root.",
+      "match": "regex",
+      "accept": [
+        "apt-get\\s+download\\s+jq",
+        "apt\\s+download\\s+jq"
+      ],
+      "explain": "`apt-get download jq`. Then `dpkg -I jq_*.deb` shows metadata and `dpkg -c jq_*.deb` the files."
+    },
+    {
+      "id": "bash-07-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "An old guide says `curl -fsSL URL/key.gpg | sudo apt-key add -`. What is the current Ubuntu way?",
+      "options": [
+        "The same command; `apt-key` still works",
+        "Import the key into your personal GPG keyring",
+        "Save the key in `/etc/apt/keyrings` and name it with `Signed-By` in that repository's source file",
+        "Skip the key and add `[trusted=yes]` to the source"
+      ],
+      "answer": 2,
+      "explain": "`apt-key` is gone. A key named by `Signed-By` vouches only for its own repository instead of every source on the system."
+    },
+    {
+      "id": "bash-07-13",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "You run `sudo pip install requests` on Ubuntu 26.04. What happens?",
+      "options": [
+        "It installs into system Python as usual",
+        "It installs into `~/.local` instead",
+        "It installs a snap",
+        "pip refuses: system Python is marked externally managed; use a venv, `pipx` or `uv`"
+      ],
+      "answer": 3,
+      "explain": "Ubuntu protects the Python its own tools depend on. Python packages belong in virtual environments."
+    },
+    {
+      "id": "bash-07-14",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Right after boot, `sudo apt install htop` fails with \"Could not get lock /var/lib/dpkg/lock-frontend\". What is the right move?",
+      "options": [
+        "Delete the lock files and retry",
+        "Wait for the other apt run, often `unattended-upgrades`, to finish, then retry",
+        "Reboot until the message goes away",
+        "Use `sudo dpkg -i` instead, which ignores the lock"
+      ],
+      "answer": 1,
+      "explain": "Only one apt or dpkg run may change the system at a time. Deleting the locks can corrupt the package database."
+    },
+    {
+      "id": "bash-07-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Walk through what happens between `sudo apt update` and the files of a new package appearing in `/usr`. Name where apt keeps its index and its downloads.",
+      "model_answer": "Sources are listed in `/etc/apt/sources.list.d` (deb822 `.sources` files on 26.04). `apt update` downloads each repository's signed index into `/var/lib/apt/lists`, checking the signature with the key named by `Signed-By`. `apt install pkg` resolves dependencies from that local index, downloads the `.deb` files to `/var/cache/apt/archives`, then dpkg unpacks and configures them, putting files in `/usr`, `/etc` and `/var`. Dependencies pulled in this way are marked automatic, so `apt autoremove` can clean them later.",
+      "rubric": [
+        "Sources live in `/etc/apt/sources.list.d`",
+        "`apt update` refreshes the local index in `/var/lib/apt/lists`; apt never searches live",
+        "Repositories are signed and checked with the `Signed-By` key",
+        "Install resolves dependencies and downloads `.deb` files to `/var/cache/apt/archives`",
+        "dpkg unpacks and configures; dependencies are marked automatic"
+      ],
+      "explain": "apt is a client for signed repositories working from a local index; dpkg does the unpacking."
+    },
+    {
+      "id": "bash-07-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "You downloaded a single binary release of a tool. Describe how to install it for yourself only, safely, so `tool` runs from any folder.",
+      "model_answer": "Download the archive and its checksum file, and verify with `sha256sum -c` before using it. Unpack with `tar -xzf`. Install it with `install -m 0755 tool ~/.local/bin/tool`; Ubuntu's `~/.profile` adds `~/.local/bin` to `PATH` at login if it exists. Open a new shell or run `hash -r`, then confirm with `command -v tool`. For every user it would go to `/usr/local/bin` with sudo.",
+      "rubric": [
+        "Verify the download with a checksum (`sha256sum -c`)",
+        "Put it in `~/.local/bin` with mode 0755 (`install -m 0755`)",
+        "`~/.local/bin` is on `PATH` via `~/.profile`, or add it",
+        "New shell or `hash -r`, then check with `command -v`"
+      ],
+      "explain": "Verify, install into a `PATH` folder you own, then confirm what bash will run."
+    }
+  ]
+}

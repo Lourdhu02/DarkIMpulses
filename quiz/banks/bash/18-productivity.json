@@ -1,0 +1,227 @@
+{
+  "track": "bash",
+  "phase": "Week 9 · Git and productivity",
+  "order": 18,
+  "title": "Productivity",
+  "est_hours": 3,
+  "plan_ref": "bash/18-productivity.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-18-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "On Ubuntu, where does a `PATH` change belong so the whole login sees it?",
+      "options": [
+        "`~/.bashrc`",
+        "`~/.bash_aliases`",
+        "`~/.profile`",
+        "`/etc/bash.bashrc`"
+      ],
+      "answer": 2,
+      "explain": "`~/.profile` holds the environment and is read once per login. `~/.bashrc` is for interactive settings."
+    },
+    {
+      "id": "bash-18-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You create `~/.bash_profile` with one `export` line. Now your aliases are missing in SSH sessions and tmux panes. Why?",
+      "options": [
+        "SSH never reads startup files",
+        "A login shell reads only the first of `~/.bash_profile`, `~/.bash_login`, `~/.profile`, so `~/.profile` and the `~/.bashrc` it sources are skipped",
+        "tmux overrides aliases with its own",
+        "`export` disables aliases"
+      ],
+      "answer": 1,
+      "explain": "If you need `~/.bash_profile`, make it source `~/.profile`."
+    },
+    {
+      "id": "bash-18-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `bash t.sh` print?\n\n```bash\nalias greet='echo hello'\ngreet\necho after\n```",
+      "options": [
+        "`hello`, then `after`",
+        "`t.sh: line 2: greet: command not found`, then `after`",
+        "Only `t.sh: line 2: greet: command not found`; the script stops",
+        "`greet`, then `after`"
+      ],
+      "answer": 1,
+      "explain": "Aliases are not expanded in non-interactive shells, and without `set -e` the script carries on. Use a function in scripts."
+    },
+    {
+      "id": "bash-18-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\nfor f in .bashrc .tmux.conf .gitconfig; do echo \"${f#.}\"; done\n```",
+      "options": [
+        "`bashrc`, `tmux.conf`, `gitconfig`",
+        "`bashrc`, `tmuxconf`, `gitconfig`",
+        "`.bashrc`, `.tmux.conf`, `.gitconfig`",
+        "`bashrc`, `tmux`, `gitconfig`"
+      ],
+      "answer": 0,
+      "explain": "`${f#.}` removes the shortest match of `.` from the start only. The dotfiles recipe uses it to store files without the leading dot."
+    },
+    {
+      "id": "bash-18-05",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "You are in `/tmp/lab`. What does the final `pwd` print?\n\n```bash\nprintf 'mkdir -p x && cd x\\n' > s.sh\nbash s.sh\npwd\n```",
+      "options": [
+        "`/tmp/lab/x`",
+        "`/tmp/lab`",
+        "`/tmp`",
+        "An error, because `x` does not exist yet"
+      ],
+      "answer": 1,
+      "explain": "The script runs in a child process; its `cd` ends with it. A function such as `mkcd` runs in the current shell and can change your directory."
+    },
+    {
+      "id": "bash-18-06",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "You edited `~/.bashrc`. Type the command that applies it to the current shell.",
+      "match": "regex",
+      "accept": [
+        "(source|\\.)\\s+(~|\\$HOME|\\$\\{HOME\\}|/home/[\\w.-]+)/\\.bashrc"
+      ],
+      "explain": "`source ~/.bashrc` (or `. ~/.bashrc`). Open shells do not see the change otherwise."
+    },
+    {
+      "id": "bash-18-07",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Your cursor is at the end of `python train.py --lr 3e-4 --epochs 10`. Which key deletes `10`, the word left of the cursor?",
+      "options": [
+        "`Ctrl+U`",
+        "`Ctrl+K`",
+        "`Ctrl+W`",
+        "`Alt+D`"
+      ],
+      "answer": 2,
+      "explain": "`Ctrl+W` deletes the word to the left. `Ctrl+U` deletes to the start of the line, `Ctrl+K` to the end, `Alt+D` the word to the right."
+    },
+    {
+      "id": "bash-18-08",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that tells you whether `ll` is an alias, a function, a builtin or a file.",
+      "match": "regex",
+      "accept": [
+        "type\\s+(-a\\s+)?ll"
+      ],
+      "explain": "`type ll` prints, for example, ``ll is aliased to `ls -alF'``."
+    },
+    {
+      "id": "bash-18-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "With Ubuntu's default `HISTCONTROL=ignoreboth`, how do you keep a command that contains a token out of the history?",
+      "options": [
+        "End it with `#nohist`",
+        "Start it with a space",
+        "Run it with `sudo`",
+        "Wrap it in single quotes"
+      ],
+      "answer": 1,
+      "explain": "`ignoreboth` means `ignorespace` plus `ignoredups`: lines starting with a space and repeated lines are not saved."
+    },
+    {
+      "id": "bash-18-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why add `history -a` to `PROMPT_COMMAND`?",
+      "options": [
+        "It clears the history after every command",
+        "It appends each new command to `~/.bash_history` at once, so tmux panes and SSH sessions do not lose each other's commands",
+        "It adds timestamps to every history line",
+        "It turns on fuzzy history search"
+      ],
+      "answer": 1,
+      "explain": "By default history is written only when a shell exits, and the last shell to exit wins."
+    },
+    {
+      "id": "bash-18-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `rg` command that searches only Python files for `lr_scheduler`.",
+      "match": "regex",
+      "accept": [
+        "rg\\s+(-n\\s+)?(-t\\s*py|--type[= ]py)\\s+(-n\\s+)?[\"']?lr_scheduler[\"']?(\\s+\\.)?",
+        "rg\\s+(-n\\s+)?[\"']?lr_scheduler[\"']?\\s+(-n\\s+)?(-t\\s*py|--type[= ]py)(\\s+-n)?"
+      ],
+      "explain": "`rg -t py lr_scheduler`. It is recursive and skips what `.gitignore` lists."
+    },
+    {
+      "id": "bash-18-12",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "After `sudo apt install fd-find bat` on Ubuntu, `fd` and `bat` say \"command not found\". Why?",
+      "options": [
+        "They need a reboot",
+        "Ubuntu installs them as `fdfind` and `batcat`, because older packages claimed the short names",
+        "They are only available as snaps",
+        "They install into `~/.local/bin`, which is not on `PATH`"
+      ],
+      "answer": 1,
+      "explain": "Aliases `fd='fdfind'` and `bat='batcat'` help at the prompt; scripts still need the real names."
+    },
+    {
+      "id": "bash-18-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You want `mkcd DIR` to create a directory and enter it. Why does this need a function rather than an alias?",
+      "options": [
+        "Aliases cannot contain `&&`",
+        "An alias is fixed text and cannot place its argument in the middle, here in both `mkdir` and `cd`",
+        "Aliases run in a subshell, so `cd` would not stick",
+        "Functions are faster than aliases"
+      ],
+      "answer": 1,
+      "explain": "`mkcd() { mkdir -p -- \"$1\" && cd -- \"$1\"; }` uses `$1` twice. Aliases only prepend text."
+    },
+    {
+      "id": "bash-18-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that checks `~/.bashrc` for syntax errors without running it.",
+      "match": "regex",
+      "accept": [
+        "bash\\s+-n\\s+(~|\\$HOME|\\$\\{HOME\\}|/home/[\\w.-]+)/\\.bashrc"
+      ],
+      "explain": "`bash -n ~/.bashrc` parses the file only. A broken `.bashrc` makes every new shell print errors."
+    },
+    {
+      "id": "bash-18-15",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "You added `export PATH=\"$HOME/.local/bin:$PATH\"` to `~/.bashrc`. The tool works in your terminal, but a cron job calling it by name fails with \"command not found\". What is the right fix?",
+      "options": [
+        "Add `source ~/.bashrc` to the crontab line",
+        "Run cron as root",
+        "Put the `PATH` line in `~/.profile` as well, and use the absolute path in the cron job",
+        "Restart cron so it rereads `~/.bashrc`"
+      ],
+      "answer": 2,
+      "explain": "Cron, systemd units and `ssh host cmd` do not read `~/.bashrc`. Jobs should not depend on interactive config; absolute paths always work."
+    },
+    {
+      "id": "bash-18-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Describe how to keep your dotfiles in a git repository and install them on a new machine. Include the pitfalls.",
+      "model_answer": "Make `~/dotfiles` a git repo, move each real file into it (for example `~/.bashrc` to `~/dotfiles/bashrc`), and replace the original with a symlink: `ln -sfn ~/dotfiles/bashrc ~/.bashrc`. Use absolute targets, because a relative symlink target is resolved from the link's directory and breaks easily. Skip files that are already symlinks so a rerun does not move a link. On a new machine, clone the repo and rerun the same link loop. Keep secrets and per-machine settings out of the repo, for example in `~/.bashrc.local`, which `.bashrc` sources if it exists. After changes, `source ~/.bashrc` or open a new shell, and check syntax with `bash -n`.",
+      "rubric": [
+        "Real files live in a git repo; the home copies are symlinks to them",
+        "`ln -sfn` with absolute targets",
+        "The link step is safe to rerun on a new machine after cloning",
+        "Secrets and per-machine settings stay out, for example in `~/.bashrc.local`",
+        "Reload with `source` and check with `bash -n`"
+      ],
+      "explain": "One clone plus one loop should rebuild your shell anywhere."
+    }
+  ]
+}

@@ -1,0 +1,325 @@
+{
+ "track": "system-design",
+ "phase": "Phase 4 · LLM systems",
+ "order": 13,
+ "title": "LLM serving: batching, KV cache, quantisation, autoscaling and cost",
+ "est_hours": 21,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-llms-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "How does continuous batching differ from static batching in an LLM server?",
+   "options": [
+    "Sequences join and leave the running batch at every decode step, so a finished short answer frees its slot immediately",
+    "Requests are collected for a fixed time window and then run together until all finish",
+    "Each request gets its own GPU",
+    "The batch size is fixed at compile time"
+   ],
+   "answer": 0,
+   "explain": "With static batching, a batch runs until its longest sequence ends, leaving finished slots idle and new requests waiting. Iteration-level scheduling keeps the GPU full and cuts queueing delay, which is the main reason engines such as vLLM get high throughput."
+  },
+  {
+   "id": "sd-llms-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What problem does PagedAttention solve?",
+   "options": [
+    "KV-cache fragmentation: reserving one contiguous region per sequence for its maximum length wastes most of the memory; fixed-size blocks allocated on demand do not",
+    "The quadratic cost of attention over long sequences",
+    "Slow loading of weights from disk",
+    "Tokenisation of long prompts"
+   ],
+   "answer": 0,
+   "explain": "Without paging, servers pre-allocate for the worst case (max context) and cannot use the gaps. Block tables, like virtual memory pages, let KV grow token by token and let sequences share blocks for common prefixes."
+  },
+  {
+   "id": "sd-llms-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Every request to a support bot starts with the same 2,000-token instruction block, followed by the\nconversation. How do you get the most out of prefix caching?",
+   "options": [
+    "Keep the fixed instructions first and byte-identical in every request, and route requests to replicas that already hold that prefix",
+    "Put the user's message first so it is cached",
+    "Randomise the instruction order to spread cache load",
+    "Disable the KV cache to save memory"
+   ],
+   "answer": 0,
+   "explain": "Prefix caching reuses KV blocks for an identical token prefix, so the shared part must come first and never vary (no timestamps at the top). Cache-aware routing matters because each replica has its own cache."
+  },
+  {
+   "id": "sd-llms-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "After weights and activations, a GPU has 53 GB (10^9 bytes) for KV cache. The model needs 128 KiB\n(131,072 bytes) of KV per token in bf16. How many tokens fit, in thousands? Answer to the nearest\nthousand.",
+   "match": "number",
+   "accept": [
+    404
+   ],
+   "tol": 1,
+   "explain": "53 × 10^9 / 131,072 ≈ 404,358 tokens, about 404 thousand. That is about 320 requests of 1,250 tokens, or only about 49 full 8K contexts."
+  },
+  {
+   "id": "sd-llms-05",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Switching the KV cache from bf16 to fp8 has what main effect?",
+   "options": [
+    "About twice as many tokens fit in the same memory, so more concurrent sequences or longer contexts, with a small accuracy risk to check",
+    "The weights become half the size",
+    "Prefill becomes twice as fast with no other change",
+    "Nothing, because the KV cache is always in fp32"
+   ],
+   "answer": 0,
+   "explain": "KV size is proportional to bytes per value. Halving it doubles capacity for concurrency, which is often the binding limit. Quality should be checked on your evals, as with any quantisation."
+  },
+  {
+   "id": "sd-llms-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A 70.6-billion-parameter model is quantised to 4-bit weights. Ignoring scales and other overhead,\nhow many GB (10^9 bytes) do the weights take?",
+   "match": "number",
+   "accept": [
+    35.3
+   ],
+   "tol": 0.1,
+   "explain": "4 bits = 0.5 bytes per parameter: 70.6 × 0.5 = 35.3 GB, against about 141 GB in bf16. It fits on one 80 GB GPU with room for KV cache, where bf16 needs at least two."
+  },
+  {
+   "id": "sd-llms-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A team scales its GPU inference fleet on CPU utilisation, and users still see long waits at peak.\nWhich signals should drive autoscaling instead?",
+   "options": [
+    "Queue depth or waiting requests, KV-cache utilisation, and time to first token against the SLO",
+    "Host CPU and RAM",
+    "Number of HTTP connections only",
+    "Disk I/O"
+   ],
+   "answer": 0,
+   "explain": "The host CPU is mostly idle while the GPU is the bottleneck. Waiting requests and KV usage show saturation before latency breaks, and TTFT shows what users feel. Scale early: a new replica takes time to start."
+  },
+  {
+   "id": "sd-llms-08",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A new replica must load 16.1 GB of weights from storage at 2 GB/s before it can serve. Ignoring image\npull and warm-up, how many seconds does loading take?",
+   "match": "number",
+   "accept": [
+    8.05
+   ],
+   "tol": 0.1,
+   "explain": "16.1 / 2 ≈ 8 s, and in practice image pulls, engine start and warm-up make cold starts tens of seconds to minutes. That is why fleets keep warm spares and scale on leading signals."
+  },
+  {
+   "id": "sd-llms-09",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "A GPU costs $3.00 per hour and produces 2,500 output tokens per second at full load. Average\nutilisation over the day is 60%. What is the cost per million output tokens, in dollars? Answer to\ntwo decimal places.",
+   "match": "number",
+   "accept": [
+    0.56
+   ],
+   "tol": 0.01,
+   "explain": "Tokens per paid hour: 2,500 × 3,600 × 0.6 = 5.4M. $3.00 / 5.4 ≈ $0.56 per million. Raising utilisation (batch jobs in quiet hours, better autoscaling) lowers cost as much as a faster engine."
+  },
+  {
+   "id": "sd-llms-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Users of a chat service complain that streaming freezes for a second whenever someone sends a very\nlong document. Which engine feature addresses this?",
+   "options": [
+    "Chunked prefill: split the long prompt into pieces interleaved with decode steps, so running streams keep their inter-token latency",
+    "A larger maximum batch size",
+    "Prefix caching",
+    "Lower temperature"
+   ],
+   "answer": 0,
+   "explain": "A long prefill monopolises the GPU for its whole duration, stalling every decode step meanwhile. Chunking bounds the time any step spends on prefill. Disaggregated prefill and decode on separate GPUs is the heavier alternative."
+  },
+  {
+   "id": "sd-llms-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How does speculative decoding speed up generation without changing the output distribution?",
+   "options": [
+    "A small draft model proposes several tokens; the large model checks them all in one forward pass and keeps the accepted prefix",
+    "The large model skips every second layer",
+    "It caches whole answers to common questions",
+    "It lowers the precision of the large model during decode"
+   ],
+   "answer": 0,
+   "explain": "Verification of k tokens costs about one decode step of the large model, which is memory bound anyway. When the draft agrees often, several tokens come out per step; the acceptance rule keeps the target model's distribution."
+  },
+  {
+   "id": "sd-llms-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A service runs 35 GPUs. At peak, 350 requests per second arrive and each takes about 10 seconds\nfrom arrival to last token. How many sequences does each GPU hold on average at peak?",
+   "match": "number",
+   "accept": [
+    100.0
+   ],
+   "tol": 0.5,
+   "explain": "Little's law: 350 × 10 = 3,500 sequences in flight; / 35 GPUs = 100 each. Check that against the KV room per GPU (about 300+ requests of 1,250 tokens for an 8B model) before trusting it."
+  },
+  {
+   "id": "sd-llms-13",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "An LLM server admits waiting requests by KV budget. `queue` is a list of\n`(request_id, prompt_tokens, max_new_tokens)` in arrival order; a request needs\n`prompt_tokens + max_new_tokens` tokens of budget. Write `admit(queue, budget)` returning\n`(admitted, rejected)`: requests needing more than the whole `budget` are rejected outright;\nthe others are admitted first come, first served until the next one does not fit in what is left,\nand then admission stops (no skipping ahead), though later requests that can never fit are still\nrejected.\n\nExample: `admit([('a', 100, 50), ('b', 900, 100), ('c', 10, 10)], 1000)` is `(['a'], [])`.",
+   "starter": "def admit(queue, budget):\n    pass\n",
+   "solution": "def admit(queue, budget):\n    admitted, rejected = [], []\n    left = budget\n    blocked = False\n    for rid, prompt, new in queue:\n        need = prompt + new\n        if need > budget:\n            rejected.append(rid)\n        elif not blocked and need <= left:\n            admitted.append(rid)\n            left -= need\n        else:\n            blocked = True\n    return (admitted, rejected)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "admit([('a', 100, 50), ('b', 900, 100), ('c', 10, 10)], 1000)",
+     "expected": [
+      [
+       "a"
+      ],
+      []
+     ]
+    },
+    {
+     "expr": "admit([('a', 100, 50), ('b', 800, 50), ('c', 10, 10)], 1000)",
+     "expected": [
+      [
+       "a",
+       "b"
+      ],
+      []
+     ]
+    },
+    {
+     "expr": "admit([('big', 5000, 10), ('a', 10, 10)], 1000)",
+     "expected": [
+      [
+       "a"
+      ],
+      [
+       "big"
+      ]
+     ]
+    },
+    {
+     "expr": "admit([], 1000)",
+     "expected": [
+      [],
+      []
+     ]
+    },
+    {
+     "expr": "admit([('a', 500, 0), ('b', 500, 0), ('c', 1, 0)], 1000)",
+     "expected": [
+      [
+       "a",
+       "b"
+      ],
+      []
+     ]
+    },
+    {
+     "expr": "admit([('a', 600, 0), ('b', 500, 0), ('huge', 2000, 0), ('c', 1, 0)], 1000)",
+     "expected": [
+      [
+       "a"
+      ],
+      [
+       "huge"
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Reserving prompt plus maximum output up front means an admitted request can never run out of KV mid-generation (the alternative is preemption: swap or recompute). Strict first come, first served avoids starving long requests; requests that can never fit must be rejected or they would block the queue forever."
+  },
+  {
+   "id": "sd-llms-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `serving_plan(peak_rps, out_tokens, gpu_tokens_s, gpu_hour_cost, avg_util)` returning\n`(gpus, cost_per_m)`: the GPUs needed at peak (`peak_rps × out_tokens / gpu_tokens_s`, rounded\nup) and the cost per million output tokens when each GPU is busy `avg_util` of the time\n(`gpu_hour_cost` divided by millions of tokens produced per paid hour).\n\nExample: `serving_plan(350, 250, 2500, 3.0, 0.6)` is `(35, 0.5555...)`.",
+   "starter": "def serving_plan(peak_rps, out_tokens, gpu_tokens_s, gpu_hour_cost, avg_util):\n    pass\n",
+   "solution": "import math\n\ndef serving_plan(peak_rps, out_tokens, gpu_tokens_s, gpu_hour_cost, avg_util):\n    gpus = math.ceil(peak_rps * out_tokens / gpu_tokens_s - 1e-9)\n    cost = gpu_hour_cost / (gpu_tokens_s * 3600 * avg_util / 1e6)\n    return (gpus, cost)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "serving_plan(350, 250, 2500, 3.0, 0.6)",
+     "expected": [
+      35,
+      0.5555555555555555
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "serving_plan(100, 100, 2500, 2.5, 1.0)",
+     "expected": [
+      4,
+      0.2777777777777778
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "serving_plan(101, 100, 2500, 2.5, 0.5)",
+     "expected": [
+      5,
+      0.5555555555555556
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "serving_plan(42, 150, 1200, 4.0, 0.25)",
+     "expected": [
+      6,
+      3.7037037037037033
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "serving_plan(0, 250, 2500, 3.0, 0.6)",
+     "expected": [
+      0,
+      0.5555555555555555
+     ],
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "GPU count comes from peak throughput; cost per token comes from average utilisation. Mixing them up (cost at peak utilisation) makes self-hosting look cheaper than it is."
+  },
+  {
+   "id": "sd-llms-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "An internal LLM service has two SLOs: time to first token p95 < 500 ms and inter-token latency\np95 < 40 ms. Explain how batch size, prefill scheduling and autoscaling affect each, and how you\nwould find the throughput per GPU to plan capacity with.",
+   "model_answer": "TTFT is queueing time plus prefill; ITL is the time of one decode step. Larger decode batches raise throughput almost for free while decode is memory bound, but each step gets slower as batch and context grow (more KV to read, then compute bound), so at some batch size ITL crosses 40 ms; that sets the max batch. Long prefills stall decode steps and hurt ITL, and waiting for a slot hurts TTFT; chunked prefill bounds the stall, and disaggregated prefill/decode separates them at the cost of moving KV. Prefix caching cuts prefill for shared prompts and so TTFT. Autoscaling on queue depth, KV utilisation and TTFT adds replicas before queues grow, with warm pools for slow cold starts. To plan, run a load test with the real input/output length mix, increase load until either p95 TTFT or p95 ITL breaks, and use the throughput just below that point (not the max-batch throughput) as tokens per GPU, then add headroom.",
+   "rubric": [
+    "TTFT = queueing + prefill; ITL = decode step time",
+    "Bigger batches raise throughput but slow each step; the ITL SLO caps the batch",
+    "Long prefills stall decode: chunked prefill or disaggregation; prefix caching lowers TTFT",
+    "Autoscale on queue depth/KV/TTFT with warm capacity",
+    "Measure goodput: throughput at the SLOs under the real length mix, then add headroom"
+   ],
+   "explain": "Throughput only means something at a latency target. Quote tokens per second per GPU together with the SLOs it was measured at."
+  },
+  {
+   "id": "sd-llms-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A team wants to serve its 70B model with 4-bit weight quantisation instead of bf16. Explain what\nchanges in memory, speed and quality, and how you would decide whether to ship it.",
+   "model_answer": "Memory: weights go from about 141 GB to about 35 GB, so the model fits on one 80 GB GPU instead of two or more, freeing room for KV cache and more concurrent sequences. Speed: decode is memory-bandwidth bound, so reading 4× fewer weight bytes per step can speed decode up substantially, if the kernels for the quantised format are efficient; prefill is compute bound and gains less, and dequantisation has overhead. Fewer GPUs per replica also removes tensor-parallel communication. Quality: weight-only 4-bit methods (GPTQ, AWQ) usually lose a little on average but can hurt specific skills (maths, code, long context, rare languages) more. Decision: run the team's own eval suites and a golden prompt set on both versions, compare per task with confidence intervals, check safety and refusal behaviour, measure latency and cost at the SLOs, then shadow and canary with online metrics before full rollout, keeping bf16 for rollback. KV-cache quantisation is a separate choice with its own evals.",
+   "rubric": [
+    "Memory: ~141 GB to ~35 GB, fewer GPUs, more KV room",
+    "Speed: decode is bandwidth bound so it can speed up; depends on kernels; prefill gains less",
+    "Quality: small average loss, larger on specific skills",
+    "Decision via own evals per task with confidence intervals, plus latency/cost at SLOs",
+    "Shadow/canary rollout with rollback"
+   ],
+   "explain": "Quantisation is a cost-quality trade-off; the evals decide, not the average benchmark score."
+  }
+ ]
+}

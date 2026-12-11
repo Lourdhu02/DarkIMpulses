@@ -1,0 +1,260 @@
+{
+  "track": "networking",
+  "phase": "Phase 8 · Interview mode",
+  "order": 13,
+  "title": "Debugging scenarios: curl, ss, dig, tcpdump, mtr",
+  "est_hours": 6,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-dbg-01",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`curl` to a host fails at once with 'Connection refused'. What does that tell you?",
+      "options": [
+        "The SYN was dropped somewhere and never answered",
+        "DNS could not resolve the name",
+        "The SYN reached a machine that answered with RST: nothing listens on that address and port (or a firewall rejects it)",
+        "The server's certificate was rejected"
+      ],
+      "answer": 2,
+      "explain": "Refused is a fast, active 'no'. Check that the service runs and what it is bound to with `ss -tlnp`. A silent drop gives a timeout after many seconds instead."
+    },
+    {
+      "id": "net-dbg-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n10:02:11.004 IP 10.0.5.9.43210 > 10.0.9.20.8443: Flags [S], seq 4100200, win 64240, options [mss 1460,sackOK,TS val 1 ecr 0,nop,wscale 7], length 0\n10:02:12.020 IP 10.0.5.9.43210 > 10.0.9.20.8443: Flags [S], seq 4100200, win 64240, options [mss 1460,sackOK,TS val 1017 ecr 0,nop,wscale 7], length 0\n10:02:14.036 IP 10.0.5.9.43210 > 10.0.9.20.8443: Flags [S], seq 4100200, win 64240, options [mss 1460,sackOK,TS val 3033 ecr 0,nop,wscale 7], length 0\n10:02:18.164 IP 10.0.5.9.43210 > 10.0.9.20.8443: Flags [S], seq 4100200, win 64240, options [mss 1460,sackOK,TS val 7161 ecr 0,nop,wscale 7], length 0\n```\n\nThis was captured on the client. What will the user see, and where do you look next?",
+      "options": [
+        "'Connection refused'; check whether the service is running",
+        "A connect timeout; capture on the server side or check firewalls and security groups to find where the SYN is dropped",
+        "A TLS handshake failure; check the certificate",
+        "A slow download; check the congestion window"
+      ],
+      "answer": 1,
+      "explain": "The same SYN is retransmitted after 1, 2 and 4 seconds and nothing ever comes back: packets are being dropped (firewall DROP, security group, wrong route, host down). An RST in reply would mean refused."
+    },
+    {
+      "id": "net-dbg-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ curl -s -o /dev/null -w 'dns=%{time_namelookup} connect=%{time_connect} tls=%{time_appconnect} ttfb=%{time_starttransfer} total=%{time_total}\\n' https://api.example.com/report\ndns=0.004 connect=0.031 tls=0.092 ttfb=2.415 total=2.431\n```\n\nEach value is seconds since the start. Where is the time going?",
+      "options": [
+        "On the server side: about 2.3 s pass between the end of the TLS handshake and the first response byte",
+        "In DNS resolution",
+        "In the TLS handshake",
+        "In downloading a large response body"
+      ],
+      "answer": 0,
+      "explain": "The timers are cumulative. DNS 4 ms, TCP 27 ms, TLS 61 ms, then 2.32 s waiting for the first byte, then 16 ms for the body. Look at application latency, database queries and queueing, not the network."
+    },
+    {
+      "id": "net-dbg-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "```text\ndns=0.005 connect=0.045 tls=0.130 ttfb=0.180 total=0.185\n```\n\nThese are cumulative `curl -w` timings in seconds. Roughly what is the round-trip time to the server, in milliseconds?",
+      "match": "number",
+      "accept": [
+        40
+      ],
+      "tol": 0.05,
+      "explain": "`time_connect` minus `time_namelookup` is the TCP handshake as the client sees it: SYN out, SYN-ACK back = one round trip. 45 − 5 = 40 ms."
+    },
+    {
+      "id": "net-dbg-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ ss -tlnp\nState   Recv-Q  Send-Q   Local Address:Port   Peer Address:Port  Process\nLISTEN  0       2048     127.0.0.1:8000       0.0.0.0:*          users:((\"uvicorn\",pid=4172,fd=6))\nLISTEN  0       511      0.0.0.0:443          0.0.0.0:*          users:((\"nginx\",pid=988,fd=7))\n```\n\n`curl http://<server-ip>:8000/health` from another machine fails, while it works on the server itself. Why?",
+      "options": [
+        "Port 8000 is in the ephemeral range and cannot accept external connections",
+        "The backlog of 2048 is full",
+        "uvicorn is bound to 127.0.0.1, so it only accepts connections that arrive on the loopback interface",
+        "nginx has taken over port 8000"
+      ],
+      "answer": 2,
+      "explain": "The local address column is the bind address. 127.0.0.1 means loopback only; 0.0.0.0 means every interface. Either bind the app to 0.0.0.0 or, better, leave it and let nginx on 443 proxy to it."
+    },
+    {
+      "id": "net-dbg-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`dig api.example.com` returns the right A and AAAA records, but `curl https://api.example.com` hangs for a long time. `curl -4` to the same URL answers at once. What is the likely problem?",
+      "options": [
+        "The DNS answer is cached with a wrong TTL",
+        "The IPv6 path is broken or filtered, and curl tried the AAAA address first",
+        "The server's certificate lacks the hostname",
+        "The HTTP proxy environment variables are set"
+      ],
+      "answer": 1,
+      "explain": "Resolution works, so look at the connection. `-4` and `-6` split the two address families: if only IPv6 hangs, packets to that address are black-holed somewhere (no route, firewall) and the client waits before falling back."
+    },
+    {
+      "id": "net-dbg-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ mtr -rn -c 50 example.com\nHOST               Loss%   Snt   Last   Avg\n1. 192.168.1.1      0.0%    50    1.1   1.2\n2. 10.20.0.1        0.0%    50    8.3   8.9\n3. 198.51.100.9    60.0%    50    9.0   9.4\n4. 203.0.113.77     0.0%    50   12.5  12.8\n5. 93.184.215.14    0.0%    50   13.0  13.1\n```\n\nIs hop 3 dropping your traffic?",
+      "options": [
+        "No: later hops show 0% loss, so hop 3 only limits the ICMP replies it generates itself",
+        "Yes: 60% of packets to the destination are lost at hop 3",
+        "Yes: and hops 4 and 5 are answering from cache",
+        "It cannot be determined from this output"
+      ],
+      "answer": 0,
+      "explain": "Real loss at a hop carries through to every hop after it. Loss that appears at one middle hop and vanishes afterwards is a router de-prioritising or rate-limiting its own ICMP responses."
+    },
+    {
+      "id": "net-dbg-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "During every deploy, nginx logs `upstream prematurely closed connection while reading response header from upstream` and users get 502s. What is the fix?",
+      "options": [
+        "Raise `proxy_read_timeout`",
+        "Raise `client_max_body_size`",
+        "Turn `proxy_buffering` off",
+        "Drain: stop sending new requests to an instance and let in-flight ones finish before it is stopped"
+      ],
+      "answer": 3,
+      "explain": "The upstream process was killed while requests were in flight. Graceful shutdown plus removing the instance from the pool first removes the errors; timeouts and body limits are unrelated to a connection closed by the peer."
+    },
+    {
+      "id": "net-dbg-09",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A FastAPI server runs in WSL2 (default NAT networking) on `0.0.0.0:8000`. It works from the Windows browser at `localhost:8000`, but a phone on the same Wi-Fi cannot reach `http://<windows-lan-ip>:8000`. Why?",
+      "options": [
+        "The server must bind to the phone's IP address",
+        "WSL2 blocks all inbound TCP by design and cannot be changed",
+        "The phone reaches Windows, not the WSL virtual machine behind its NAT; Windows needs a port forward (or mirrored networking) and a firewall rule",
+        "Phones cannot connect to ports above 1024"
+      ],
+      "answer": 2,
+      "explain": "In NAT mode the WSL VM has its own private address. Windows forwards its own localhost into the VM, but not its LAN interface. Test from the inside out: localhost, the host's LAN IP, then another device."
+    },
+    {
+      "id": "net-dbg-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "An app in a container starts with `--host 127.0.0.1 --port 8001`, and the container runs with `-p 8002:8001`. `curl http://127.0.0.1:8002/` on the host fails with an empty reply or a reset. Why?",
+      "options": [
+        "Port 8002 must equal the container port",
+        "Inside the container the app listens only on the container's own loopback, so traffic arriving on the container's network interface is not accepted",
+        "Docker cannot publish ports below 9000",
+        "The host firewall blocks loopback traffic"
+      ],
+      "answer": 1,
+      "explain": "Published traffic enters the container through its `eth0`, not its loopback. Server processes in containers must bind 0.0.0.0; exposure is then controlled on the host side by what `-p` publishes."
+    },
+    {
+      "id": "net-dbg-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which `curl` option turns off its output buffering, so streamed chunks are shown as they arrive? Give the short or the long form.",
+      "match": "regex",
+      "accept": [
+        "-N",
+        "--no-buffer"
+      ],
+      "explain": "`-N` or `--no-buffer`. Without it curl may hold streamed output, which hides whether the server or a proxy is buffering."
+    },
+    {
+      "id": "net-dbg-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`ping -M do -s 1472 host` fails with 'message too long, mtu 1400'. What is the largest `-s` value that will pass?",
+      "match": "number",
+      "accept": [
+        1372
+      ],
+      "tol": 0,
+      "explain": "The path MTU is 1,400. Subtract the 20-byte IPv4 header and the 8-byte ICMP header: 1400 − 28 = 1372 bytes of payload."
+    },
+    {
+      "id": "net-dbg-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n10:20:01.500 IP 10.0.5.9.50112 > 10.0.9.20.9000: Flags [S], seq 77001, win 64240, length 0\n10:20:01.501 IP 10.0.9.20.9000 > 10.0.5.9.50112: Flags [R.], seq 0, ack 77002, win 0, length 0\n```\n\nWhat is the state of port 9000 on 10.0.9.20?",
+      "options": [
+        "A firewall is silently dropping packets to port 9000",
+        "The server accepted the connection and then closed it",
+        "The host is reachable, but no process is listening on port 9000",
+        "The server's accept queue is full"
+      ],
+      "answer": 2,
+      "explain": "A SYN answered immediately by RST is 'connection refused': the packet got there and the kernel found no listening socket. Check the service, its port and its bind address."
+    },
+    {
+      "id": "net-dbg-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `count_states(output)` that takes the text printed by `ss -tan` and returns a dict mapping each TCP state to the number of sockets in it.\nThe first line is the header (`State Recv-Q ...`) and must be skipped; blank lines are ignored; the state is the first whitespace-separated field of each line.",
+      "starter": "def count_states(output):\n    pass\n",
+      "solution": "def count_states(output):\n    counts = {}\n    for line in output.splitlines()[1:]:\n        fields = line.split()\n        if not fields:\n            continue\n        counts[fields[0]] = counts.get(fields[0], 0) + 1\n    return counts\n",
+      "setup": "SS = \"\"\"State      Recv-Q Send-Q Local Address:Port  Peer Address:Port\nLISTEN     0      5      127.0.0.1:8000      0.0.0.0:*\nLISTEN     0      511    0.0.0.0:443         0.0.0.0:*\nESTAB      0      0      127.0.0.1:8000      127.0.0.1:40112\nESTAB      0      0      127.0.0.1:40112     127.0.0.1:8000\nTIME-WAIT  0      0      127.0.0.1:8000      127.0.0.1:40098\n\nCLOSE-WAIT 1      0      10.0.5.9:8443       10.0.7.7:51000\nESTAB      0      0      10.0.5.9:443        10.0.7.8:51001\nTIME-WAIT  0      0      10.0.5.9:39000      10.0.9.20:5432\n\"\"\"\n",
+      "tests": [
+        {
+          "expr": "count_states(SS)",
+          "expected": {
+            "LISTEN": 2,
+            "ESTAB": 3,
+            "TIME-WAIT": 2,
+            "CLOSE-WAIT": 1
+          }
+        },
+        {
+          "expr": "count_states('State Recv-Q Send-Q Local Address:Port Peer Address:Port\\n')",
+          "expected": {}
+        },
+        {
+          "expr": "count_states('')",
+          "expected": {}
+        },
+        {
+          "expr": "count_states('State Recv-Q Send-Q Local Address:Port Peer Address:Port\\nLISTEN 0 5 127.0.0.1:8000 0.0.0.0:*\\n\\n')",
+          "expected": {
+            "LISTEN": 1
+          }
+        },
+        {
+          "expr": "count_states(SS).get('SYN-SENT', 0)",
+          "expected": 0
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Counting sockets by state is the first step for several problems: many TIME-WAIT points to connection churn, growing CLOSE-WAIT to a leak in the application, many SYN-SENT to an unreachable peer."
+    },
+    {
+      "id": "net-dbg-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "\"The site is slow.\" Describe how you investigate, which tools you use at each step, and how the measurements tell you where to look.",
+      "model_answer": "First narrow the complaint: slow for whom, on which pages, since when, always or at peak, and what changed (deploys, traffic). Then split one request into phases with `curl -w` timings: name lookup, TCP connect, TLS handshake, time to first byte and total. If DNS is slow, look at the resolver with `dig` and its query time. If connect is slow or fails, the problem is the path: distance, loss or filtering; `mtr` shows loss and latency per hop and `tcpdump` shows SYN retransmissions. If TLS is slow, look for extra round trips: no session reuse, a long certificate chain, an old protocol version. If the time to first byte is large while the earlier phases are fast, the server is slow: check application latency percentiles, database queries, CPU and queueing, and calls to other services. If the first byte is quick but the total is long, the body is the cost: large payloads, no compression, limited bandwidth, or too many separate requests, which the browser's network waterfall shows. Compare from a second vantage point to separate a client-side problem from a server-side one. Fix the largest contributor first and measure again.",
+      "rubric": [
+        "Clarify scope: who, which pages, since when, what changed",
+        "Split a request into phases with curl timings: DNS, connect, TLS, first byte, total",
+        "Slow DNS or connect: resolver or path; use dig, mtr, tcpdump",
+        "Slow first byte: server side; app latency, database, queueing, upstream calls",
+        "Fast first byte, slow total: payload size, compression, bandwidth, number of requests",
+        "Fix the biggest part first, then measure again"
+      ],
+      "explain": "The discipline is to measure before guessing: one timing line removes four of the five hypotheses."
+    },
+    {
+      "id": "net-dbg-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A service answers `curl localhost:8000` on its server but cannot be reached from another machine. List the possible causes from the application outwards, and the command or check that confirms each.",
+      "model_answer": "Work from the inside out. First the bind address: `ss -tlnp` shows whether the process listens on 127.0.0.1 (loopback only) or 0.0.0.0; many development servers default to localhost. If it runs in a container, check both sides: the app inside must bind 0.0.0.0, and the port must be published with `-p`, on an interface the other machine can reach (not `127.0.0.1:`); `docker port` shows the mapping. Next the host firewall: `ufw status` or the nftables rules may drop the port. Then the network in front of the host: a cloud security group or network ACL, or NAT, as in WSL2's default mode, where other machines reach Windows and not the VM unless a port forward exists. Test step by step: curl the host's own LAN IP from the host, then from a neighbour, and run `tcpdump` on the server while trying. If no SYN arrives, the block is before the host; if a SYN arrives and nothing answers, it is the host firewall; if an RST goes back, nothing is listening on that address.",
+      "rubric": [
+        "Bind address: 127.0.0.1 versus 0.0.0.0, checked with `ss -tlnp`",
+        "Containers: app must bind 0.0.0.0 inside, and the port must be published on a reachable interface",
+        "Host firewall rules (ufw, nftables)",
+        "Outside the host: security groups, NAT, WSL2 NAT mode needing a port forward",
+        "tcpdump on the server: no SYN, SYN without answer, or RST each point to a different layer"
+      ],
+      "explain": "The three tcpdump outcomes map to three places: before the host, the host's firewall, the socket."
+    }
+  ]
+}

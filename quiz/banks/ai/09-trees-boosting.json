@@ -1,0 +1,368 @@
+{
+  "track": "ai",
+  "phase": "Phase 1 · Classic ML",
+  "order": 9,
+  "title": "Decision trees, random forests and gradient boosting",
+  "est_hours": 12,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p1-tb-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A node holds 6 examples of class A and 2 of class B. What is its Gini impurity?",
+      "match": "number",
+      "accept": [
+        0.375
+      ],
+      "tol": 0.001,
+      "explain": "1 − (0.75² + 0.25²) = 1 − 0.625 = 0.375. A pure node scores 0 and a 50/50 binary node scores the maximum, 0.5."
+    },
+    {
+      "id": "ai-p1-tb-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A node holds 6 examples of class A and 2 of class B. What is its entropy in bits? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.811278
+      ],
+      "tol": 0.002,
+      "explain": "−0.75 log₂ 0.75 − 0.25 log₂ 0.25 ≈ 0.311 + 0.5 = 0.811 bits. Entropy and Gini rank splits almost identically; entropy is slightly more sensitive to small classes."
+    },
+    {
+      "id": "ai-p1-tb-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A node with 5 positives and 5 negatives is split into a left child (4 positives, 1 negative) and a right child (1 positive, 4 negatives). By how much does the split reduce the weighted Gini impurity?",
+      "match": "number",
+      "accept": [
+        0.18
+      ],
+      "tol": 0.001,
+      "explain": "Parent: 0.5. Each child: 1 − (0.8² + 0.2²) = 0.32, and they are the same size, so the weighted impurity is 0.32. Reduction 0.5 − 0.32 = 0.18. Children are weighted by their share of the samples."
+    },
+    {
+      "id": "ai-p1-tb-04",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Ten trees each have prediction variance 1, and every pair of trees has correlation 0.5. What is the variance of their average?",
+      "match": "number",
+      "accept": [
+        0.55
+      ],
+      "tol": 0.001,
+      "explain": "Var = ρσ² + (1 − ρ)σ²/B = 0.5 + 0.5/10 = 0.55. Adding trees only shrinks the second term; the floor ρσ² is set by how correlated the trees are. Random forests pick a random subset of features at each split to lower ρ."
+    },
+    {
+      "id": "ai-p1-tb-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A bootstrap sample of size n is drawn with replacement from n rows, for large n. What fraction of the original rows is expected to be missing from the sample? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.367879
+      ],
+      "tol": 0.003,
+      "explain": "Each row is missed with probability (1 − 1/n)ⁿ → 1/e ≈ 0.368. These out-of-bag rows give each tree a free validation set."
+    },
+    {
+      "id": "ai-p1-tb-06",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "In an XGBoost-style tree, the examples in a leaf have gradient sum G = −6 and Hessian sum H = 4, and the L2 penalty on leaf weights is λ = 2. What is the optimal leaf weight?",
+      "match": "number",
+      "accept": [
+        1.0
+      ],
+      "tol": 0.001,
+      "explain": "Minimising G·w + ½(H + λ)w² gives w* = −G / (H + λ) = 6 / 6 = 1. Without λ it would be 1.5: the penalty shrinks leaf values. For squared error each Hessian is 1, so this is the sum of residuals over (count + λ)."
+    },
+    {
+      "id": "ai-p1-tb-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Gradient boosting with squared error on targets `[1, 2, 6]` starts from the mean. The first tree fits the residuals exactly and is added with learning rate 0.5. What is the model's prediction for the third example after this step?",
+      "match": "number",
+      "accept": [
+        4.5
+      ],
+      "tol": 0.001,
+      "explain": "F₀ = 3. The residual for the third example is 6 − 3 = 3. The update adds learning rate × tree output: 3 + 0.5 · 3 = 4.5. Shrinkage means each tree closes only part of the remaining gap."
+    },
+    {
+      "id": "ai-p1-tb-08",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A CART tree evaluates splits of the form `x[j] <= t` on a numeric feature that has n distinct values at a node. Which thresholds need to be tried?",
+      "options": [
+        "Every value on a fixed grid between the minimum and maximum",
+        "The n distinct values and both extremes, n + 2 thresholds",
+        "Only the median of the feature",
+        "The n − 1 midpoints between consecutive distinct sorted values"
+      ],
+      "answer": 3,
+      "explain": "Any threshold between two adjacent sorted values sends the same samples left and right, so one representative per gap covers every distinct partition. The midpoint is the conventional choice."
+    },
+    {
+      "id": "ai-p1-tb-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Features are passed through a strictly increasing transform such as `log` before training a decision tree. What changes?",
+      "options": [
+        "The thresholds change, but the partitions of the training data and its training predictions do not",
+        "The tree becomes shallower because the features are better scaled",
+        "The splits change because impurity depends on the distance between feature values",
+        "Nothing at all, including the stored thresholds"
+      ],
+      "answer": 0,
+      "explain": "A split depends only on the order of the feature values, and a monotone transform keeps the order. That is why trees need no standardisation, unlike k-means, kNN or gradient descent on a linear model."
+    },
+    {
+      "id": "ai-p1-tb-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How does a random forest differ from bagging plain decision trees?",
+      "options": [
+        "Each tree is trained on the residuals of the previous trees",
+        "At each split it considers only a random subset of the features, which decorrelates the trees",
+        "Each tree is limited to depth 1",
+        "Trees are weighted by their training accuracy when averaging"
+      ],
+      "answer": 1,
+      "explain": "Bagged trees built on bootstrap samples still tend to pick the same strong features first and so make correlated errors. Restricting the candidate features per split forces diversity, lowering the correlation term that averaging cannot remove."
+    },
+    {
+      "id": "ai-p1-tb-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which statement about bagging and boosting is correct?",
+      "options": [
+        "Bagging mainly lowers variance by averaging deep trees; boosting mainly lowers bias by adding shallow trees in sequence",
+        "Bagging mainly lowers bias; boosting mainly lowers variance",
+        "Both train their trees independently, so both parallelise across trees",
+        "Boosting cannot overfit because every tree is shallow"
+      ],
+      "answer": 0,
+      "explain": "Bagging averages many low-bias, high-variance learners trained independently. Boosting builds an additive model in which each weak, high-bias learner corrects what the sum so far gets wrong; it is sequential and can overfit with too many rounds or too high a learning rate."
+    },
+    {
+      "id": "ai-p1-tb-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In gradient boosting with an arbitrary differentiable loss, what target is each new tree fitted to?",
+      "options": [
+        "The negative gradient of the loss with respect to the current predictions, one value per example",
+        "The original labels, with misclassified examples duplicated",
+        "The gradient of the loss with respect to the previous tree's thresholds",
+        "The current predictions, to smooth them"
+      ],
+      "answer": 0,
+      "explain": "Boosting is gradient descent in function space: the 'parameters' are the predictions F(xᵢ), and the tree approximates the descent direction −∂L/∂F(xᵢ). For squared error this is the residual y − F; for log loss it is y − p."
+    },
+    {
+      "id": "ai-p1-tb-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "In an XGBoost-style tree, a leaf with gradient sum G and Hessian sum H contributes `−½·G²/(H + λ)` to the objective. What is the gain of splitting it into left and right children, with a cost γ per leaf?",
+      "options": [
+        "½·[G²/(H + λ) − G_L²/(H_L + λ) − G_R²/(H_R + λ)] − γ",
+        "½·[(G_L + G_R)²/(H_L + H_R + λ)] − γ",
+        "G_L/(H_L + λ) + G_R/(H_R + λ) − G/(H + λ) + γ",
+        "½·[G_L²/(H_L + λ) + G_R²/(H_R + λ) − G²/(H + λ)] − γ"
+      ],
+      "answer": 3,
+      "explain": "Gain is the objective before the split minus after: the children's scores minus the parent's, less γ for the extra leaf. A split is kept only when the gain is positive, so γ acts as a pruning threshold and λ damps the scores of small leaves."
+    },
+    {
+      "id": "ai-p1-tb-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "The learning rate (shrinkage) of a gradient-boosted model is cut from 0.3 to 0.03. What is the usual consequence?",
+      "options": [
+        "Many more trees are needed for the same training loss, and the test error at the best number of trees is usually the same or lower",
+        "Fewer trees are needed, because each one fits the residuals more precisely",
+        "The model can no longer overfit, whatever the number of trees",
+        "Each tree becomes deeper to compensate"
+      ],
+      "answer": 0,
+      "explain": "Smaller steps in function space give a smoother path and act as regularisation, at the price of more rounds. The number of trees is then chosen by early stopping on a validation set."
+    },
+    {
+      "id": "ai-p1-tb-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `gini(labels)` returning the Gini impurity of a list of class labels (any hashable values). An empty list has impurity 0.0.",
+      "starter": "def gini(labels):\n    pass\n",
+      "solution": "def gini(labels):\n    n = len(labels)\n    if n == 0:\n        return 0.0\n    counts = {}\n    for label in labels:\n        counts[label] = counts.get(label, 0) + 1\n    return 1.0 - sum((c / n) ** 2 for c in counts.values())\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "gini([0, 0, 1, 1])",
+          "expected": 0.5,
+          "tol": 1e-06
+        },
+        {
+          "expr": "gini(['a'] * 6 + ['b'] * 2)",
+          "expected": 0.375,
+          "tol": 1e-06
+        },
+        {
+          "expr": "gini([1, 1, 1])",
+          "expected": 0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "gini([])",
+          "expected": 0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "gini([0, 1, 2])",
+          "expected": 0.6666666666666667,
+          "tol": 1e-06
+        },
+        {
+          "expr": "gini(['x', 'y', 'y', 'z', 'z', 'z'])",
+          "expected": 0.6111111111111112,
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Gini = 1 − Σ pₖ²: the probability that two labels drawn at random from the node differ. With K equally likely classes it is 1 − 1/K."
+    },
+    {
+      "id": "ai-p1-tb-16",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `best_split(xs, ys)` for one numeric feature `xs` and class labels `ys`. Candidate thresholds are the midpoints between consecutive distinct sorted values; samples with `x <= t` go left. Return `(threshold, weighted_gini)` for the split with the lowest size-weighted Gini impurity, preferring the smallest threshold on ties. Return `None` if no split is possible.",
+      "starter": "def best_split(xs, ys):\n    pass\n",
+      "solution": "def best_split(xs, ys):\n    pairs = sorted(zip(xs, ys), key=lambda p: p[0])\n    n = len(pairs)\n    total = {}\n    for _, y in pairs:\n        total[y] = total.get(y, 0) + 1\n    left = {}\n    best = None\n    for i in range(n - 1):\n        y = pairs[i][1]\n        left[y] = left.get(y, 0) + 1\n        if pairs[i][0] == pairs[i + 1][0]:\n            continue\n        nl = i + 1\n        nr = n - nl\n        gl = 1.0 - sum((c / nl) ** 2 for c in left.values())\n        gr = 1.0 - sum(((total[k] - left.get(k, 0)) / nr) ** 2 for k in total)\n        score = (nl * gl + nr * gr) / n\n        if best is None or score < best[1] - 1e-12:\n            best = ((pairs[i][0] + pairs[i + 1][0]) / 2, score)\n    return best\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "best_split([1, 2, 3, 4], [0, 0, 1, 1])",
+          "expected": [
+            2.5,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "best_split([1, 2, 3, 4], [0, 1, 0, 1])",
+          "expected": [
+            1.5,
+            0.3333333333333333
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "best_split([3, 1, 4, 2], [1, 0, 1, 0])",
+          "expected": [
+            2.5,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "best_split([5, 5, 5], [0, 1, 0])",
+          "expected": null
+        },
+        {
+          "expr": "best_split([1, 1, 2, 2, 3], [0, 1, 1, 1, 0])",
+          "expected": [
+            2.5,
+            0.3
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "best_split([0.5, 1.5, 2.5, 3.5, 4.5, 5.5], ['a', 'a', 'b', 'a', 'b', 'b'])",
+          "expected": [
+            2.0,
+            0.25
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "best_split([7], [1])",
+          "expected": null
+        },
+        {
+          "expr": "best_split([10, 20], [0, 0])",
+          "expected": [
+            15.0,
+            0.0
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Sort by the feature once, sweep left to right keeping running class counts for the left side, and score a threshold only between distinct values so equal values are never separated. Running counts make the sweep O(n log n) rather than O(n²). A constant feature offers no split."
+    },
+    {
+      "id": "ai-p1-tb-17",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "A fitted tree is a nested dict: an internal node is `{'feature': j, 'threshold': t, 'left': node, 'right': node}` and a leaf is `{'leaf': value}`. Samples with `x[j] <= t` go left. Write `predict(tree, x)` returning the leaf value for the feature list `x`.",
+      "starter": "def predict(tree, x):\n    pass\n",
+      "solution": "def predict(tree, x):\n    node = tree\n    while 'leaf' not in node:\n        node = node['left'] if x[node['feature']] <= node['threshold'] else node['right']\n    return node['leaf']\n",
+      "setup": "T = {'feature': 0, 'threshold': 2.5, 'left': {'leaf': 'A'}, 'right': {'feature': 1, 'threshold': 7.0, 'left': {'leaf': 'B'}, 'right': {'leaf': 'C'}}}\n",
+      "tests": [
+        {
+          "expr": "predict(T, [1.0, 0.0])",
+          "expected": "A"
+        },
+        {
+          "expr": "predict(T, [2.5, 0.0])",
+          "expected": "A"
+        },
+        {
+          "expr": "predict(T, [3.0, 7.0])",
+          "expected": "B"
+        },
+        {
+          "expr": "predict(T, [3.0, 7.5])",
+          "expected": "C"
+        },
+        {
+          "expr": "predict(T, [9.0, 9.0])",
+          "expected": "C"
+        },
+        {
+          "expr": "predict({'leaf': 'only'}, [])",
+          "expected": "only"
+        },
+        {
+          "expr": "[predict(T, [a, 7.2]) for a in (2.4, 2.5, 2.6)]",
+          "expected": [
+            "A",
+            "A",
+            "C"
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Walk from the root, going left when the feature is at most the threshold, until a leaf. The cases exactly on a threshold check the `<=` convention; using `<` sends them the wrong way."
+    },
+    {
+      "id": "ai-p1-tb-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain how gradient boosting builds its model: why fitting each tree to residuals is gradient descent, and how an XGBoost-style method derives the value of a leaf from a second-order expansion of the loss.",
+      "model_answer": "Boosting builds an additive model F_M(x) = F₀ + η Σ f_m(x), one tree at a time. Treat the vector of current predictions F(xᵢ) as the thing being optimised. The loss Σ L(yᵢ, F(xᵢ)) has gradient gᵢ = ∂L/∂F(xᵢ) with respect to each prediction, so a steepest-descent step would move each prediction by −η gᵢ. That step is defined only on training points, so a regression tree is fitted to the negative gradients to generalise it, and added with learning rate η. For squared error ½(y − F)², −gᵢ = yᵢ − F(xᵢ), the residual, which is why boosting is described as fitting residuals; for other losses the targets are pseudo-residuals such as y − p for log loss. XGBoost-style methods go to second order: L(yᵢ, Fᵢ + f(xᵢ)) ≈ L + gᵢ f(xᵢ) + ½ hᵢ f(xᵢ)², with hᵢ the second derivative. A tree assigns a constant w_j to each leaf j, so with a penalty ½λΣw_j² + γ·(number of leaves) the objective separates per leaf into G_j w_j + ½(H_j + λ) w_j², where G_j and H_j sum g and h over the leaf's examples. Minimising gives w_j* = −G_j / (H_j + λ) and a leaf score −½ G_j² / (H_j + λ). The gain of a candidate split is the children's scores minus the parent's, minus γ, which is the criterion used to grow the tree.",
+      "rubric": [
+        "The model is additive: each round adds a tree scaled by a learning rate",
+        "The predictions on the training points are the variables; each tree approximates the negative gradient of the loss with respect to them",
+        "For squared error the negative gradient is the residual y − F",
+        "Second-order Taylor expansion of the loss in the new tree's output, using gradients g and Hessians h",
+        "Per leaf the objective is G·w + ½(H + λ)w², minimised at w* = −G / (H + λ)",
+        "Split gain compares the children's scores with the parent's, minus the complexity cost γ"
+      ],
+      "explain": "Boosting is gradient descent where the step direction is a tree. XGBoost replaces the plain gradient step with a regularised Newton step per leaf."
+    }
+  ]
+}

@@ -1,0 +1,333 @@
+{
+  "track": "ai",
+  "phase": "Phase 2 · Deep learning core",
+  "order": 18,
+  "title": "Debugging training: from symptom to diagnosis",
+  "est_hours": 6,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 11,
+  "questions": [
+    {
+      "id": "ai-p2-dbg-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A freshly initialised language model with a vocabulary of 50 257 tokens should start near which cross-entropy loss (in nats)? Give 2 decimals.",
+      "match": "number",
+      "accept": [
+        10.82490511970208
+      ],
+      "tol": 0.01,
+      "explain": "A well-initialised model predicts roughly uniformly, so the loss is ln(50 257) ≈ 10.82. Checking this number on the very first batch catches initialisation and loss bugs before any training time is spent."
+    },
+    {
+      "id": "ai-p2-dbg-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A 10-class classifier starts training at a loss of 35, and the loss drops very fast for the first few hundred steps before settling into a normal curve. What is the likely cause and fix?",
+      "options": [
+        "The final layer's initial logits are far too large, so the model is confidently wrong; scale the last layer's weights down (and zero its bias) so the initial loss is near ln 10 ≈ 2.3",
+        "The learning rate is too low; raise it",
+        "The labels are shuffled relative to the inputs",
+        "The model is too small to fit the data"
+      ],
+      "answer": 0,
+      "explain": "The 'hockey stick' early on is wasted training spent shrinking the logits. With small initial logits the softmax is near uniform and the loss starts at ln C. This is the first check in Karpathy's makemore part 3."
+    },
+    {
+      "id": "ai-p2-dbg-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "The loss falls smoothly for 2 000 steps, then spikes and becomes NaN; the logged gradient norm jumped by 100× just before. What is the first thing to try?",
+      "options": [
+        "Lower the peak learning rate (or lengthen the warmup) and clip the global gradient norm",
+        "Increase the learning rate to escape the bad region",
+        "Remove weight decay",
+        "Increase the batch size without changing anything else, which always prevents NaN"
+      ],
+      "answer": 0,
+      "explain": "A spike in gradient norm followed by NaN is the signature of an unstable step size: one large update moves the weights somewhere the activations overflow. Clipping bounds each update and a smaller rate or longer warmup reduces the chance of the jump. Checking for bad data in that batch is the next step if it recurs at the same step."
+    },
+    {
+      "id": "ai-p2-dbg-04",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `clip_grad_norm(grads, max_norm)` with the semantics of `torch.nn.utils.clip_grad_norm_`: `grads` is a list of gradient lists (one per parameter). Compute the total L2 norm over all of them; with `coef = max_norm / (total + 1e-6)`, multiply every gradient by `coef` only if `coef < 1`. Return `(new_grads, total)` where `total` is the norm before clipping. Do not modify the input.",
+      "starter": "def clip_grad_norm(grads, max_norm):\n    pass\n",
+      "solution": "import math\n\ndef clip_grad_norm(grads, max_norm):\n    total = math.sqrt(sum(g * g for t in grads for g in t))\n    coef = max_norm / (total + 1e-6)\n    if coef < 1.0:\n        grads = [[g * coef for g in t] for t in grads]\n    else:\n        grads = [list(t) for t in grads]\n    return grads, total\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "clip_grad_norm([[3.0], [4.0]], 1.0)",
+          "expected": [
+            [
+              [
+                0.599999880000024
+              ],
+              [
+                0.799999840000032
+              ]
+            ],
+            5.0
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "clip_grad_norm([[3.0, 0.0], [4.0]], 10.0)",
+          "expected": [
+            [
+              [
+                3.0,
+                0.0
+              ],
+              [
+                4.0
+              ]
+            ],
+            5.0
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "clip_grad_norm([[1.0, 1.0, 1.0, 1.0]], 2.0)",
+          "expected": [
+            [
+              [
+                0.99999950000025,
+                0.99999950000025,
+                0.99999950000025,
+                0.99999950000025
+              ]
+            ],
+            2.0
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "clip_grad_norm([[0.0], [0.0, 0.0]], 1.0)",
+          "expected": [
+            [
+              [
+                0.0
+              ],
+              [
+                0.0,
+                0.0
+              ]
+            ],
+            0.0
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "clip_grad_norm([[600.0, -800.0], [0.0]], 5.0)",
+          "expected": [
+            [
+              [
+                2.9999999969999998,
+                -3.9999999959999997
+              ],
+              [
+                0.0
+              ]
+            ],
+            1000.0
+          ],
+          "tol": 1e-09
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The norm is global: one scale factor for all parameters, so the direction of the full gradient is kept. Per-tensor clipping would change the direction. The 1e-6 keeps a zero gradient from dividing by zero, and gradients with a norm below the threshold are left alone; exactly at the threshold coef is just below 1, so the rescaling is negligible."
+    },
+    {
+      "id": "ai-p2-dbg-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Training loss keeps falling, while validation loss reaches its minimum at epoch 5 and then rises steadily. What is happening and what are reasonable responses?",
+      "options": [
+        "Overfitting: keep the epoch-5 checkpoint (early stopping), add regularisation or augmentation, or get more data",
+        "Underfitting: train a bigger model for longer",
+        "A learning-rate bug: the validation loss is computed with the wrong rate",
+        "Data leakage from validation into training"
+      ],
+      "answer": 0,
+      "explain": "A widening gap between falling training loss and rising validation loss is the textbook variance problem. Leakage would make validation look too good, not too bad."
+    },
+    {
+      "id": "ai-p2-dbg-06",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "A model applies `softmax` to its outputs and then passes those probabilities to `nn.CrossEntropyLoss`, which applies its own log-softmax. With 10 classes, what is the lowest loss it can ever reach? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        1.4611501717344748
+      ],
+      "tol": 0.002,
+      "explain": "The loss sees 'logits' in [0, 1]. The best case is 1 for the true class and 0 elsewhere, giving probability e / (e + 9) ≈ 0.2320 and loss −ln 0.2320 ≈ 1.461. The loss plateaus far above 0 and gradients are weak, a classic silent bug: the loss decreases at first, so nothing crashes."
+    },
+    {
+      "id": "ai-p2-dbg-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "The overfit-one-batch check fails: on a fixed batch of 32 examples, the loss plateaus at 1.5 and never approaches 0. What does this tell you?",
+      "options": [
+        "There is a bug in the model, the loss or the update (or the model has far too little capacity); more data or longer training will not fix it",
+        "The batch is too small; use 1 024 examples",
+        "The model is overfitting, so add dropout",
+        "Nothing; this check only applies to convolutional networks"
+      ],
+      "answer": 0,
+      "explain": "Any reasonable network can memorise 32 examples. If it cannot, something in the pipeline is broken: a detached tensor, the wrong loss input, missing `optimizer.step()`, a mask or reshape that mixes examples. This is why the check comes before any real training run."
+    },
+    {
+      "id": "ai-p2-dbg-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "The labels of the training set are randomly permuted relative to the inputs, and a large network is trained for long enough. What happens?",
+      "options": [
+        "Training loss can still be driven close to 0 by memorisation, while validation accuracy stays at chance",
+        "Training loss cannot drop below ln C",
+        "Training diverges to NaN",
+        "Both training and validation accuracy rise slowly to the true level"
+      ],
+      "answer": 0,
+      "explain": "Zhang et al. (2017) showed large networks fit random labels perfectly, given time. So a low training loss alone proves nothing about learning the task; a held-out set is what reveals the shuffling bug. Memorising random labels takes noticeably longer than fitting real ones."
+    },
+    {
+      "id": "ai-p2-dbg-09",
+      "type": "code",
+      "difficulty": 1,
+      "prompt": "Write `dead_fraction(preacts)`: `preacts` is a batch of pre-activations, a list of N rows each with H values going into a ReLU. Return the fraction of the H units that output zero for every example in the batch (pre-activation ≤ 0 in all rows). Raise `ValueError` for an empty batch.",
+      "starter": "def dead_fraction(preacts):\n    pass\n",
+      "solution": "def dead_fraction(preacts):\n    if not preacts:\n        raise ValueError(\"empty batch\")\n    n_units = len(preacts[0])\n    dead = sum(1 for j in range(n_units) if all(row[j] <= 0.0 for row in preacts))\n    return dead / n_units\n",
+      "setup": "def _raises():\n    try:\n        dead_fraction([])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "dead_fraction([[1.0, -1.0, 0.0], [-2.0, -0.5, 0.0]])",
+          "expected": 0.6666666666666666,
+          "tol": 1e-12
+        },
+        {
+          "expr": "dead_fraction([[1.0, 2.0], [3.0, 4.0]])",
+          "expected": 0.0,
+          "tol": 1e-12
+        },
+        {
+          "expr": "dead_fraction([[-1.0, -2.0, -3.0, 4.0]])",
+          "expected": 0.75,
+          "tol": 1e-12
+        },
+        {
+          "expr": "dead_fraction([[0.0, 0.0], [0.0, 0.0]])",
+          "expected": 1.0,
+          "tol": 1e-12
+        },
+        {
+          "expr": "_raises()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A unit is dead on a batch when its gradient is zero for every example, which for ReLU means its input is never positive (PyTorch's ReLU derivative at exactly 0 is 0). A fraction that grows during training usually points at a learning rate that knocked biases strongly negative."
+    },
+    {
+      "id": "ai-p2-dbg-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "MNIST images were fed to an MLP as raw 0–255 values cast to float instead of scaled to [0, 1]. Which symptoms are expected?",
+      "options": [
+        "Huge first-layer pre-activations: saturated tanh units or very large logits, a large initial loss, and training that is unstable unless the learning rate is cut drastically",
+        "No change, because the first layer can learn to scale the input down",
+        "The loss starts exactly at ln 10 and stays there",
+        "Gradients are 255 times smaller than normal"
+      ],
+      "answer": 0,
+      "explain": "Inputs 255 times too large make pre-activations 255 times too large at initialisation, and the first layer's weight gradient (outer product with the input) is 255 times larger as well. In principle the weights could adapt, but the optimisation is badly conditioned. Normalise inputs to roughly zero mean and unit variance."
+    },
+    {
+      "id": "ai-p2-dbg-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "The training loss curve shows a regular sawtooth: within each epoch it drifts down, then jumps up at the start of the next epoch, every epoch. What is the most likely cause?",
+      "options": [
+        "The data is not shuffled and is ordered (for example sorted by class or source), so each part of the epoch pulls the model toward a different sub-distribution",
+        "The learning rate is too low",
+        "Dropout is active during training",
+        "The validation set is too small"
+      ],
+      "answer": 0,
+      "explain": "A pattern with the period of an epoch points at something that repeats per epoch: the data order. `DataLoader(shuffle=True)` for training data removes it. A learning-rate schedule with per-epoch restarts would also produce a sawtooth, but only if one was configured."
+    },
+    {
+      "id": "ai-p2-dbg-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Validation loss is consistently a little lower than training loss throughout training. Which explanation is plausible and not a bug?",
+      "options": [
+        "Training loss is measured with dropout and augmentation active and averaged over an epoch while the weights were still improving; validation is measured in eval mode at the end of the epoch",
+        "The model is underfitting, so validation must be lower",
+        "The validation labels leak into the training set",
+        "The optimiser is updating the weights during validation"
+      ],
+      "answer": 0,
+      "explain": "Regularisation makes the training forward pass harder than the evaluation pass, and the running training average lags behind the current weights. Leakage between validation and training would also give suspiciously good validation numbers, so it should be ruled out, but this pattern alone is common and benign."
+    },
+    {
+      "id": "ai-p2-dbg-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "You log, per weight matrix, the ratio std(lr · grad) / std(weight) each step. Most layers sit near 1e-1 after warmup. What does that suggest?",
+      "options": [
+        "The learning rate is probably too high: each step changes weights by about 10% of their scale, where around 1e-3 is a common rough target",
+        "The learning rate is probably too low",
+        "The weights are dead",
+        "The ratio is meaningless for Adam"
+      ],
+      "answer": 0,
+      "explain": "This update-to-data ratio measures how fast parameters move relative to their size. Karpathy's makemore part 3 uses roughly 1e-3 (−3 on a log₁₀ plot) as a sanity level: much larger means the weights are being thrashed, much smaller means learning is slow. It is a heuristic, useful for spotting one layer out of line with the others."
+    },
+    {
+      "id": "ai-p2-dbg-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A model trains in float16 without a loss scaler. The loss is fine for a while, then gradients of early layers become exactly 0 and later the loss goes to inf. Which fix addresses this?",
+      "options": [
+        "Use dynamic loss scaling (for example `torch.amp.GradScaler`) or train in bfloat16, which has float32's exponent range",
+        "Switch the optimiser from Adam to SGD",
+        "Lower the batch size",
+        "Remove the residual connections"
+      ],
+      "answer": 0,
+      "explain": "float16 has a narrow exponent range: small gradients underflow to 0 and large activations overflow to inf. Loss scaling multiplies the loss before backward and divides the gradients afterwards, skipping steps that overflow. bfloat16 keeps 8 exponent bits, so it rarely needs scaling."
+    },
+    {
+      "id": "ai-p2-dbg-15",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Gradient accumulation over 4 micro-batches of 8: each micro-batch computes `loss = criterion(out, y)` (mean over its 8 examples) and calls `loss.backward()`, with one `optimizer.step()` after the fourth. By what factor is the accumulated gradient larger than the gradient of the mean loss over all 32 examples?",
+      "match": "number",
+      "accept": [
+        4.0
+      ],
+      "tol": 1e-09,
+      "explain": "Gradients add across the four backward calls, so the result is the sum of four mean-gradients, 4 times the gradient of the 32-example mean. Divide each micro-batch loss by the number of accumulation steps. With Adam the factor is mostly absorbed by normalisation, but not with SGD, and it also changes what gradient clipping sees."
+    },
+    {
+      "id": "ai-p2-dbg-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Describe, in order, the checks you run when a new model will not train properly, what each one rules out, and which measured signals (loss, gradient norms, activation statistics) you look at.",
+      "model_answer": "First, check the data: look at a few decoded examples and their labels after the whole input pipeline, confirm the normalisation, shapes and that augmentation preserves labels. Second, check the loss at initialisation: for C balanced classes it should be close to ln C; a much larger value means overconfident initial logits or a wrong loss input (for example softmax applied twice). Third, overfit a single small batch: with regularisation off, the loss should go to nearly 0 and accuracy to 100%. Failure here means a bug in the model, the loss or the update step (missing zero_grad or step, a detached tensor, wrong reduction, a reshape that mixes examples), not a data or capacity issue. Fourth, monitor gradients and activations: the global gradient norm should be finite and not spike; per-layer activation statistics should show no saturation (tanh at ±1) or dead ReLUs (units zero for the whole batch); the update-to-weight ratio should be similar across layers. Fifth, tune the learning rate with a short sweep or range test, then add warmup, clipping and a schedule. Sixth, only then scale up and compare training and validation curves: a large gap means overfitting (regularise, augment, more data), both high means underfitting (bigger model, train longer), a validation score too good to be true suggests leakage. Change one thing at a time and keep a known-good baseline to compare against.",
+      "rubric": [
+        "Inspect data after the full pipeline: labels, normalisation, shapes",
+        "Check that the initial loss is about ln C, and what deviations mean",
+        "Overfit one small batch to separate pipeline bugs from data or capacity problems",
+        "Monitor global gradient norm, saturation or dead units, and update-to-weight ratios",
+        "Tune learning rate with warmup and clipping before scaling up",
+        "Read the train/validation gap to diagnose over- or underfitting, changing one thing at a time"
+      ],
+      "explain": "Each check is cheap and rules out a whole class of causes, so running them in order turns 'it does not train' into a specific bug."
+    }
+  ]
+}

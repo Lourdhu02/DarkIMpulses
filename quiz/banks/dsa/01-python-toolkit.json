@@ -1,0 +1,354 @@
+{
+ "track": "dsa",
+ "phase": "Phase 0 · Toolkit",
+ "order": 1,
+ "title": "Python toolkit for DSA",
+ "est_hours": 4,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 30,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-tk-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "`a` is a Python list with n items. What does `a.pop(0)` cost?",
+   "options": [
+    "O(n), because every remaining item shifts one slot left",
+    "O(1), the same as `a.pop()`",
+    "O(log n), because the list is searched for index 0",
+    "O(1) amortized, because of spare capacity"
+   ],
+   "answer": 0,
+   "explain": "Removing the front item moves all n - 1 remaining items. Only `a.pop()` from the end is O(1). Use `collections.deque` and `popleft()` for a queue."
+  },
+  {
+   "id": "dsa-tk-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does this print?\n\n```python\nimport bisect\na = [1, 3, 3, 3, 7]\nprint(bisect.bisect_left(a, 3), bisect.bisect_right(a, 3), bisect.bisect_left(a, 4))\n```",
+   "options": [
+    "1 4 4",
+    "1 3 4",
+    "1 4 5",
+    "2 4 4"
+   ],
+   "answer": 0,
+   "explain": "`bisect_left` gives the first index with a value >= x (1 for 3, 4 for 4). `bisect_right` gives the first index with a value > x, which is 4 for 3."
+  },
+  {
+   "id": "dsa-tk-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does this print?\n\n```python\nimport heapq\nh = []\nfor x in [5, 1, 3]:\n    heapq.heappush(h, x)\nheapq.heappop(h)\nprint(h[0], len(h))\n```",
+   "options": [
+    "3 2",
+    "1 2",
+    "5 2",
+    "3 3"
+   ],
+   "answer": 0,
+   "explain": "`heapq` is a min-heap. `heappop` removes 1, leaving 3 and 5; `h[0]` is the smallest remaining item, 3."
+  },
+  {
+   "id": "dsa-tk-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does this print?\n\n```python\nfrom collections import defaultdict\nd = defaultdict(list)\nd.get(\"x\")\nprint(len(d))\nd[\"y\"]\nprint(len(d))\n```",
+   "options": [
+    "0 then 1",
+    "1 then 2",
+    "0 then 0",
+    "It raises KeyError on `d[\"y\"]`"
+   ],
+   "answer": 0,
+   "explain": "`get` never creates a default. Only indexing with `d[key]` calls the factory and stores the new value, so reading `d[\"y\"]` adds a key."
+  },
+  {
+   "id": "dsa-tk-05",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What is the value of `Counter(\"abracadabra\").most_common(2)`?",
+   "options": [
+    "`[('a', 5), ('b', 2)]`",
+    "`[('a', 5), ('r', 2)]`",
+    "`[('a', 5), ('b', 2), ('r', 2)]`",
+    "`['a', 'b']`"
+   ],
+   "answer": 0,
+   "explain": "a appears 5 times; b and r both appear twice. `most_common` breaks ties in the order elements were first seen, and b comes before r. It returns (element, count) pairs."
+  },
+  {
+   "id": "dsa-tk-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does this print?\n\n```python\npairs = [(1, \"b\"), (0, \"z\"), (1, \"a\")]\nprint(sorted(pairs, key=lambda p: p[0]))\n```",
+   "options": [
+    "`[(0, 'z'), (1, 'b'), (1, 'a')]`",
+    "`[(0, 'z'), (1, 'a'), (1, 'b')]`",
+    "`[(1, 'b'), (1, 'a'), (0, 'z')]`",
+    "`[(1, 'a'), (1, 'b'), (0, 'z')]`"
+   ],
+   "answer": 0,
+   "explain": "The key looks only at the first field, and Python's sort is stable: items with equal keys keep their original order, so (1, 'b') stays ahead of (1, 'a')."
+  },
+  {
+   "id": "dsa-tk-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "This code raises `TypeError` on the second push. Which change fixes it and still pops\nequal priorities in the order they were pushed?\n\n```python\nimport heapq\nh = []\nheapq.heappush(h, (1, {\"job\": \"a\"}))\nheapq.heappush(h, (1, {\"job\": \"b\"}))\n```",
+   "options": [
+    "Push `(priority, count, item)` where `count` goes up by one on every push",
+    "Push `(item, priority)` so the dict is compared first",
+    "Call `heapq.heapify(h)` after every push",
+    "Push `(-priority, item)` to turn it into a max-heap"
+   ],
+   "answer": 0,
+   "explain": "Tuples compare element by element. With equal priorities Python moves on to compare the dicts, which do not support `<`. A unique counter in the second position always settles the comparison before the item is reached, and it also preserves push order."
+  },
+  {
+   "id": "dsa-tk-08",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does this print?\n\n```python\na = [3, 1, 2]\nb = a.sort()\nprint(a, b)\n```",
+   "options": [
+    "`[1, 2, 3] None`",
+    "`[3, 1, 2] [1, 2, 3]`",
+    "`[1, 2, 3] [1, 2, 3]`",
+    "`[3, 1, 2] None`"
+   ],
+   "answer": 0,
+   "explain": "`list.sort()` sorts in place and returns `None`. `sorted(a)` is the one that returns a new list and leaves `a` alone."
+  },
+  {
+   "id": "dsa-tk-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A recursive DFS runs on a path-shaped graph with 100 000 nodes and raises `RecursionError`.\nWhich fix is the safe one?",
+   "options": [
+    "Rewrite the DFS with an explicit stack (a list) instead of recursion",
+    "Call `sys.setrecursionlimit(10**9)`; the limit is the only thing in the way",
+    "Add `@functools.cache` to the DFS function",
+    "Switch the visited set to a list"
+   ],
+   "answer": 0,
+   "explain": "The default limit is about 1000 frames. Raising the limit does not add stack memory, so a very deep recursion can crash the interpreter instead of raising a clean error. An explicit stack has no depth limit."
+  },
+  {
+   "id": "dsa-tk-10",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Which `collections.deque` method removes and returns the item at the left end in O(1)?\nGive the method name.",
+   "match": "regex",
+   "accept": [
+    "(\\w+\\.)?popleft\\s*(\\(\\s*\\))?"
+   ],
+   "explain": "`popleft()` is O(1) on a deque. It is the queue operation for BFS, replacing the O(n) `list.pop(0)`."
+  },
+  {
+   "id": "dsa-tk-11",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "`a` has n items. What is the time cost of `heapq.nlargest(k, a)`? Answer in Big-O using n and k.",
+   "match": "regex",
+   "accept": [
+    "O\\s*\\(\\s*n\\s*\\*?\\s*log\\s*2?\\s*\\(?\\s*k\\s*\\)?\\s*\\)"
+   ],
+   "explain": "It keeps a heap of only k items while scanning all n, so each of the n steps costs at most O(log k)."
+  },
+  {
+   "id": "dsa-tk-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `top_words(words, k)`. It returns the `k` most frequent strings in `words`, most\nfrequent first. Words with the same count come in alphabetical order. If there are fewer\nthan `k` distinct words, return them all.",
+   "starter": "def top_words(words, k):\n    pass\n",
+   "solution": "from collections import Counter\n\ndef top_words(words, k):\n    count = Counter(words)\n    return sorted(count, key=lambda w: (-count[w], w))[:k]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "top_words(['b', 'a', 'b', 'c', 'a', 'b'], 2)",
+     "expected": [
+      "b",
+      "a"
+     ]
+    },
+    {
+     "expr": "top_words(['x', 'z', 'y'], 2)",
+     "expected": [
+      "x",
+      "y"
+     ]
+    },
+    {
+     "expr": "top_words([], 3)",
+     "expected": []
+    },
+    {
+     "expr": "top_words(['a'], 5)",
+     "expected": [
+      "a"
+     ]
+    },
+    {
+     "expr": "top_words(['dog', 'cat', 'dog', 'cat', 'ant'], 3)",
+     "expected": [
+      "cat",
+      "dog",
+      "ant"
+     ]
+    },
+    {
+     "expr": "top_words(['a', 'b'], 0)",
+     "expected": []
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Count with `Counter`, then sort the distinct words by the tuple `(-count, word)`: the negated count puts the most frequent first, and the word itself breaks ties alphabetically."
+  },
+  {
+   "id": "dsa-tk-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `count_ranges(a, queries)`. `a` is a list of integers sorted ascending (duplicates\nallowed). `queries` is a list of `(lo, hi)` pairs with `lo <= hi`. Return a list with, for\neach query, how many values `x` in `a` satisfy `lo <= x <= hi`.\n\n`a` can hold 200 000 values and there can be 20 000 queries, so each query must be\nanswered in O(log n).",
+   "starter": "def count_ranges(a, queries):\n    pass\n",
+   "solution": "from bisect import bisect_left, bisect_right\n\ndef count_ranges(a, queries):\n    return [bisect_right(a, hi) - bisect_left(a, lo) for lo, hi in queries]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_ranges([1, 3, 3, 3, 7], [(3, 3), (0, 10), (4, 6), (7, 7)])",
+     "expected": [
+      3,
+      5,
+      0,
+      1
+     ]
+    },
+    {
+     "expr": "count_ranges([], [(1, 2)])",
+     "expected": [
+      0
+     ]
+    },
+    {
+     "expr": "count_ranges([5], [(5, 5), (6, 9), (1, 4)])",
+     "expected": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "expr": "count_ranges([-5, -2, -2, 0, 4], [(-2, 0), (-10, -6)])",
+     "expected": [
+      3,
+      0
+     ]
+    },
+    {
+     "expr": "count_ranges([1, 2], [])",
+     "expected": []
+    },
+    {
+     "expr": "sum(count_ranges(list(range(200000)), [(i, i + 1000) for i in range(0, 200000, 10)]))",
+     "expected": 19970400
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "`bisect_left(a, lo)` is the index of the first value >= lo and `bisect_right(a, hi)` is the index just past the last value <= hi. Their difference is the count, found with two O(log n) searches."
+  },
+  {
+   "id": "dsa-tk-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`n` players numbered 1 to n stand in a circle. Starting from player 1, count `k` players\nclockwise; the k-th player leaves, and counting restarts from the next player. Write\n`survivor(n, k)` that returns the number of the last player left. `n >= 1`, `k >= 1`.\n\nUse a `collections.deque` as the circle.",
+   "starter": "def survivor(n, k):\n    pass\n",
+   "solution": "from collections import deque\n\ndef survivor(n, k):\n    circle = deque(range(1, n + 1))\n    while len(circle) > 1:\n        circle.rotate(-(k - 1))\n        circle.popleft()\n    return circle[0]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "survivor(5, 2)",
+     "expected": 3
+    },
+    {
+     "expr": "survivor(1, 4)",
+     "expected": 1
+    },
+    {
+     "expr": "survivor(7, 3)",
+     "expected": 4
+    },
+    {
+     "expr": "survivor(6, 1)",
+     "expected": 6
+    },
+    {
+     "expr": "survivor(4, 6)",
+     "expected": 3
+    },
+    {
+     "expr": "survivor(2, 1)",
+     "expected": 2
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Rotating left by k - 1 brings the k-th player to the front, where `popleft()` removes it in O(1). `rotate` also handles k larger than the circle."
+  },
+  {
+   "id": "dsa-tk-16",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A frog climbs `n` steps. Each jump covers 1, 2 or 3 steps. Write `step_ways(n)` that returns\nthe number of different jump sequences that land exactly on step `n`. `step_ways(0)` is 1.\n\nWrite it as a recursive function and make it fast enough for `n = 300`.",
+   "starter": "def step_ways(n):\n    pass\n",
+   "solution": "from functools import cache\n\n@cache\ndef step_ways(n):\n    if n < 0:\n        return 0\n    if n == 0:\n        return 1\n    return step_ways(n - 1) + step_ways(n - 2) + step_ways(n - 3)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "step_ways(0)",
+     "expected": 1
+    },
+    {
+     "expr": "step_ways(1)",
+     "expected": 1
+    },
+    {
+     "expr": "step_ways(2)",
+     "expected": 2
+    },
+    {
+     "expr": "step_ways(3)",
+     "expected": 4
+    },
+    {
+     "expr": "step_ways(5)",
+     "expected": 13
+    },
+    {
+     "expr": "step_ways(10)",
+     "expected": 274
+    },
+    {
+     "expr": "step_ways(300) % 1000000007",
+     "expected": 744861131
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "The plain recursion branches three ways at every level, which is exponential. `@cache` stores each answer, so only about n distinct calls do real work: O(n) time."
+  },
+  {
+   "id": "dsa-tk-17",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A BFS uses a plain list as its queue: `queue.append(v)` to add and `queue.pop(0)` to take.\nExplain what is wrong with this for a graph with n vertices, what to use instead, and\nwhat \"O(1) amortized\" means for `append`.",
+   "model_answer": "`list.pop(0)` removes the first item and shifts every remaining item one slot left, which is\nO(n) per pop. A BFS pops every vertex once, so the queue work alone becomes O(n²). Use\n`collections.deque`: `append` adds on the right and `popleft` removes on the left, both O(1),\nwhich keeps BFS at O(V + E). `list.append` is O(1) amortized: most appends write into spare\ncapacity, but now and then the list is full and everything is copied into a bigger block,\nwhich costs O(n) for that one call. Because capacity grows by a constant factor, the copies\nadd up to O(n) over n appends, so the average over the sequence is O(1) per append.",
+   "rubric": [
+    "`list.pop(0)` is O(n) because the remaining items shift",
+    "Total queue cost becomes O(n²) over the whole BFS",
+    "`deque` with `append` and `popleft`, both O(1)",
+    "Amortized means averaged over a sequence of operations, not every call",
+    "An occasional append copies everything (O(n)), but geometric growth keeps the total O(n)"
+   ],
+   "explain": "The trap is a hidden O(n) inside a loop. The fix is the right container; amortized cost describes the total over many operations."
+  }
+ ]
+}

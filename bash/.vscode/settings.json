@@ -1,0 +1,17 @@
+{
+    "editor.inlineSuggest.enabled": false,
+    "editor.quickSuggestions": {
+        "other": false,
+        "comments": false,
+        "strings": false
+    },
+    "editor.suggestOnTriggerCharacters": false,
+    "editor.wordBasedSuggestions": "off",
+    "editor.parameterHints.enabled": false,
+    "continue.enableTabAutocomplete": false,
+    "python.analysis.typeCheckingMode": "off",
+    "[python]": {
+        "editor.tabSize": 4,
+        "editor.formatOnSave": false
+    }
+}

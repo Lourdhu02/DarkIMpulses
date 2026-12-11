@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning tracker</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar">
+    <a class="brand" href="#/today"><span class="brand-mark" aria-hidden="true"></span>Learning tracker</a>
+    <nav aria-label="Main">
+      <ul class="nav">
+        <li><a href="#/today" data-nav="today">Today</a></li>
+        <li><a href="#/tracks" data-nav="tracks">Tracks</a></li>
+        <li><a href="#/analytics" data-nav="analytics">Analytics</a></li>
+        <li><a href="#/history" data-nav="history">History</a></li>
+        <li><a href="#/health" data-nav="health">Health</a></li>
+      </ul>
+    </nav>
+    <div class="sidebar-foot">
+      <a class="side-timer" id="side-timer" href="#/today" hidden></a>
+      <a class="nav-minor" href="#/settings" data-nav="settings">Settings</a>
+    </div>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<noscript>This app needs JavaScript.</noscript>
+<script type="module" src="/static/js/main.js"></script>
+</body>
+</html>

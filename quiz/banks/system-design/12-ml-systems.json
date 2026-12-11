@@ -1,0 +1,308 @@
+{
+ "track": "system-design",
+ "phase": "Phase 3 · ML system design",
+ "order": 12,
+ "title": "ML systems: recommenders, features, skew and serving",
+ "est_hours": 42,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-ml-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Why do large recommenders use two stages, candidate retrieval and then ranking?",
+   "options": [
+    "Scoring 100 million items with a heavy model per request is impossible in 200 ms; a cheap stage narrows to hundreds, and the heavy model ranks those",
+    "Two models are always more accurate than one",
+    "Retrieval and ranking need different programming languages",
+    "Ranking needs no features"
+   ],
+   "answer": 0,
+   "explain": "The funnel trades a little recall in the cheap stage for the ability to use rich features and a large model on a few hundred candidates. Several retrieval sources (two-tower ANN, followed creators, trending) are usually merged."
+  },
+  {
+   "id": "sd-ml-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What property of a two-tower model makes retrieval from a huge catalogue fast?",
+   "options": [
+    "User and item are encoded separately and scored by a dot product, so item vectors can be precomputed and searched with an approximate nearest-neighbour index",
+    "The towers share all weights",
+    "It predicts a rating for every item directly",
+    "It uses cross features between user and item"
+   ],
+   "answer": 0,
+   "explain": "Because the score is a dot product of independent embeddings, only the user vector is computed per request and the item side becomes an ANN lookup. The same separation means it cannot use user-item cross features, which is the ranker's job."
+  },
+  {
+   "id": "sd-ml-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "An ANN index holds 100 million item embeddings of 128 dimensions in float32. How much memory do the\nraw vectors take, in GB (10^9 bytes)?",
+   "match": "number",
+   "accept": [
+    51.2
+   ],
+   "tol": 0.1,
+   "explain": "100M × 128 × 4 B = 51.2 GB, before index structures. fp16 halves it; product quantisation can shrink each vector to a few dozen bytes at some cost in recall."
+  },
+  {
+   "id": "sd-ml-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Product quantisation compresses each of the 100 million vectors to a 16-byte code. How much memory\ndo the codes take, in GB (10^9 bytes)?",
+   "match": "number",
+   "accept": [
+    1.6
+   ],
+   "tol": 0.01,
+   "explain": "100M × 16 B = 1.6 GB, 32 × smaller than float32 vectors, small enough for one machine's RAM. The approximation lowers recall, often recovered by re-scoring the top results with full vectors."
+  },
+  {
+   "id": "sd-ml-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A two-tower model is trained with in-batch negatives: other items in the batch serve as negatives.\nWhat bias does this introduce, and what corrects it?",
+   "options": [
+    "Popular items appear in batches more often and are over-penalised as negatives; subtract log of the item's sampling probability from its logit (logQ correction)",
+    "Rare items are over-represented; the fix is to remove them",
+    "No bias, because batches are random",
+    "Users with many interactions are ignored; the fix is a larger learning rate"
+   ],
+   "answer": 0,
+   "explain": "Negatives are sampled in proportion to popularity, so the model learns to push popular items down. The sampling-bias correction adjusts logits by the log of each item's frequency in batches."
+  },
+  {
+   "id": "sd-ml-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A feature \"number of purchases in the last 7 days\" is computed in SQL over the warehouse for\ntraining, and re-implemented in Java for online serving with a different time-zone rule. Offline\nAUC is high and online results are poor. What is this, and what prevents it?",
+   "options": [
+    "Training/serving skew; define each feature once (a feature store or shared transformation code) and log the features actually served for training",
+    "Overfitting; add dropout",
+    "Label noise; relabel the data",
+    "Concept drift; retrain more often"
+   ],
+   "answer": 0,
+   "explain": "The model learned from feature values it never sees in production. One definition used by both paths, and training on logged serving features, removes the mismatch at its source."
+  },
+  {
+   "id": "sd-ml-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why must an offline feature store join features \"point in time\" when building a training set?",
+   "options": [
+    "Each training example must only see feature values as they were at its event time; joining the latest values leaks the future",
+    "To make joins faster",
+    "Because online stores cannot hold timestamps",
+    "To reduce the number of features"
+   ],
+   "answer": 0,
+   "explain": "A fraud label from March joined with a user's April account status uses information that did not exist at decision time. The model looks great offline and fails online. Point-in-time joins pick the feature version valid at each event's timestamp."
+  },
+  {
+   "id": "sd-ml-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "When is batch inference (precompute predictions daily and look them up) a good fit instead of\nonline inference?",
+   "options": [
+    "When the set of inputs is known in advance and predictions can be a day old, such as daily recommendations for each active user",
+    "When the input is only known at request time, such as a new search query",
+    "When predictions must react to the last few seconds of behaviour",
+    "When the catalogue changes every minute and results must reflect it"
+   ],
+   "answer": 0,
+   "explain": "Batch is cheap and simple and serving is a key lookup, but it wastes work on users who never come back and cannot react to fresh context. Online inference handles unseen inputs and fresh features at the cost of latency budgets and serving infrastructure. Many systems mix both."
+  },
+  {
+   "id": "sd-ml-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Fraud labels (chargebacks) arrive 30–90 days after a transaction. How should you split data for\ntraining and evaluation?",
+   "options": [
+    "By time: train on older, fully labelled data and test on a later period, never a random split",
+    "Randomly, 80/20, as with any classification task",
+    "By user id, so each user is in only one set",
+    "Use the most recent week for training because it is the freshest"
+   ],
+   "answer": 0,
+   "explain": "A random split leaks future patterns into training and mixes immature labels in. A time split mimics deployment. The most recent weeks are mostly unlabelled and look deceptively clean."
+  },
+  {
+   "id": "sd-ml-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "In fraud detection with 0.1% positives, which offline metric is most informative?",
+   "options": [
+    "Precision-recall AUC, or recall at a fixed false-positive rate tied to the business cost",
+    "Accuracy",
+    "ROC AUC alone, because it ignores class balance",
+    "Mean squared error of the predicted probability"
+   ],
+   "answer": 0,
+   "explain": "Accuracy is 99.9% for a model that never flags anything. ROC AUC can look high while precision at useful thresholds is poor, because false positives are measured against a huge negative class. Precision-recall and cost-weighted recall reflect the real trade-off."
+  },
+  {
+   "id": "sd-ml-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A fraud model always predicts \"not fraud\". Fraud is 0.1% of transactions. What is its accuracy in\npercent?",
+   "match": "number",
+   "accept": [
+    99.9
+   ],
+   "tol": 0,
+   "explain": "It is right on every legitimate transaction: 99.9% accuracy while catching nothing. This is why accuracy is useless for rare-event problems."
+  },
+  {
+   "id": "sd-ml-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "An ad auction ranks ads by bid × predicted click probability. Why must the predicted probabilities\nbe calibrated, not just well ordered?",
+   "options": [
+    "The value is a product with the bid, so a model that is 2 × too high on some ads lets them win auctions they should lose and misprices clicks",
+    "Calibration improves AUC",
+    "Calibrated models train faster",
+    "Ordering does not matter in an auction"
+   ],
+   "answer": 0,
+   "explain": "AUC only checks ordering. When predictions are multiplied by bids and turned into prices, their actual values matter. Platt scaling or isotonic regression on held-out data fix calibration, including the shift caused by negative downsampling."
+  },
+  {
+   "id": "sd-ml-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `recall_at_k(recs, relevant, k)`. `recs` maps user → ranked list of item ids; `relevant` maps\nuser → set of held-out items. For each user in `relevant` with at least one item, recall is the\nnumber of their items in the first `k` recommendations divided by their item count; a user with no\nrecommendations scores 0. Return the mean over those users, or `0.0` if there are none.\n\nExample: `recall_at_k({1: [5, 6, 7]}, {1: {6, 9}}, 2)` is `0.5`.",
+   "starter": "def recall_at_k(recs, relevant, k):\n    pass\n",
+   "solution": "def recall_at_k(recs, relevant, k):\n    scores = []\n    for user, items in relevant.items():\n        if not items:\n            continue\n        top = set(recs.get(user, [])[:k])\n        scores.append(len(top & set(items)) / len(items))\n    return sum(scores) / len(scores) if scores else 0.0\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "recall_at_k({1: [5, 6, 7]}, {1: {6, 9}}, 2)",
+     "expected": 0.5,
+     "tol": 1e-09
+    },
+    {
+     "expr": "recall_at_k({1: [5, 6, 7]}, {1: {7}}, 2)",
+     "expected": 0.0
+    },
+    {
+     "expr": "recall_at_k({1: [5, 6, 7]}, {1: {7}}, 3)",
+     "expected": 1.0
+    },
+    {
+     "expr": "recall_at_k({}, {1: {1}, 2: {2}}, 10)",
+     "expected": 0.0
+    },
+    {
+     "expr": "recall_at_k({1: [1], 2: [9]}, {1: {1}, 2: {2}, 3: set()}, 1)",
+     "expected": 0.5
+    },
+    {
+     "expr": "recall_at_k({1: [1, 2]}, {}, 5)",
+     "expected": 0.0
+    },
+    {
+     "expr": "recall_at_k({1: [3, 1, 2], 2: [4, 5]}, {1: {1, 2, 3}, 2: {5}}, 2)",
+     "expected": 0.8333333333333333,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Recall@k asks how much of what the user really engaged with appears in the top k. Users with nothing held out are skipped, users with no recommendations count as zero, and the mean is per user so heavy users do not dominate."
+  },
+  {
+   "id": "sd-ml-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `retrieve(user_vec, items, k, exclude=())`: brute-force retrieval. `items` maps item id →\nvector (lists of equal length). Score each item by its dot product with `user_vec`, skip ids in\n`exclude`, and return the ids of the `k` best items, best first, breaking score ties by the smaller\nid. Return fewer than `k` if fewer items remain.\n\nExample: `retrieve([1, 0], {1: [0.5, 1], 2: [0.9, 0], 3: [0.1, 5]}, 2)` is `[2, 1]`.",
+   "starter": "def retrieve(user_vec, items, k, exclude=()):\n    pass\n",
+   "solution": "import heapq\n\ndef retrieve(user_vec, items, k, exclude=()):\n    banned = set(exclude)\n    scored = []\n    for item_id, vec in items.items():\n        if item_id in banned:\n            continue\n        score = sum(a * b for a, b in zip(user_vec, vec))\n        scored.append((-score, item_id))\n    return [item_id for _, item_id in heapq.nsmallest(k, scored)]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "retrieve([1, 0], {1: [0.5, 1], 2: [0.9, 0], 3: [0.1, 5]}, 2)",
+     "expected": [
+      2,
+      1
+     ]
+    },
+    {
+     "expr": "retrieve([1, 0], {1: [0.5, 1], 2: [0.9, 0], 3: [0.1, 5]}, 2, exclude={2})",
+     "expected": [
+      1,
+      3
+     ]
+    },
+    {
+     "expr": "retrieve([0, 1], {1: [0.5, 1], 2: [0.9, 0], 3: [0.1, 5]}, 5)",
+     "expected": [
+      3,
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "retrieve([1, 1], {4: [1, 0], 2: [0, 1], 9: [0.5, 0.5]}, 3)",
+     "expected": [
+      2,
+      4,
+      9
+     ]
+    },
+    {
+     "expr": "retrieve([1, 0], {}, 3)",
+     "expected": []
+    },
+    {
+     "expr": "retrieve([1, 0], {1: [1, 0]}, 0)",
+     "expected": []
+    },
+    {
+     "expr": "retrieve([1, 2, 3], {i: [i % 7, i % 5, i % 3] for i in range(20000)}, 3)",
+     "expected": [
+      104,
+      209,
+      314
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Brute force is exact and is the baseline an ANN index is measured against (recall@k of the index vs this). `heapq.nsmallest` on (-score, id) gives best-first order with ties by smaller id in O(n log k)."
+  },
+  {
+   "id": "sd-ml-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain training/serving skew: three different ways it arises, how you would detect it, and how\nyou would prevent it in the design.",
+   "model_answer": "Skew means the model sees different inputs in production than in training. Causes: (1) two implementations of a feature (SQL offline, service code online) that disagree on edge cases, time zones, defaults or missing values; (2) data availability: offline joins use values that were not available at request time (late-arriving data, leakage from the future), or online features are stale because a pipeline lags; (3) preprocessing or model versions differ (a vocabulary, normaliser or tokenizer updated in one place). Distribution shift in users is related but different. Detection: log the exact feature vectors served, recompute them offline for the same requests and compare; monitor feature distributions online vs training; watch the gap between offline and online metrics. Prevention: a single feature definition used by both paths (feature store, shared transform code), point-in-time correct training data, training on logged served features where possible, versioning preprocessing with the model, and shadow deployment before launch.",
+   "rubric": [
+    "Definition: production inputs differ from training inputs",
+    "Cause: duplicated feature logic that disagrees",
+    "Cause: availability/timing (leakage or stale online features)",
+    "Cause: mismatched preprocessing or artefact versions",
+    "Detection: log served features and compare with offline recomputation; monitor distributions",
+    "Prevention: one definition, point-in-time joins, log-and-train, versioning, shadow deploy"
+   ],
+   "explain": "Skew is the most common reason a model that wins offline loses online."
+  },
+  {
+   "id": "sd-ml-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "For a video platform's home-page recommendations (200 million daily users, 100 million videos,\nunder 200 ms), decide what is computed in batch, what is computed online, and what is streamed.\nJustify each choice.",
+   "model_answer": "Batch (daily or hourly): training both towers and the ranker; item embeddings for the whole catalogue and the ANN index build; slowly changing features such as creator stats and long-term user preferences, written to an online store. Streaming (seconds to minutes): recent watch history, session features and engagement counts, item embeddings or index inserts for newly uploaded videos so they can be retrieved within minutes, and trending candidate lists. Online per request: the user embedding from fresh history and context (time, device), ANN retrieval of a few hundred candidates from several sources, feature lookup, ranking with the heavy model, and re-ranking for diversity and policy, all inside the latency budget. Fully precomputing each user's list in batch would waste work on users who do not come back and ignore what they just watched; doing everything online would blow the budget. Fallback: a cached or popular list if ranking times out.",
+   "rubric": [
+    "Batch: model training, catalogue embeddings and index builds, slow features",
+    "Streaming: fresh user history/session features and new-video embeddings",
+    "Online: user embedding, multi-source ANN retrieval, ranking and re-ranking per request",
+    "Justifies with freshness vs cost vs latency budget",
+    "Fallback when online ranking fails or is slow"
+   ],
+   "explain": "Each piece goes to the cheapest tier that still meets its freshness need."
+  }
+ ]
+}

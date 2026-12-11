@@ -1,0 +1,482 @@
+{
+  "track": "ai",
+  "phase": "Phase 0 · Maths and tools",
+  "order": 1,
+  "title": "Linear algebra: rank, eigen, SVD, projections",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p0-la-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is the rank of this matrix?\n\n```text\n1 2 3\n4 5 6\n7 8 9\n```",
+      "match": "number",
+      "accept": [
+        2
+      ],
+      "tol": 0,
+      "explain": "Row 3 = 2·row 2 − row 1, so only two rows are independent. The determinant is 0, which rules out rank 3, and rows 1 and 2 are not multiples of each other, which rules out rank 1."
+    },
+    {
+      "id": "ai-p0-la-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`A` and `B` are square matrices and `x` a vector. Reading matrix multiplication as composition of linear maps, what does `(A @ B) @ x` do?",
+      "options": [
+        "Applies A to x first, then B to the result",
+        "Applies B to x first, then A to the result",
+        "Applies A and B to x independently and adds the results",
+        "Applies the elementwise product of A and B to x"
+      ],
+      "answer": 1,
+      "explain": "(AB)x = A(Bx): the matrix nearest the vector acts first. That is why a network layer stack W3 W2 W1 x is read right to left."
+    },
+    {
+      "id": "ai-p0-la-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the smaller eigenvalue of `[[4, 1], [2, 3]]`?",
+      "match": "number",
+      "accept": [
+        2.0
+      ],
+      "tol": 1e-06,
+      "explain": "λ² − 7λ + 10 = 0 (trace 7, determinant 10), so λ = 5 and λ = 2. Check: the eigenvalues sum to the trace and multiply to the determinant."
+    },
+    {
+      "id": "ai-p0-la-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the largest singular value of `[[3, 0], [4, 0]]`?",
+      "match": "number",
+      "accept": [
+        5.0
+      ],
+      "tol": 1e-06,
+      "explain": "AᵀA = [[25, 0], [0, 0]], whose eigenvalues are 25 and 0. Singular values are their square roots: 5 and 0. The matrix has rank 1, so only one singular value is non-zero."
+    },
+    {
+      "id": "ai-p0-la-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`A` has shape (5, 3) and rank 2. What is the dimension of its null space, the set of `x` with `A @ x = 0`?",
+      "options": [
+        "3",
+        "2",
+        "1",
+        "0"
+      ],
+      "answer": 2,
+      "explain": "Rank–nullity: rank + nullity = number of columns. 3 − 2 = 1. The 5 rows do not enter: the null space lives in the input space, which is 3-dimensional."
+    },
+    {
+      "id": "ai-p0-la-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Project `b = (1, 2, 3)` onto the line spanned by `a = (1, 1, 1)`. What is the squared length of the residual `b − p`?",
+      "match": "number",
+      "accept": [
+        2.0
+      ],
+      "tol": 1e-06,
+      "explain": "p = (a·b / a·a) a = (6/3)(1, 1, 1) = (2, 2, 2). Residual (−1, 0, 1), squared length 2. The residual is orthogonal to a: its components sum to 0."
+    },
+    {
+      "id": "ai-p0-la-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`A` has singular values σ₁ ≥ σ₂ ≥ … ≥ σᵣ. By Eckart–Young, what is the Frobenius norm of the error of the best rank-k approximation?",
+      "options": [
+        "σ at index k+1, the first discarded singular value",
+        "The sum of the discarded σᵢ",
+        "The square root of the sum of σᵢ² over the discarded i > k",
+        "The sum of the kept σᵢ² divided by the sum of all σᵢ²"
+      ],
+      "answer": 2,
+      "explain": "The truncated SVD drops the terms σᵢ uᵢ vᵢᵀ for i > k; these are orthonormal in the Frobenius inner product, so the squared error is the sum of the dropped σᵢ². σ at k+1 alone is the error in the spectral (2-) norm, the usual confusion."
+    },
+    {
+      "id": "ai-p0-la-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A matrix has singular values 5, 3 and 1. What is the relative Frobenius error `‖A − A₁‖ / ‖A‖` of its best rank-1 approximation? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.534522
+      ],
+      "tol": 0.002,
+      "explain": "Discarded mass 3² + 1² = 10, total 35. sqrt(10 / 35) ≈ 0.5345. The error depends only on the singular values, never on U or V."
+    },
+    {
+      "id": "ai-p0-la-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A 200 × 100 matrix is stored as its rank-10 factors: `U` (200 × 10), 10 singular values and `V` (100 × 10). What fraction of the original 20 000 numbers is stored?",
+      "match": "number",
+      "accept": [
+        0.1505
+      ],
+      "tol": 0.001,
+      "explain": "10 · (200 + 100 + 1) = 3010 numbers; 3010 / 20 000 = 0.1505. In general k(m + n + 1) / (mn), which beats 1 only when k is well below min(m, n)."
+    },
+    {
+      "id": "ai-p0-la-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`A = [[0, 1], [1, 0]]` has eigenvalues +1 and −1. What are its singular values?",
+      "options": [
+        "1 and −1",
+        "1 and 0",
+        "1 and 1",
+        "√2 and 0"
+      ],
+      "answer": 2,
+      "explain": "Singular values are the square roots of the eigenvalues of AᵀA = I, so both are 1. For a symmetric matrix the singular values are the absolute values of the eigenvalues; they are never negative. The sign goes into U or V."
+    },
+    {
+      "id": "ai-p0-la-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`Q` is an orthogonal matrix (`Q.T @ Q = I`). What is `‖Q @ x‖` for any vector `x`?",
+      "options": [
+        "‖x‖",
+        "‖x‖ · det(Q)",
+        "‖x‖ · trace(Q)",
+        "It depends on the angle between x and the first column of Q"
+      ],
+      "answer": 0,
+      "explain": "‖Qx‖² = xᵀQᵀQx = xᵀx. Orthogonal maps are rotations and reflections: they keep lengths and angles. All singular values of Q are 1, which is why orthogonal initialisation keeps signal norms stable."
+    },
+    {
+      "id": "ai-p0-la-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`x̂` minimises `‖A @ x − b‖²` for a tall matrix `A` with independent columns. What is true of the residual `r = b − A @ x̂`?",
+      "options": [
+        "It is the zero vector",
+        "It is orthogonal to every column of A",
+        "It is orthogonal to b",
+        "It lies in the column space of A"
+      ],
+      "answer": 1,
+      "explain": "Setting the gradient 2Aᵀ(Ax − b) to zero gives the normal equations Aᵀr = 0: the residual is orthogonal to the column space, so A x̂ is the orthogonal projection of b onto it. r is zero only when b already lies in the column space."
+    },
+    {
+      "id": "ai-p0-la-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "For any real matrix `A` with SVD `A = U Σ Vᵀ`, the columns of `V` are eigenvectors of which matrix?",
+      "options": [
+        "AAᵀ",
+        "A",
+        "A + Aᵀ",
+        "AᵀA"
+      ],
+      "answer": 3,
+      "explain": "AᵀA = V Σᵀ Uᵀ U Σ Vᵀ = V Σ² Vᵀ, an eigendecomposition with eigenvalues σᵢ². The columns of U play the same role for AAᵀ. This is why PCA can be done by the SVD of the centred data without forming the covariance."
+    },
+    {
+      "id": "ai-p0-la-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `matmul(A, B)` for matrices given as lists of rows. Return the product as a list of rows. Raise `ValueError` when the inner dimensions do not match.",
+      "starter": "def matmul(A, B):\n    pass\n",
+      "solution": "def matmul(A, B):\n    if len(A[0]) != len(B):\n        raise ValueError(\"inner dimensions differ\")\n    cols = list(zip(*B))\n    return [[sum(a * c for a, c in zip(row, col)) for col in cols] for row in A]\n",
+      "setup": "def check_raises():\n    try:\n        matmul([[1, 2]], [[1, 2]])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "matmul([[1, 2], [3, 4]], [[5, 6], [7, 8]])",
+          "expected": [
+            [
+              19,
+              22
+            ],
+            [
+              43,
+              50
+            ]
+          ]
+        },
+        {
+          "expr": "matmul([[1, 2, 3]], [[1], [2], [3]])",
+          "expected": [
+            [
+              14
+            ]
+          ]
+        },
+        {
+          "expr": "matmul([[1], [2]], [[3, 4, 5]])",
+          "expected": [
+            [
+              3,
+              4,
+              5
+            ],
+            [
+              6,
+              8,
+              10
+            ]
+          ]
+        },
+        {
+          "expr": "matmul([[0, 1], [1, 0]], [[0, 1], [1, 0]])",
+          "expected": [
+            [
+              1,
+              0
+            ],
+            [
+              0,
+              1
+            ]
+          ]
+        },
+        {
+          "expr": "matmul([[2, 0], [0, 2]], [[1.5, -1], [0.5, 4]])",
+          "expected": [
+            [
+              3.0,
+              -2
+            ],
+            [
+              1.0,
+              8
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "check_raises()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Entry (i, j) is the dot product of row i of A with column j of B; the result is (rows of A) × (columns of B). `zip(*B)` gives the columns once instead of indexing per entry."
+    },
+    {
+      "id": "ai-p0-la-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `eig_sym2(a, b, d)` returning the two eigenvalues of the symmetric matrix `[[a, b], [b, d]]` as a tuple, largest first. Use the closed form.",
+      "starter": "def eig_sym2(a, b, d):\n    pass\n",
+      "solution": "import math\n\ndef eig_sym2(a, b, d):\n    mean = (a + d) / 2\n    r = math.hypot((a - d) / 2, b)\n    return (mean + r, mean - r)\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "eig_sym2(2, 1, 2)",
+          "expected": [
+            3.0,
+            1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "eig_sym2(1, 0, 5)",
+          "expected": [
+            5.0,
+            1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "eig_sym2(0, 1, 0)",
+          "expected": [
+            1.0,
+            -1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "eig_sym2(4, 2, 1)",
+          "expected": [
+            5.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "eig_sym2(3, 0, 3)",
+          "expected": [
+            3.0,
+            3.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "eig_sym2(1, 2, 4)",
+          "expected": [
+            5.0,
+            0.0
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "λ = (a + d)/2 ± sqrt(((a − d)/2)² + b²), from λ² − (a + d)λ + (ad − b²) = 0. Writing the discriminant as a sum of squares shows a real symmetric matrix always has real eigenvalues."
+    },
+    {
+      "id": "ai-p0-la-16",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `rank(A, tol=1e-9)` for a matrix given as a list of rows of numbers. Use Gaussian elimination with partial pivoting and treat a pivot with absolute value at most `tol` as zero. Do not modify `A`.",
+      "starter": "def rank(A, tol=1e-9):\n    pass\n",
+      "solution": "def rank(A, tol=1e-9):\n    M = [list(map(float, row)) for row in A]\n    rows, cols = len(M), len(M[0]) if M else 0\n    r = 0\n    for c in range(cols):\n        if r == rows:\n            break\n        p = max(range(r, rows), key=lambda i: abs(M[i][c]))\n        if abs(M[p][c]) <= tol:\n            continue\n        M[r], M[p] = M[p], M[r]\n        for i in range(r + 1, rows):\n            f = M[i][c] / M[r][c]\n            for j in range(c, cols):\n                M[i][j] -= f * M[r][j]\n        r += 1\n    return r\n",
+      "setup": "def unchanged():\n    A = [[1, 2], [3, 4]]\n    rank(A)\n    return A == [[1, 2], [3, 4]]\n",
+      "tests": [
+        {
+          "expr": "rank([[1, 2, 3], [4, 5, 6], [7, 8, 9]])",
+          "expected": 2
+        },
+        {
+          "expr": "rank([[1, 0], [0, 1]])",
+          "expected": 2
+        },
+        {
+          "expr": "rank([[0, 0], [0, 0]])",
+          "expected": 0
+        },
+        {
+          "expr": "rank([[1, 2], [2, 4], [3, 6]])",
+          "expected": 1
+        },
+        {
+          "expr": "rank([[0, 1], [1, 0]])",
+          "expected": 2
+        },
+        {
+          "expr": "rank([[1, 2, 3, 4]])",
+          "expected": 1
+        },
+        {
+          "expr": "rank([[0, 0, 1], [0, 2, 0], [0, 0, 3]])",
+          "expected": 2
+        },
+        {
+          "expr": "unchanged()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Rank is the number of pivots. Partial pivoting (largest entry in the column) is needed both for a zero in the pivot position, as in [[0, 1], [1, 0]], and for numerical stability. A column with no pivot is skipped without consuming a row."
+    },
+    {
+      "id": "ai-p0-la-17",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `gram_schmidt(vectors)`: given a list of vectors (lists of floats), return an orthonormal list spanning the same space, built in order. A vector whose remainder has norm at most `1e-10` after removing its components along the earlier basis vectors is dropped.",
+      "starter": "def gram_schmidt(vectors):\n    pass\n",
+      "solution": "import math\n\ndef gram_schmidt(vectors):\n    basis = []\n    for v in vectors:\n        w = list(map(float, v))\n        for q in basis:\n            c = sum(x * y for x, y in zip(w, q))\n            w = [x - c * y for x, y in zip(w, q)]\n        n = math.sqrt(sum(x * x for x in w))\n        if n > 1e-10:\n            basis.append([x / n for x in w])\n    return basis\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "gram_schmidt([[3, 4]])",
+          "expected": [
+            [
+              0.6,
+              0.8
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "gram_schmidt([[1, 1], [1, 0]])",
+          "expected": [
+            [
+              0.7071067811865475,
+              0.7071067811865475
+            ],
+            [
+              0.7071067811865477,
+              -0.7071067811865474
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "gram_schmidt([[1, 0, 0], [1, 1, 0], [1, 1, 1]])",
+          "expected": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              1.0
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "gram_schmidt([[1, 2], [2, 4]])",
+          "expected": [
+            [
+              0.4472135954999579,
+              0.8944271909999159
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "len(gram_schmidt([[1, 2, 3], [4, 5, 6], [7, 8, 9]]))",
+          "expected": 2
+        },
+        {
+          "expr": "gram_schmidt([[0, 0], [0, 2]])",
+          "expected": [
+            [
+              0.0,
+              1.0
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "gram_schmidt([[2, 0, 0], [1, 3, 0]])",
+          "expected": [
+            [
+              1.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              1.0,
+              0.0
+            ]
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Each new vector has its projections onto the basis so far subtracted, then is normalised. Subtracting from the running remainder `w` (modified Gram–Schmidt) is more stable than projecting the original vector. The number of vectors kept is the rank."
+    },
+    {
+      "id": "ai-p0-la-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain why the singular values of a real matrix `A` are the square roots of the eigenvalues of `AᵀA`, why those eigenvalues are never negative, and how `U` is obtained once `V` is known.",
+      "model_answer": "AᵀA is symmetric, so it has real eigenvalues and an orthonormal eigenbasis V: AᵀA vᵢ = λᵢ vᵢ. It is positive semi-definite because xᵀAᵀAx = ‖Ax‖² ≥ 0, so λᵢ = ‖A vᵢ‖² ≥ 0. Define σᵢ = sqrt(λᵢ) = ‖A vᵢ‖. For σᵢ > 0 set uᵢ = A vᵢ / σᵢ. These are unit vectors and mutually orthogonal, since (A vᵢ)·(A vⱼ) = vᵢᵀAᵀA vⱼ = λⱼ vᵢ·vⱼ = 0 for i ≠ j. So A vᵢ = σᵢ uᵢ for every i, which is A V = U Σ, that is A = U Σ Vᵀ. Substituting back, AᵀA = V Σ² Vᵀ, confirming the eigenvalues are σᵢ². If rank < number of rows, U is completed with any orthonormal basis of the remaining space.",
+      "rubric": [
+        "AᵀA is symmetric, so it has real eigenvalues and orthonormal eigenvectors (the columns of V)",
+        "xᵀAᵀAx = ‖Ax‖² ≥ 0, so the eigenvalues are non-negative",
+        "σᵢ = sqrt(λᵢ) = ‖A vᵢ‖",
+        "uᵢ = A vᵢ / σᵢ, and these are orthonormal because vᵢᵀAᵀA vⱼ = 0 for i ≠ j",
+        "Together A V = U Σ, so A = U Σ Vᵀ and AᵀA = V Σ² Vᵀ"
+      ],
+      "explain": "The SVD is the eigendecomposition of AᵀA (for V) and AAᵀ (for U) glued together by A vᵢ = σᵢ uᵢ. Non-negativity comes from ‖Ax‖² being a squared length."
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+ "track": "ai",
+ "phase": "Phase 6 · Inference and production",
+ "order": 46,
+ "title": "Serving: latency, throughput and cost",
+ "est_hours": 8,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p6-serve-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does time to first token (TTFT) mainly measure?",
+   "options": [
+    "The time to load the model",
+    "Queueing plus the prefill of the prompt, until the first output token is produced",
+    "The average time between output tokens",
+    "The total request latency"
+   ],
+   "answer": 1,
+   "explain": "TTFT grows with prompt length and queueing. The time per output token (TPOT, or inter-token latency) after that is set by decoding speed."
+  },
+  {
+   "id": "ai-p6-serve-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "TTFT is 0.3 s and each further token takes 20 ms. How many seconds does a 256-token response take end to end?",
+   "match": "number",
+   "accept": [
+    5.4
+   ],
+   "tol": 1e-06,
+   "explain": "The first token arrives at TTFT; the remaining 255 take 20 ms each: 0.3 + 5.1 = 5.4 s."
+  },
+  {
+   "id": "ai-p6-serve-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A 7B model in bf16 (14 GB of weights) decodes at batch size 1 on a GPU with 2 TB/s of memory bandwidth. Ignoring the KV cache, what is the upper bound on tokens per second? Give 1 decimal.",
+   "match": "number",
+   "accept": [
+    142.8571428571
+   ],
+   "tol": 0.1,
+   "explain": "Each token reads every weight once: 2e12 / 14e9 = 142.9 tokens per second at best. Real systems reach a fraction of this."
+  },
+  {
+   "id": "ai-p6-serve-04",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `decode_tokens_per_s(weight_bytes, kv_bytes_per_token, ctx, batch, bandwidth)`: a memory-bound model of one decode step that reads all weights once plus the KV cache of every sequence (`ctx` tokens each). Return total generated tokens per second across the batch.",
+   "starter": "def decode_tokens_per_s(weight_bytes, kv_bytes_per_token, ctx, batch, bandwidth):\n    pass\n",
+   "solution": "def decode_tokens_per_s(weight_bytes, kv_bytes_per_token, ctx, batch, bandwidth):\n    step = (weight_bytes + batch * ctx * kv_bytes_per_token) / bandwidth\n    return batch / step\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "decode_tokens_per_s(14e9, 0, 0, 1, 2e12)",
+     "expected": 142.85714285714286,
+     "tol": 1e-06
+    },
+    {
+     "expr": "decode_tokens_per_s(14e9, 0, 0, 8, 2e12)",
+     "expected": 1142.857142857143,
+     "tol": 1e-06
+    },
+    {
+     "expr": "decode_tokens_per_s(14e9, 524288, 4096, 8, 2e12)",
+     "expected": 513.1516077113763,
+     "tol": 1e-06
+    },
+    {
+     "expr": "decode_tokens_per_s(14e9, 524288, 4096, 64, 2e12)",
+     "expected": 845.2250696757905,
+     "tol": 1e-06
+    },
+    {
+     "expr": "decode_tokens_per_s(1e9, 1e6, 1000, 1, 1e12)",
+     "expected": 500.0,
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Weights are read once per step whatever the batch, so batching multiplies throughput until the KV reads (which grow with batch x context) or compute take over. This is the main reason serving batches aggressively."
+  },
+  {
+   "id": "ai-p6-serve-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A GPU costs $4.00 per hour and sustains 2,500 output tokens per second. What is the cost per million output tokens, in dollars? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.4444444444
+   ],
+   "tol": 0.001,
+   "explain": "2,500 x 3,600 = 9e6 tokens per hour, so $4 / 9 = $0.444 per million. Utilisation below 100 percent raises it proportionally."
+  },
+  {
+   "id": "ai-p6-serve-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why is prefill usually compute-bound while decoding is memory-bound?",
+   "options": [
+    "Prefill uses fp32",
+    "Prefill processes many prompt tokens per forward pass, reusing each weight many times; decoding processes one token per sequence per pass, so each weight read does little work",
+    "Decoding uses a different model",
+    "Prefill skips attention"
+   ],
+   "answer": 1,
+   "explain": "Arithmetic intensity scales with the number of tokens processed per weight read. Decoding only reaches high intensity with large batches."
+  },
+  {
+   "id": "ai-p6-serve-07",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A service handles 20 requests per second, each taking 5 seconds on average. How many requests are in flight on average?",
+   "match": "number",
+   "accept": [
+    100
+   ],
+   "tol": 0,
+   "explain": "Little's law: concurrency = arrival rate x time in system = 100. The serving system must hold 100 KV caches at once."
+  },
+  {
+   "id": "ai-p6-serve-08",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "An 80 GB GPU holds 14 GB of weights. The KV cache needs 0.5 MiB (524,288 bytes) per token, and every sequence may grow to 4,096 tokens. Ignoring activations, how many full-length sequences fit at once?",
+   "match": "number",
+   "accept": [
+    30
+   ],
+   "tol": 0,
+   "explain": "(80e9 - 14e9) / (4,096 x 524,288) = 30.7, so 30 sequences. Grouped-query attention with 8 KV heads instead of 32 would allow about 4x more."
+  },
+  {
+   "id": "ai-p6-serve-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Raising the maximum batch size of a decode server typically does what?",
+   "options": [
+    "Lowers both throughput and latency",
+    "Raises throughput (tokens per second overall) while raising per-token latency for each request",
+    "Has no effect once the model fits",
+    "Lowers throughput and raises latency"
+   ],
+   "answer": 1,
+   "explain": "More sequences share each weight read, so total tokens per second grow, but each step reads more KV cache and does more work, so each request's tokens arrive more slowly. Serving picks the batch that meets the latency target."
+  },
+  {
+   "id": "ai-p6-serve-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What problem does chunked prefill solve?",
+   "options": [
+    "Prompts longer than the context window",
+    "A long prompt's prefill monopolising the GPU and stalling decoding for other requests; splitting it into chunks interleaved with decode steps evens out inter-token latency",
+    "Quantisation error in long prompts",
+    "KV cache fragmentation"
+   ],
+   "answer": 1,
+   "explain": "Without it, one 30k-token prompt can freeze every streaming response for the length of its prefill."
+  },
+  {
+   "id": "ai-p6-serve-11",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Many requests share the same 2,000-token system prompt. What saves the most prefill work?",
+   "options": [
+    "A higher temperature",
+    "Prefix caching: reuse the stored KV blocks of the shared prefix instead of recomputing them",
+    "A larger batch",
+    "Speculative decoding"
+   ],
+   "answer": 1,
+   "explain": "Keys and values of an identical prefix are identical, so they can be computed once and shared, cutting TTFT and compute."
+  },
+  {
+   "id": "ai-p6-serve-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why do API providers often price input tokens lower than output tokens?",
+   "options": [
+    "Input tokens are shorter",
+    "Input tokens are processed in parallel during prefill at high utilisation, while each output token needs its own memory-bound decode step",
+    "Output tokens use a bigger model",
+    "Input tokens are cached forever"
+   ],
+   "answer": 1,
+   "explain": "A prompt token costs a share of one efficient forward pass; an output token costs a whole decode step shared only with the other sequences in the batch."
+  },
+  {
+   "id": "ai-p6-serve-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What is disaggregated serving (separating prefill and decode)?",
+   "options": [
+    "Running each layer on a different GPU",
+    "Running prefill and decode on separate GPU pools and transferring the KV cache, so each phase can be sized and batched for its own bottleneck",
+    "Serving each user from a different region",
+    "Splitting the vocabulary across GPUs"
+   ],
+   "answer": 1,
+   "explain": "Prefill wants compute; decode wants memory bandwidth and capacity. Separating them avoids interference at the cost of moving the KV cache."
+  },
+  {
+   "id": "ai-p6-serve-14",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Why report p99 latency and not only the mean?",
+   "options": [
+    "The mean is always larger",
+    "Tail latency is what the slowest users experience, and queueing makes it grow much faster than the mean near capacity",
+    "p99 is easier to compute",
+    "The mean ignores errors"
+   ],
+   "answer": 1,
+   "explain": "Service-level objectives are written on percentiles. A system can have a fine mean and an unacceptable tail."
+  },
+  {
+   "id": "ai-p6-serve-15",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A model must serve 3 billion output tokens per day. One GPU sustains 2,500 output tokens per second at the target latency. How many GPUs are needed at a constant rate, rounded up?",
+   "match": "number",
+   "accept": [
+    14
+   ],
+   "tol": 0,
+   "explain": "3e9 / 86,400 = 34,722 tokens per second; divided by 2,500 is 13.9, so 14 GPUs, before headroom for peaks, which in practice dominate sizing."
+  },
+  {
+   "id": "ai-p6-serve-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "You serve a fine-tuned 8B model. Users complain that responses start slowly at busy times, while total throughput looks fine. Diagnose and propose fixes.",
+   "model_answer": "Slow starts point at TTFT, not decode speed. Causes: queueing because the scheduler admits new requests only when slots free up; long prefills (big prompts, no prefix caching) competing with decode; KV cache memory exhausted so new sequences wait or older ones are pre-empted; batch size tuned for throughput rather than latency. Measure: TTFT split into queue time and prefill time, prompt length distribution, KV cache utilisation and pre-emption counts, and p50/p99 by load. Fixes: prefix caching for shared system prompts; chunked prefill so prefill interleaves with decode; more KV memory per GPU via quantised KV cache or more GPUs; limit maximum batch or set a TTFT-aware scheduler; separate prefill and decode pools if the load justifies it; autoscale on queue length rather than GPU utilisation. Re-measure p99 TTFT at peak load to confirm.",
+   "rubric": [
+    "Identify TTFT (queueing plus prefill) as the metric, distinct from throughput",
+    "Possible causes: queueing, long prefills, KV memory exhaustion and pre-emption",
+    "Measurements that separate them",
+    "Fixes: prefix caching, chunked prefill, KV capacity, scheduler or batch limits, disaggregation, autoscaling",
+    "Verify with tail latency at peak"
+   ],
+   "explain": "Throughput and latency are different targets; serving work is mostly about trading one for the other deliberately."
+  }
+ ]
+}

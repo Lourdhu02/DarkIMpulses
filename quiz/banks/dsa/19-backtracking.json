@@ -1,0 +1,482 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 19,
+ "title": "Backtracking",
+ "est_hours": 10.5,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-bk-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Which sequence describes one step of a backtracking search?",
+   "options": [
+    "Make a choice, recurse on what remains, then undo the choice",
+    "Sort the input, then take the best item greedily",
+    "Fill a table from small subproblems to large ones",
+    "Put the start state in a queue and expand level by level"
+   ],
+   "answer": 0,
+   "explain": "Backtracking is a depth-first walk of the tree of partial solutions. Undoing the choice restores the shared state before the next option is tried."
+  },
+  {
+   "id": "dsa-bk-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "How many subsets does a set of 10 distinct items have, counting the empty set and the full set?",
+   "match": "number",
+   "accept": [
+    1024
+   ],
+   "explain": "Each item is either in or out: 2^10 = 1024."
+  },
+  {
+   "id": "dsa-bk-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A combinations routine recurses with `go(start, path)` and loops `for i in range(start, n)`,\ncalling `go(i + 1, path)`. What is the `start` parameter for?",
+   "options": [
+    "It stops the same group of items from being produced again in a different order",
+    "It limits the recursion depth to `start`",
+    "It makes the output sorted by length",
+    "It lets an item be used more than once"
+   ],
+   "answer": 0,
+   "explain": "Only items after the last chosen one may be added, so each combination is generated in exactly one order (increasing index). Without it `[1, 2]` and `[2, 1]` would both appear."
+  },
+  {
+   "id": "dsa-bk-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "How many different ordered arrangements of 3 items can be made from 5 distinct items, with no item used twice?",
+   "match": "number",
+   "accept": [
+    60
+   ],
+   "explain": "5 choices for the first place, 4 for the second, 3 for the third: 5 * 4 * 3 = 60."
+  },
+  {
+   "id": "dsa-bk-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef subsets(nums):\n    res, path = [], []\n    def go(i):\n        if i == len(nums):\n            res.append(path)\n            return\n        path.append(nums[i])\n        go(i + 1)\n        path.pop()\n        go(i + 1)\n    go(0)\n    return res\n```\n\nWhat does `subsets([1, 2])` return?",
+   "options": [
+    "`[[], [], [], []]`",
+    "`[[1, 2], [1], [2], []]`",
+    "`[[1, 2], [1, 2], [1, 2], [1, 2]]`",
+    "`[[]]`"
+   ],
+   "answer": 0,
+   "explain": "`res.append(path)` stores four references to the same list. Every `append` is later undone by a `pop`, so when the search ends that one list is empty. Store a copy: `res.append(path[:])`."
+  },
+  {
+   "id": "dsa-bk-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef perms(nums):\n    res, path, used = [], [], [False] * len(nums)\n    def go():\n        if len(path) == len(nums):\n            res.append(path[:])\n            return\n        for i in range(len(nums)):\n            if used[i]:\n                continue\n            used[i] = True\n            path.append(nums[i])\n            go()\n            path.pop()\n    go()\n    return res\n```\n\nWhat does `perms([1, 2, 3])` return?",
+   "options": [
+    "`[[1, 2, 3]]`",
+    "All six permutations",
+    "`[]`",
+    "`[[1, 2, 3], [1, 3, 2]]`"
+   ],
+   "answer": 0,
+   "explain": "`used[i]` is never set back to `False`. After the first full permutation every index stays marked, so each loop on the way back up finds nothing left to try. The undo step must reverse every change: `path.pop()` and `used[i] = False`."
+  },
+  {
+   "id": "dsa-bk-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The input is sorted and may contain duplicates. Inside `for i in range(start, n)` a\nsolution has:\n\n```python\nif i > start and nums[i] == nums[i - 1]:\n    continue\n```\n\nWhat does this line do?",
+   "options": [
+    "At one depth of the search it tries each distinct value only once, so identical results are not produced twice",
+    "It removes all duplicate values, so each value can appear at most once in a result",
+    "It stops the search as soon as any duplicate is seen",
+    "It skips the first item of every group of equal values"
+   ],
+   "answer": 0,
+   "explain": "`i > start` means the value was already tried as the choice for this position. Choosing an equal value here would lead to the same results again. The same value can still be used at the next depth (there `i == start`), so results such as `[2, 2]` are still produced."
+  },
+  {
+   "id": "dsa-bk-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Two tasks use the same input, a list of coin values and a target amount. Task A: list every distinct combination of coins that adds up to the target. Task B: return only how many combinations there are. Which pairing is the best fit?",
+   "options": [
+    "A: backtracking; B: dynamic programming",
+    "A: dynamic programming; B: backtracking",
+    "A: binary search; B: greedy",
+    "A: greedy; B: backtracking"
+   ],
+   "answer": 0,
+   "explain": "Listing every solution means visiting each one, which is what backtracking does. Counting does not need the solutions themselves, so overlapping subproblems can be merged with DP, which is far faster."
+  },
+  {
+   "id": "dsa-bk-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Candidates are positive and sorted ascending. A search for combinations that sum to\n`remaining` loops over candidates and has:\n\n```python\nif cand[i] > remaining:\n    break\n```\n\nWhy is `break` (rather than `continue`) correct here?",
+   "options": [
+    "Every later candidate is at least as large, so none of them can fit either",
+    "`break` and `continue` behave the same inside a recursive function",
+    "`continue` would skip valid combinations",
+    "Because the candidates are distinct"
+   ],
+   "answer": 0,
+   "explain": "The sort order makes the failure monotonic: once one candidate exceeds what is left, all the following ones do too. `continue` would give the same results but would test every remaining candidate for nothing. Without sorting, only `continue` would be safe."
+  },
+  {
+   "id": "dsa-bk-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A backtracking routine builds permutations of `n` items in a single shared `path` list. Not counting the output, how much extra space does it use?",
+   "options": [
+    "O(n): the path, the used-markers and a recursion depth of n",
+    "O(n!): one frame per permutation",
+    "O(n²): each level copies the path",
+    "O(1)"
+   ],
+   "answer": 0,
+   "explain": "Only one root-to-leaf path of the search tree is alive at a time. It is n levels deep, and the shared path and markers are O(n). The n! results are output, not working space."
+  },
+  {
+   "id": "dsa-bk-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `quiet_strings(n)` returning every string of length `n` made of `0` and `1` that does\nnot contain `11`, in ascending order. `quiet_strings(0)` is `[\"\"]`.\n\nBuild the strings one character at a time and never extend a string that already breaks\nthe rule.",
+   "starter": "def quiet_strings(n):\n    pass\n",
+   "solution": "def quiet_strings(n):\n    out = []\n    path = []\n\n    def go():\n        if len(path) == n:\n            out.append(\"\".join(path))\n            return\n        path.append(\"0\")\n        go()\n        path.pop()\n        if not path or path[-1] != \"1\":\n            path.append(\"1\")\n            go()\n            path.pop()\n\n    go()\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "quiet_strings(0)",
+     "expected": [
+      ""
+     ]
+    },
+    {
+     "expr": "quiet_strings(1)",
+     "expected": [
+      "0",
+      "1"
+     ]
+    },
+    {
+     "expr": "quiet_strings(2)",
+     "expected": [
+      "00",
+      "01",
+      "10"
+     ]
+    },
+    {
+     "expr": "quiet_strings(3)",
+     "expected": [
+      "000",
+      "001",
+      "010",
+      "100",
+      "101"
+     ]
+    },
+    {
+     "expr": "len(quiet_strings(10))",
+     "expected": 144
+    },
+    {
+     "expr": "quiet_strings(12) == sorted(quiet_strings(12))",
+     "expected": true
+    },
+    {
+     "expr": "len(quiet_strings(20))",
+     "expected": 17711
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "At each position try `0`, then try `1` only if the previous character is not `1`. Trying `0` first yields ascending order, and the check prunes a branch the moment it becomes invalid instead of filtering 2^n strings at the end."
+  },
+  {
+   "id": "dsa-bk-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`nums` is a list of distinct positive integers. Write `subsets_with_sum(nums, target)`\nreturning every subset whose items add up to `target`. Each subset is a list in ascending\norder, and the list of subsets is sorted. `target >= 0`; the empty subset has sum 0.\n\n`nums` can have 40 items when the target is small, so cut branches that cannot succeed.",
+   "starter": "def subsets_with_sum(nums, target):\n    pass\n",
+   "solution": "def subsets_with_sum(nums, target):\n    nums = sorted(nums)\n    out = []\n    path = []\n\n    def go(start, remaining):\n        if remaining == 0:\n            out.append(path[:])\n            return\n        for i in range(start, len(nums)):\n            if nums[i] > remaining:\n                break\n            path.append(nums[i])\n            go(i + 1, remaining - nums[i])\n            path.pop()\n\n    go(0, target)\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "subsets_with_sum([1, 2, 3, 4], 5)",
+     "expected": [
+      [
+       1,
+       4
+      ],
+      [
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "expr": "subsets_with_sum([5], 5)",
+     "expected": [
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "expr": "subsets_with_sum([], 0)",
+     "expected": [
+      []
+     ]
+    },
+    {
+     "expr": "subsets_with_sum([2, 4], 3)",
+     "expected": []
+    },
+    {
+     "expr": "subsets_with_sum([3, 1, 2], 3)",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      [
+       3
+      ]
+     ]
+    },
+    {
+     "expr": "subsets_with_sum([1, 2, 3], 0)",
+     "expected": [
+      []
+     ]
+    },
+    {
+     "expr": "subsets_with_sum(list(range(40, 0, -1)), 6)",
+     "expected": [
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       1,
+       5
+      ],
+      [
+       2,
+       4
+      ],
+      [
+       6
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 3,
+   "explain": "Sort first. Then a candidate larger than what remains ends the loop, because all later ones are larger too. Reaching 0 ends the branch, since every further item would overshoot. Checking all 2^40 subsets is impossible; the pruned search visits only a handful of nodes."
+  },
+  {
+   "id": "dsa-bk-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `arrangements(items)` returning every distinct ordering of the list `items`, which\nmay contain repeated values. Each ordering is a list; the result is sorted ascending and\nhas no duplicates. `arrangements([])` is `[[]]`.",
+   "starter": "def arrangements(items):\n    pass\n",
+   "solution": "def arrangements(items):\n    items = sorted(items)\n    n = len(items)\n    used = [False] * n\n    out = []\n    path = []\n\n    def go():\n        if len(path) == n:\n            out.append(path[:])\n            return\n        for i in range(n):\n            if used[i]:\n                continue\n            if i > 0 and items[i] == items[i - 1] and not used[i - 1]:\n                continue\n            used[i] = True\n            path.append(items[i])\n            go()\n            path.pop()\n            used[i] = False\n\n    go()\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "arrangements([1, 1, 2])",
+     "expected": [
+      [
+       1,
+       1,
+       2
+      ],
+      [
+       1,
+       2,
+       1
+      ],
+      [
+       2,
+       1,
+       1
+      ]
+     ]
+    },
+    {
+     "expr": "arrangements([])",
+     "expected": [
+      []
+     ]
+    },
+    {
+     "expr": "arrangements([7])",
+     "expected": [
+      [
+       7
+      ]
+     ]
+    },
+    {
+     "expr": "arrangements([2, 1])",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      [
+       2,
+       1
+      ]
+     ]
+    },
+    {
+     "expr": "arrangements([3, 3, 3])",
+     "expected": [
+      [
+       3,
+       3,
+       3
+      ]
+     ]
+    },
+    {
+     "expr": "len(arrangements([1, 1, 1, 1, 2, 2, 2, 2, 3]))",
+     "expected": 630
+    },
+    {
+     "expr": "len(arrangements([5] * 12))",
+     "expected": 1
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "After sorting, equal values are neighbours. Using a value only when the equal value before it is already in the path forces equal items to be placed in one fixed order, so each distinct ordering is produced once. Generating all n! orderings and removing duplicates is too slow when many items repeat."
+  },
+  {
+   "id": "dsa-bk-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "`n` guests numbered `0` to `n - 1` sit in a single row. `enemies` is a list of pairs\n`(a, b)` of guests who must not sit next to each other. Write `count_seatings(n, enemies)`\nreturning the number of valid orders of all the guests. With no guests there is one\n(empty) order.",
+   "starter": "def count_seatings(n, enemies):\n    pass\n",
+   "solution": "def count_seatings(n, enemies):\n    bad = set()\n    for a, b in enemies:\n        bad.add((a, b))\n        bad.add((b, a))\n    used = [False] * n\n\n    def go(last, placed):\n        if placed == n:\n            return 1\n        total = 0\n        for g in range(n):\n            if used[g] or (last, g) in bad:\n                continue\n            used[g] = True\n            total += go(g, placed + 1)\n            used[g] = False\n        return total\n\n    return go(-1, 0)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_seatings(3, [(0, 1)])",
+     "expected": 2
+    },
+    {
+     "expr": "count_seatings(1, [])",
+     "expected": 1
+    },
+    {
+     "expr": "count_seatings(0, [])",
+     "expected": 1
+    },
+    {
+     "expr": "count_seatings(2, [(0, 1)])",
+     "expected": 0
+    },
+    {
+     "expr": "count_seatings(3, [])",
+     "expected": 6
+    },
+    {
+     "expr": "count_seatings(4, [(0, 1), (2, 3)])",
+     "expected": 8
+    },
+    {
+     "expr": "count_seatings(4, [(1, 0), (0, 1)])",
+     "expected": 12
+    },
+    {
+     "expr": "count_seatings(8, [(i, i + 1) for i in range(7)])",
+     "expected": 5242
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "Place guests left to right. A guest is tried only if unused and not an enemy of the guest just placed, so invalid rows are cut at the first bad neighbour instead of being built in full."
+  },
+  {
+   "id": "dsa-bk-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `case_variants(s)` returning every string obtained from `s` by choosing upper or\nlower case for each ASCII letter independently. Other characters stay as they are.\nReturn the strings in ascending order (as Python compares strings) without duplicates.",
+   "starter": "def case_variants(s):\n    pass\n",
+   "solution": "def case_variants(s):\n    out = []\n    path = []\n\n    def go(i):\n        if i == len(s):\n            out.append(\"\".join(path))\n            return\n        ch = s[i]\n        options = (ch.upper(), ch.lower()) if ch.isalpha() else (ch,)\n        for o in options:\n            path.append(o)\n            go(i + 1)\n            path.pop()\n\n    go(0)\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "case_variants(\"a1b\")",
+     "expected": [
+      "A1B",
+      "A1b",
+      "a1B",
+      "a1b"
+     ]
+    },
+    {
+     "expr": "case_variants(\"\")",
+     "expected": [
+      ""
+     ]
+    },
+    {
+     "expr": "case_variants(\"12\")",
+     "expected": [
+      "12"
+     ]
+    },
+    {
+     "expr": "case_variants(\"z\")",
+     "expected": [
+      "Z",
+      "z"
+     ]
+    },
+    {
+     "expr": "case_variants(\"Ab\")",
+     "expected": [
+      "AB",
+      "Ab",
+      "aB",
+      "ab"
+     ]
+    },
+    {
+     "expr": "len(case_variants(\"abcdefgh12\"))",
+     "expected": 256
+    },
+    {
+     "expr": "case_variants(\"x-Y\") == sorted(set(case_variants(\"x-Y\")))",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "One decision per character: letters have two options, everything else has one. Trying the upper-case option first gives ascending order, because upper-case letters sort before lower-case ones."
+  },
+  {
+   "id": "dsa-bk-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Backtracking solutions usually keep one shared `path` list and follow every recursive call\nwith an undo step (`path.pop()`, `used[i] = False`, restoring a grid cell).\n\nExplain what invariant the undo step maintains, what goes wrong without it, and why a\nresult must be copied when it is recorded.",
+   "model_answer": "Invariant: when a call at depth d starts and whenever it is about to try its next option, the shared state describes exactly the choices made by its ancestors: path holds d items and the markers match them. A recursive call adds its own choice and may go deeper, but before it returns control to the loop every change it made is reversed, so the next option starts from the same state as the first one did. Without the undo, choices from an abandoned branch leak into its siblings: the path keeps growing, items stay marked as used and later branches are wrongly skipped or contain items they never chose. Because there is only one path list and it keeps changing, appending it to the results stores a reference to that one object; by the end of the search it has been emptied or overwritten, so every stored result looks the same. Recording path[:] or a joined string takes a snapshot at the moment the solution is complete.",
+   "rubric": [
+    "The shared state at depth d always equals the choices of the current branch only",
+    "Each call reverses every change it made before the next option is tried",
+    "Without undo, state from one branch leaks into sibling branches (wrong or missing results)",
+    "All state must be undone, not only the path (used flags, grid marks, running sums)",
+    "Results must be copied because the single shared list keeps being mutated after it is recorded"
+   ],
+   "explain": "One mutable state is shared by the whole search; undo keeps it equal to the current branch, and copying freezes a finished solution."
+  }
+ ]
+}

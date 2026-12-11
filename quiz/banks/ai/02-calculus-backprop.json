@@ -1,0 +1,452 @@
+{
+  "track": "ai",
+  "phase": "Phase 0 · Maths and tools",
+  "order": 2,
+  "title": "Calculus and backprop: chain rule, Jacobians, gradients",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p0-cb-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`f` maps a vector in Rⁿ to a vector in Rᵐ. With the usual convention `J[i][j] = ∂fᵢ/∂xⱼ`, what is the shape of its Jacobian?",
+      "options": [
+        "(m, n)",
+        "(n, m)",
+        "(n, n)",
+        "(m,)"
+      ],
+      "answer": 0,
+      "explain": "One row per output, one column per input. A scalar-valued function (m = 1) has a 1 × n Jacobian, which is the gradient written as a row."
+    },
+    {
+      "id": "ai-p0-cb-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is the derivative of the logistic sigmoid σ(z) at z = 0?",
+      "match": "number",
+      "accept": [
+        0.25
+      ],
+      "tol": 1e-06,
+      "explain": "σ'(z) = σ(z)(1 − σ(z)) = 0.5 · 0.5 = 0.25. This is the maximum of σ', which is why a deep stack of sigmoids shrinks gradients by at least a factor of 4 per layer."
+    },
+    {
+      "id": "ai-p0-cb-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`f(x, y) = x²y + y³`. What is ∂f/∂y at (x, y) = (2, 1)?",
+      "match": "number",
+      "accept": [
+        7
+      ],
+      "tol": 0,
+      "explain": "∂f/∂y = x² + 3y² = 4 + 3 = 7. The common slip is differentiating with respect to x instead: 2xy = 4."
+    },
+    {
+      "id": "ai-p0-cb-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`z = x * y + x`. At x = 3, y = −2, what is dz/dx?",
+      "match": "number",
+      "accept": [
+        -1
+      ],
+      "tol": 0,
+      "explain": "x reaches z along two paths, and the contributions add: y from the product plus 1 from the sum, so −2 + 1 = −1. In an autograd engine this is why gradients are accumulated with `+=`, not assigned."
+    },
+    {
+      "id": "ai-p0-cb-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`L = (σ(w·x + b) − t)²` with w = 0.5, x = 2, b = −1, t = 1, where σ is the logistic sigmoid. What is dL/dw?",
+      "match": "number",
+      "accept": [
+        -0.5
+      ],
+      "tol": 1e-06,
+      "explain": "z = 0, σ(z) = 0.5. Chain rule: dL/dw = 2(σ − t) · σ(1 − σ) · x = 2(−0.5)(0.25)(2) = −0.5. Each factor is the local derivative of one node on the path from w to L."
+    },
+    {
+      "id": "ai-p0-cb-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Logits are `[1, 2, 3]` and the true class is index 2. The loss is softmax cross-entropy. What is ∂L/∂z₂, the gradient with respect to the logit of the true class? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        -0.334759
+      ],
+      "tol": 0.002,
+      "explain": "The gradient with respect to the logits is p − y. p₂ = e³ / (e¹ + e² + e³) ≈ 0.6652, so the entry is 0.6652 − 1 ≈ −0.3348. It is negative: raising the true logit lowers the loss."
+    },
+    {
+      "id": "ai-p0-cb-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A layer computes `y = W @ x` with `W` of shape (m, n). Backprop hands you `g = ∂L/∂y` of shape (m,). What are `∂L/∂W` and `∂L/∂x`?",
+      "options": [
+        "∂L/∂W = outer(g, x), shape (m, n); ∂L/∂x = Wᵀ @ g, shape (n,)",
+        "∂L/∂W = outer(x, g), shape (n, m); ∂L/∂x = W @ g, shape (m,)",
+        "∂L/∂W = g @ x, a scalar; ∂L/∂x = Wᵀ @ g, shape (n,)",
+        "∂L/∂W = outer(g, x), shape (m, n); ∂L/∂x = W @ g, shape (m,)"
+      ],
+      "answer": 0,
+      "explain": "yᵢ = Σⱼ Wᵢⱼ xⱼ, so ∂L/∂Wᵢⱼ = gᵢ xⱼ (an outer product with the shape of W) and ∂L/∂xⱼ = Σᵢ Wᵢⱼ gᵢ = (Wᵀg)ⱼ. A gradient always has the shape of the thing it is taken with respect to; that alone eliminates the wrong options."
+    },
+    {
+      "id": "ai-p0-cb-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the gradient of `f(x) = xᵀ A x` with respect to `x` when `A` is square but not symmetric?",
+      "options": [
+        "2 A x",
+        "A x",
+        "(A + Aᵀ) x",
+        "Aᵀ x"
+      ],
+      "answer": 2,
+      "explain": "f = Σᵢⱼ xᵢ Aᵢⱼ xⱼ; x appears on both sides, giving Ax from one and Aᵀx from the other. 2Ax is right only when A is symmetric, which is why a gradient checker should be tested with a non-symmetric A."
+    },
+    {
+      "id": "ai-p0-cb-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`y = tanh(x)` is applied elementwise to a vector of length n, and backprop supplies `g = ∂L/∂y`. What does the backward step compute?",
+      "options": [
+        "g @ (1 − y²), a dot product giving a scalar",
+        "g * (1 − y²), an elementwise product",
+        "An n × n dense Jacobian, then a matrix inverse",
+        "g * (1 − x²), an elementwise product"
+      ],
+      "answer": 1,
+      "explain": "The Jacobian of an elementwise function is diagonal with entries 1 − tanh²(xᵢ) = 1 − yᵢ², so the vector–Jacobian product is an elementwise multiply. Backprop never builds the n × n matrix. The derivative is in terms of the output y, not 1 − x²."
+    },
+    {
+      "id": "ai-p0-cb-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A network has 10⁸ parameters and a scalar loss. Why is reverse-mode differentiation used rather than forward mode?",
+      "options": [
+        "Forward mode cannot differentiate through non-linearities such as ReLU",
+        "Reverse mode gets all 10⁸ partial derivatives in one backward pass costing about as much as the forward pass; forward mode needs one pass per parameter",
+        "Reverse mode needs no memory for intermediate values, forward mode must store them all",
+        "Forward mode gives only approximate derivatives, reverse mode exact ones"
+      ],
+      "answer": 1,
+      "explain": "Reverse mode propagates one vector–Jacobian product per output; forward mode one Jacobian–vector product per input. With one output and many inputs, reverse wins by a factor of the parameter count. Its price is memory: every intermediate activation must be kept for the backward pass. Both are exact."
+    },
+    {
+      "id": "ai-p0-cb-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A gradient checker uses the central difference `(f(x + ε) − f(x − ε)) / (2ε)` on `relu` exactly at x = 0 with ε = 1e-6. What value does it report, and what does an autograd framework report?",
+      "options": [
+        "0.5 from the checker, 0 from the framework",
+        "0 from the checker, 0 from the framework",
+        "1 from the checker, 0.5 from the framework",
+        "0.5 from the checker, 1 from the framework"
+      ],
+      "answer": 0,
+      "explain": "(relu(ε) − relu(−ε)) / 2ε = ε / 2ε = 0.5. The function is not differentiable at the kink; frameworks pick the subgradient 0 there. A checker run on a kink reports a mismatch that is not a bug, so test points should stay away from kinks."
+    },
+    {
+      "id": "ai-p0-cb-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "With central differences in float64, the error against the true derivative first falls as ε shrinks, then rises again below about 1e-5 to 1e-6. Why?",
+      "options": [
+        "Truncation error falls like ε, but the Taylor series stops converging for small ε",
+        "Truncation error falls like ε², but round-off error in f(x + ε) − f(x − ε) grows like machine-epsilon / ε",
+        "The function is evaluated in float32 internally once ε is below 1e-6",
+        "Round-off error falls like ε², but truncation error grows like 1 / ε"
+      ],
+      "answer": 1,
+      "explain": "Central differences cancel the even Taylor terms, leaving O(ε²) truncation error. The subtraction of two nearly equal numbers loses relative precision about 1e-16 / ε. The sum is smallest near the cube root of machine epsilon (about 6e-6), so halving ε helps only in the truncation regime."
+    },
+    {
+      "id": "ai-p0-cb-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Backprop visits nodes in reverse topological order. What goes wrong if a node's backward step runs before all of its consumers have run theirs?",
+      "options": [
+        "Nothing: the order only affects speed, the sums come out the same",
+        "Its gradient is counted twice",
+        "The forward values it cached are overwritten",
+        "It passes an incomplete gradient to its inputs, because its own gradient has not finished accumulating"
+      ],
+      "answer": 3,
+      "explain": "A node's gradient is the sum over every path from it to the output. Its backward step multiplies that sum by local derivatives and pushes the result to its inputs. If it runs early, the later contributions arrive after it has already propagated, and they never reach the inputs. Reverse topological order guarantees each node is complete before it is used."
+    },
+    {
+      "id": "ai-p0-cb-14",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "In `L = f(g(h(x)))`, which product gives dL/dx?",
+      "options": [
+        "f'(x) · g'(x) · h'(x)",
+        "f'(g(h(x))) + g'(h(x)) + h'(x)",
+        "f'(g(h(x))) · g'(h(x)) · h'(x)",
+        "f'(h(x)) · g'(x) · h'(x)"
+      ],
+      "answer": 2,
+      "explain": "Each local derivative is evaluated at that function's own input, which is the forward value of the stage before. That is why backprop needs the cached forward activations."
+    },
+    {
+      "id": "ai-p0-cb-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `numerical_grad(f, x, eps=1e-6)`: `f` takes a list of floats and returns a float; return the gradient as a list using central differences. `x` must be left unchanged.",
+      "starter": "def numerical_grad(f, x, eps=1e-6):\n    pass\n",
+      "solution": "def numerical_grad(f, x, eps=1e-6):\n    grad = []\n    for i in range(len(x)):\n        hi = list(x)\n        lo = list(x)\n        hi[i] += eps\n        lo[i] -= eps\n        grad.append((f(hi) - f(lo)) / (2 * eps))\n    return grad\n",
+      "setup": "import math\n\ndef untouched():\n    x = [1.0, 2.0]\n    numerical_grad(lambda v: v[0] * v[1], x)\n    return x == [1.0, 2.0]\n",
+      "tests": [
+        {
+          "expr": "numerical_grad(lambda v: v[0] ** 2 + 3 * v[1], [2.0, 5.0])",
+          "expected": [
+            3.999999998782755,
+            2.9999999995311555
+          ],
+          "tol": 1e-05
+        },
+        {
+          "expr": "numerical_grad(lambda v: math.sin(v[0]) * v[1], [0.0, 2.0])",
+          "expected": [
+            1.9999999999996667,
+            0.0
+          ],
+          "tol": 1e-05
+        },
+        {
+          "expr": "numerical_grad(lambda v: v[0] * v[1] * v[2], [1.0, 2.0, 3.0])",
+          "expected": [
+            5.9999999995064,
+            2.9999999999752447,
+            2.000000000279556
+          ],
+          "tol": 1e-05
+        },
+        {
+          "expr": "numerical_grad(lambda v: 7.0, [1.0, 2.0])",
+          "expected": [
+            0.0,
+            0.0
+          ],
+          "tol": 1e-05
+        },
+        {
+          "expr": "numerical_grad(lambda v: math.exp(v[0]), [0.0])",
+          "expected": [
+            0.9999999999732445
+          ],
+          "tol": 1e-05
+        },
+        {
+          "expr": "numerical_grad(lambda v: v[0] ** 3, [10.0], eps=1e-3)",
+          "expected": [
+            300.00000099983026
+          ],
+          "tol": 1e-05
+        },
+        {
+          "expr": "untouched()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Perturb one coordinate at a time by ±eps and divide the difference by 2·eps. Copying `x` for each evaluation keeps the caller's list intact. The cubic test with a large eps passes only for a central difference: its error there is eps² = 1e-6, a forward difference would be off by about 0.03."
+    },
+    {
+      "id": "ai-p0-cb-16",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "A layer computes `y = W @ x` (`W` is a list of m rows of length n, `x` a list of length n). Write `linear_backward(W, x, g)` where `g` is ∂L/∂y (length m). Return `(dW, dx)`: ∂L/∂W as m rows of length n, and ∂L/∂x as a list of length n.",
+      "starter": "def linear_backward(W, x, g):\n    pass\n",
+      "solution": "def linear_backward(W, x, g):\n    dW = [[gi * xj for xj in x] for gi in g]\n    dx = [sum(W[i][j] * g[i] for i in range(len(g))) for j in range(len(x))]\n    return dW, dx\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "linear_backward([[1.0, 2.0], [3.0, 4.0]], [5.0, 6.0], [1.0, 0.0])",
+          "expected": [
+            [
+              [
+                5.0,
+                6.0
+              ],
+              [
+                0.0,
+                0.0
+              ]
+            ],
+            [
+              1.0,
+              2.0
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "linear_backward([[1.0, 2.0], [3.0, 4.0]], [5.0, 6.0], [1.0, -1.0])",
+          "expected": [
+            [
+              [
+                5.0,
+                6.0
+              ],
+              [
+                -5.0,
+                -6.0
+              ]
+            ],
+            [
+              -2.0,
+              -2.0
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "linear_backward([[1.0, 2.0, 3.0]], [1.0, 0.0, -1.0], [2.0])",
+          "expected": [
+            [
+              [
+                2.0,
+                0.0,
+                -2.0
+              ]
+            ],
+            [
+              2.0,
+              4.0,
+              6.0
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "linear_backward([[1.0], [2.0], [3.0]], [4.0], [1.0, 1.0, 1.0])",
+          "expected": [
+            [
+              [
+                4.0
+              ],
+              [
+                4.0
+              ],
+              [
+                4.0
+              ]
+            ],
+            [
+              6.0
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "linear_backward([[0.5, -0.5], [2.0, 0.0], [1.0, 1.0]], [0.0, 3.0], [0.1, 0.2, 0.3])",
+          "expected": [
+            [
+              [
+                0.0,
+                0.30000000000000004
+              ],
+              [
+                0.0,
+                0.6000000000000001
+              ],
+              [
+                0.0,
+                0.8999999999999999
+              ]
+            ],
+            [
+              0.75,
+              0.25
+            ]
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "∂L/∂W is the outer product of the upstream gradient with the input; ∂L/∂x is Wᵀ applied to the upstream gradient. The non-square tests catch a transposed outer product or a W @ g in place of Wᵀ @ g."
+    },
+    {
+      "id": "ai-p0-cb-17",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `softmax_ce_grad(logits, target)`: the gradient of the softmax cross-entropy loss with respect to the logits (a list of floats) for integer class `target`. It must not overflow for logits of magnitude 1000.",
+      "starter": "def softmax_ce_grad(logits, target):\n    pass\n",
+      "solution": "import math\n\ndef softmax_ce_grad(logits, target):\n    m = max(logits)\n    e = [math.exp(v - m) for v in logits]\n    s = sum(e)\n    g = [v / s for v in e]\n    g[target] -= 1.0\n    return g\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "softmax_ce_grad([1.0, 2.0, 3.0], 2)",
+          "expected": [
+            0.09003057317038046,
+            0.24472847105479764,
+            -0.3347590442251782
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax_ce_grad([0.0, 0.0], 0)",
+          "expected": [
+            -0.5,
+            0.5
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax_ce_grad([1000.0, 0.0, -1000.0], 0)",
+          "expected": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax_ce_grad([1000.0, 1001.0], 0)",
+          "expected": [
+            -0.7310585786300049,
+            0.7310585786300049
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax_ce_grad([5.0], 0)",
+          "expected": [
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "abs(sum(softmax_ce_grad([0.3, -1.2, 2.5, 0.0], 1))) < 1e-12",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The gradient is p − onehot(target). Subtracting the maximum before exponentiating keeps every exponent ≤ 0, so nothing overflows. The entries sum to 0 because the probabilities sum to 1: shifting all logits equally does not change the loss."
+    },
+    {
+      "id": "ai-p0-cb-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain why backpropagation is the chain rule applied in a particular order, and why that order makes the cost of all gradients of a scalar loss about the same as one forward pass.",
+      "model_answer": "A network is a directed acyclic graph of simple operations. For a scalar loss L and any node v, the multivariate chain rule gives ∂L/∂v = Σ over consumers u of v of (∂L/∂u)(∂u/∂v): a sum over every path from v to L. Backprop evaluates this recursively starting from ∂L/∂L = 1 and going through the nodes in reverse topological order, so that when a node is processed all of its consumers have already contributed and its gradient is complete. Each node then does one local vector–Jacobian product per input and adds the result into the input's gradient. Because each intermediate gradient is computed once and reused by everything upstream (dynamic programming over paths, instead of enumerating the exponentially many paths), every edge of the graph is used exactly once. The cost is therefore proportional to the cost of the forward pass, regardless of how many parameters there are. The price is memory: forward activations needed by the local derivatives must be stored. Forward-mode differentiation applies the same chain rule from inputs to outputs and needs one pass per input, which is hopeless for millions of parameters and one output.",
+      "rubric": [
+        "The chain rule for a graph: a node's gradient is the sum over its consumers of (consumer gradient × local derivative)",
+        "Start from ∂L/∂L = 1 and process nodes in reverse topological order so each gradient is complete before it is propagated",
+        "Each node only needs a local vector–Jacobian product; no full Jacobian is formed",
+        "Intermediate gradients are shared across all paths (dynamic programming), so each edge is used once",
+        "Cost is a small constant times the forward pass for all parameters at once, versus one pass per input in forward mode",
+        "The trade-off is storing forward activations for the backward pass"
+      ],
+      "explain": "Backprop is reverse-mode differentiation: the chain rule plus reuse of shared sub-results, ordered so that the single scalar output is seeded once and everything flows back from it."
+    }
+  ]
+}

@@ -1,0 +1,233 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 4: Internals and performance",
+  "order": 11,
+  "title": "MVCC and vacuum",
+  "est_hours": 5,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-mvcc-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does PostgreSQL do physically when you `UPDATE` a row?",
+      "options": [
+        "It writes a new row version and marks the old one as deleted by setting its `xmax`; the old version stays until vacuum removes it",
+        "It overwrites the row in place",
+        "It locks the table and rewrites the page",
+        "It moves the old row to an undo log"
+      ],
+      "answer": 0,
+      "explain": "This is why `UPDATE` behaves like delete plus insert, why tables bloat under heavy updates, and why vacuum exists."
+    },
+    {
+      "id": "pg-mvcc-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What do the hidden columns `xmin` and `xmax` of a row version hold?",
+      "options": [
+        "The id of the transaction that created the version, and of the one that deleted or locked it (0 if none)",
+        "The minimum and maximum values of the row",
+        "The first and last page of the table",
+        "The snapshot boundaries of the current query"
+      ],
+      "answer": 0,
+      "explain": "A snapshot decides visibility from these ids: a version is visible if its `xmin` committed before the snapshot and its `xmax` did not."
+    },
+    {
+      "id": "pg-mvcc-03",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Under MVCC, what happens when one session reads a row that another session is updating?",
+      "options": [
+        "The reader sees the last committed version and does not wait; readers and writers do not block each other",
+        "The reader waits for the writer to commit",
+        "The writer waits for the reader to finish",
+        "The reader gets an error"
+      ],
+      "answer": 0,
+      "explain": "Only writers of the same row block each other. That is the main benefit of keeping old versions."
+    },
+    {
+      "id": "pg-mvcc-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "After a large `DELETE`, a plain `VACUUM` finishes. What happens to the table file size?",
+      "options": [
+        "It usually stays the same: the space is marked free for reuse inside the table, and only completely empty pages at the end may be returned to the OS",
+        "It shrinks to the size of the live data",
+        "It grows, because vacuum writes a copy",
+        "It drops to zero until the next insert"
+      ],
+      "answer": 0,
+      "explain": "Plain `VACUUM` does not compact the table. `VACUUM FULL` (or tools that rebuild the table) returns space but rewrites everything."
+    },
+    {
+      "id": "pg-mvcc-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why is `VACUUM FULL` risky on a busy production table?",
+      "options": [
+        "It rewrites the whole table and holds an `ACCESS EXCLUSIVE` lock, blocking reads and writes until done",
+        "It deletes live rows",
+        "It disables autovacuum permanently",
+        "It cannot be run by the table owner"
+      ],
+      "answer": 0,
+      "explain": "It also needs extra disk space for the new copy. Plain `VACUUM` runs alongside normal reads and writes."
+    },
+    {
+      "id": "pg-mvcc-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "When can PostgreSQL perform a HOT (heap-only tuple) update?",
+      "options": [
+        "When no indexed column changes and the new version fits on the same page as the old one",
+        "Whenever the table has no primary key",
+        "Only when `fillfactor` is 100",
+        "Only during `VACUUM`"
+      ],
+      "answer": 0,
+      "explain": "A HOT update needs no new index entries, and the dead versions in the chain can be pruned during normal page access. Lowering `fillfactor` leaves room on pages for this."
+    },
+    {
+      "id": "pg-mvcc-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Autovacuum runs often, yet dead tuples keep piling up and the table bloats. Which cause fits best?",
+      "options": [
+        "A long-running or `idle in transaction` session holds an old snapshot, so vacuum cannot remove versions it might still need",
+        "The table has too many indexes",
+        "`work_mem` is too small",
+        "The table has a primary key"
+      ],
+      "answer": 0,
+      "explain": "Vacuum can remove a version only when no running transaction could still see it. Find such sessions in `pg_stat_activity` (`xact_start`, `state`) and set `idle_in_transaction_session_timeout`."
+    },
+    {
+      "id": "pg-mvcc-08",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Why must every table be vacuumed at least once every two billion or so transactions?",
+      "options": [
+        "Transaction ids are 32-bit and compared modulo 2^32; vacuum freezes old rows so they stay visible after the counter wraps around",
+        "Statistics expire after that many transactions",
+        "Indexes overflow",
+        "The WAL is full"
+      ],
+      "answer": 0,
+      "explain": "Without freezing, old rows would suddenly appear to be in the future. PostgreSQL warns as the limit approaches and eventually refuses new transaction ids; autovacuum launches anti-wraparound vacuums even when autovacuum is otherwise disabled."
+    },
+    {
+      "id": "pg-mvcc-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How does vacuum help index-only scans?",
+      "options": [
+        "It updates the visibility map, marking pages whose rows are visible to everyone, so index-only scans can skip the heap for those pages",
+        "It rebuilds indexes",
+        "It sorts the table by the index",
+        "It removes `INCLUDE` columns"
+      ],
+      "answer": 0,
+      "explain": "Pages changed since the last vacuum are not all-visible, so index-only scans fall back to heap fetches for them."
+    },
+    {
+      "id": "pg-mvcc-10",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Besides removing dead tuples, what else does autovacuum do?",
+      "options": [
+        "It runs `ANALYZE` to keep planner statistics current when enough rows have changed",
+        "It rebuilds all indexes nightly",
+        "It shrinks tables with `VACUUM FULL`",
+        "It kills idle connections"
+      ],
+      "answer": 0,
+      "explain": "Autovacuum triggers per table from thresholds on changed rows. Large tables often need lower per-table scale factors so it runs often enough."
+    },
+    {
+      "id": "pg-mvcc-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which system column holds the id of the transaction that created a row version? Give its name.",
+      "match": "exact",
+      "accept": [
+        "xmin"
+      ],
+      "explain": "Select it explicitly: `SELECT xmin, xmax, ctid, * FROM t;`. Watching it change after an `UPDATE` shows MVCC in action."
+    },
+    {
+      "id": "pg-mvcc-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "You insert one row and then update it three times, each in its own committed transaction. Before any vacuum or page pruning runs, how many versions of that row exist in the heap?",
+      "match": "number",
+      "accept": [
+        4
+      ],
+      "explain": "Each update writes a new version: one original plus three. Only the last is live; the other three are dead tuples waiting for cleanup."
+    },
+    {
+      "id": "pg-mvcc-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why might you set `fillfactor = 80` on a table?",
+      "options": [
+        "To leave free space on each page so updated versions can stay on the same page, making HOT updates more likely",
+        "To limit the table to 80% of the disk",
+        "To make sequential scans faster",
+        "To cap autovacuum at 80% CPU"
+      ],
+      "answer": 0,
+      "explain": "The default for tables is 100 (pages filled completely). A lower value costs some space and scan speed but helps update-heavy tables."
+    },
+    {
+      "id": "pg-mvcc-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How does `TRUNCATE` differ from `DELETE FROM t` (no `WHERE`)?",
+      "options": [
+        "`TRUNCATE` removes all data at once and frees the space immediately, but takes an `ACCESS EXCLUSIVE` lock; `DELETE` marks each row dead and leaves the space for vacuum",
+        "They are identical",
+        "`TRUNCATE` cannot be rolled back in PostgreSQL",
+        "`DELETE` is faster on large tables"
+      ],
+      "answer": 0,
+      "explain": "In PostgreSQL `TRUNCATE` is transactional and can be rolled back. It does not fire `ON DELETE` row triggers."
+    },
+    {
+      "id": "pg-mvcc-15",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You read a row's `ctid` as `(0,1)`, run `UPDATE` on it, and read the `ctid` again. What do you expect?",
+      "options": [
+        "A different `ctid`, because the new version is a different tuple",
+        "The same `ctid`, because updates are in place",
+        "`NULL`",
+        "An error: `ctid` cannot be selected"
+      ],
+      "answer": 0,
+      "explain": "`ctid` is the physical location (page, item). It changes on every update, so it is never a stable row identifier."
+    },
+    {
+      "id": "pg-mvcc-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain what happens in PostgreSQL when a row is updated, from the write itself until the space is reused.",
+      "model_answer": "The `UPDATE` finds the current version, checks it is visible and not being changed by another transaction (otherwise it waits on the row lock), then writes a new version with `xmin` set to its transaction id, and sets `xmax` on the old version. If no indexed column changed and the page has room, it is a HOT update: the new version goes on the same page and no index entries are added; otherwise new entries are added to every index. The change is written to the WAL first, so it survives a crash. Other transactions keep seeing the old version until the updater commits and their snapshots allow it. Once no running transaction can see the old version, it is dead: page pruning (for HOT chains) or vacuum removes it and marks the space free in the free space map, and vacuum updates the visibility map. The table does not shrink; the space is reused by later inserts and updates.",
+      "rubric": [
+        "A new row version is written; the old one gets `xmax`",
+        "Row-level lock: concurrent writers to the same row wait",
+        "HOT update avoids index entries when no indexed column changes and the page has space",
+        "WAL is written for durability",
+        "Old versions stay visible to older snapshots until no one needs them",
+        "Vacuum or pruning removes dead versions and the space is reused, not returned"
+      ],
+      "explain": "UPDATE = new version + old version marked dead + later cleanup."
+    }
+  ]
+}

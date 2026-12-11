@@ -1,0 +1,436 @@
+{
+ "track": "dsa",
+ "phase": "Phase 1 · Build it yourself",
+ "order": 9,
+ "title": "Sorting and binary search",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-sb-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "```python\na = [1, 3, 3, 3, 7, 9]\nprint(lower_bound(a, 3), lower_bound(a, 4), lower_bound(a, 10))\n```\n\n`lower_bound(a, x)` is the smallest index `i` with `a[i] >= x`, or `len(a)` if there is\nnone. What is printed?",
+   "options": [
+    "`1 4 6`",
+    "`1 4 5`",
+    "`3 4 6`",
+    "`1 3 6`"
+   ],
+   "answer": 0,
+   "explain": "The first item >= 3 is at index 1 (the start of the run of 3s). The first item >= 4 is 7 at index 4. Nothing is >= 10, so the answer is len(a) = 6, not the last index."
+  },
+  {
+   "id": "dsa-sb-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "```python\na = [1, 3, 3, 3, 7, 9]\nprint(last_le(a, 3), last_le(a, 0), last_le(a, 8))\n```\n\n`last_le(a, x)` is the largest index `i` with `a[i] <= x`, or `-1` if there is none.\nWhat is printed?",
+   "options": [
+    "`3 -1 4`",
+    "`1 -1 4`",
+    "`3 0 4`",
+    "`3 -1 5`"
+   ],
+   "answer": 0,
+   "explain": "The last item <= 3 is the end of the run of 3s, index 3. Nothing is <= 0, so -1. The last item <= 8 is 7 at index 4."
+  },
+  {
+   "id": "dsa-sb-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\nc = [7, 2, 9, 4, 5]\np = lomuto_partition(c, 0, 4)\nprint(p, c[p])\n```\n\n`lomuto_partition` uses `a[hi]` as the pivot. What is printed?",
+   "options": [
+    "`2 5`",
+    "`4 5`",
+    "`2 9`",
+    "`3 5`"
+   ],
+   "answer": 0,
+   "explain": "The pivot is 5. Two items (2 and 4) are <= 5, so they end up at indices 0 and 1 and the pivot is swapped into index 2. Lomuto always returns the pivot's final position, so `c[p]` is the pivot value."
+  },
+  {
+   "id": "dsa-sb-04",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the worst-case time of quick sort on `n` items (for example Lomuto partition on an\nalready sorted list)? Answer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*(\\^|\\*\\*)\\s*2\\s*\\)",
+    "O\\(\\s*n²\\s*\\)",
+    "O\\(\\s*n\\s*\\*\\s*n\\s*\\)"
+   ],
+   "explain": "With the last item as pivot and sorted input, every partition splits into n - 1 items and none, so the work is n + (n - 1) + ... + 1 = O(n^2)."
+  },
+  {
+   "id": "dsa-sb-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "`counting_sort` sorts `n` integers whose values span a range of `k = max - min + 1`.\nWhat is its time? Answer in Big-O notation using `n` and `k`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\+\\s*k\\s*\\)",
+    "O\\(\\s*k\\s*\\+\\s*n\\s*\\)"
+   ],
+   "explain": "One pass over the n items to count them, then one pass over the k counters to write the output. No comparisons between items are made."
+  },
+  {
+   "id": "dsa-sb-06",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "How much extra space does `merge_sort` (returning a new list) need for `n` items?\nAnswer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Merging needs a second buffer as large as the data being merged. The recursion depth is only O(log n), so O(n) dominates."
+  },
+  {
+   "id": "dsa-sb-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Records are sorted by `price` only, and several records have the same price. Which of\nthe sorts in `sorting.py` are required to keep equal-priced records in their original\nrelative order?",
+   "options": [
+    "`insertion_sort` and `merge_sort`",
+    "`quick_sort_lomuto` and `quick_sort_hoare`",
+    "Only `merge_sort`",
+    "All of them: every comparison sort is stable"
+   ],
+   "answer": 0,
+   "explain": "Stability is required of insertion sort and merge sort. Quick sort swaps items across long distances during partitioning, so equal items can change order; the spec does not require it to be stable."
+  },
+  {
+   "id": "dsa-sb-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This insertion sort returns correctly sorted numbers but fails one of the spec's tests.\nWhich one, and why?\n\n```python\ndef insertion_sort(a):\n    for i in range(1, len(a)):\n        key = a[i]\n        j = i - 1\n        while j >= 0 and key <= a[j]:\n            a[j + 1] = a[j]\n            j -= 1\n        a[j + 1] = key\n```",
+   "options": [
+    "The stability test: `<=` moves `key` in front of earlier items that compare equal; it must be `key < a[j]`",
+    "The empty-list test: `range(1, 0)` raises an error",
+    "The reverse-sorted test: the inner loop stops one step too early",
+    "The already-sorted test: the loop does O(n²) work and times out"
+   ],
+   "answer": 0,
+   "explain": "With `<=`, an item is shifted past earlier items equal to it, which reverses their original order. With `<` the shifting stops at the first item that is not greater, so equal items stay in order. Sorted values still come out right, which is why only the stability test notices."
+  },
+  {
+   "id": "dsa-sb-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef lower_bound(a, x):\n    lo, hi = 0, len(a)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] < x:\n            lo = mid\n        else:\n            hi = mid\n    return lo\n```\n\nWhat happens on `lower_bound([1, 3], 3)`?",
+   "options": [
+    "It never returns: with `lo = 0, hi = 1`, `mid` is 0 and `lo = mid` changes nothing",
+    "It returns 0",
+    "It returns 2",
+    "It raises `IndexError`"
+   ],
+   "answer": 0,
+   "explain": "When `a[mid] < x`, index `mid` itself is ruled out, so the range must shrink to `lo = mid + 1`. With `lo = mid` and integer division rounding down, a range of size 1 keeps `mid == lo` forever. Every branch of a binary search must make the range strictly smaller."
+  },
+  {
+   "id": "dsa-sb-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "`j = hoare_partition(a, lo, hi)` returns an index with `lo <= j < hi` such that every item\nin `a[lo..j]` is `<=` every item in `a[j+1..hi]`. Which recursive calls make\n`quick_sort_hoare` correct?",
+   "options": [
+    "Sort `a[lo..j]` and `a[j+1..hi]`",
+    "Sort `a[lo..j-1]` and `a[j+1..hi]`",
+    "Sort `a[lo..j]` and `a[j..hi]`",
+    "Sort `a[lo..j-1]` and `a[j..hi]`"
+   ],
+   "answer": 0,
+   "explain": "Hoare's scheme does not put the pivot in its final place; `j` is only the boundary between the two parts. Skipping index `j` (the Lomuto habit) can leave an unsorted item there. The split at `j` and `j + 1` also always shrinks the range because `j < hi`."
+  },
+  {
+   "id": "dsa-sb-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `lower_bound(a, x)`: the smallest index `i` with `a[i] >= x` in the ascending list\n`a` (duplicates allowed), or `len(a)` if there is none. It must run in O(log n): one test\npasses a list type that counts element reads and refuses iteration, `in` and `index`.",
+   "starter": "def lower_bound(a, x):\n    pass\n",
+   "solution": "def lower_bound(a, x):\n    lo, hi = 0, len(a)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] < x:\n            lo = mid + 1\n        else:\n            hi = mid\n    return lo\n",
+   "setup": "class Counted(list):\n    reads = 0\n\n    def __getitem__(self, i):\n        self.reads += 1\n        return list.__getitem__(self, i)\n\n    def __iter__(self):\n        raise TypeError(\"no scanning\")\n\n    def __contains__(self, x):\n        raise TypeError(\"no scanning\")\n\n    def index(self, *args):\n        raise TypeError(\"no scanning\")\n\n    def count(self, *args):\n        raise TypeError(\"no scanning\")\n",
+   "tests": [
+    {
+     "expr": "[lower_bound([1, 3, 3, 3, 7, 9], x) for x in (3, 4, 10, 0, 9)]",
+     "expected": [
+      1,
+      4,
+      6,
+      0,
+      5
+     ]
+    },
+    {
+     "expr": "lower_bound([], 5)",
+     "expected": 0
+    },
+    {
+     "expr": "[lower_bound([5], x) for x in (4, 5, 6)]",
+     "expected": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "expr": "lower_bound([2, 2, 2, 2], 2)",
+     "expected": 0
+    },
+    {
+     "expr": "lower_bound([-5, -3, -3, 0], -3)",
+     "expected": 1
+    },
+    {
+     "expr": "(lambda a: [lower_bound(a, 30000), a.reads <= 40])(Counted(range(0, 300000, 3)))",
+     "expected": [
+      10000,
+      true
+     ]
+    },
+    {
+     "expr": "(lambda a: [lower_bound(a, 10**9), a.reads <= 40])(Counted(range(100000)))",
+     "expected": [
+      100000,
+      true
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep the half-open range [lo, hi) with the invariant: everything before `lo` is < x and everything from `hi` on is >= x. Each step moves one bound to or past `mid`, so the range halves, and when it is empty `lo` is the answer."
+  },
+  {
+   "id": "dsa-sb-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `merge_sort(a)`: return a new ascending list and leave `a` unchanged. It must be\nstable and compare items with `<` or `<=` only. Do not use `sorted` or `list.sort`.\nA list of 20 000 items must sort quickly.",
+   "starter": "def merge_sort(a):\n    pass\n",
+   "solution": "def merge_sort(a):\n    if len(a) <= 1:\n        return list(a)\n    mid = len(a) // 2\n    left = merge_sort(a[:mid])\n    right = merge_sort(a[mid:])\n    out = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if right[j] < left[i]:\n            out.append(right[j])\n            j += 1\n        else:\n            out.append(left[i])\n            i += 1\n    out.extend(left[i:])\n    out.extend(right[j:])\n    return out\n",
+   "setup": "class Item:\n    def __init__(self, k, t):\n        self.k = k\n        self.t = t\n\n    def __lt__(self, other):\n        return self.k < other.k\n\n    def __le__(self, other):\n        return self.k <= other.k\n",
+   "tests": [
+    {
+     "expr": "merge_sort([5, 2, 9, 1, 5, 6])",
+     "expected": [
+      1,
+      2,
+      5,
+      5,
+      6,
+      9
+     ]
+    },
+    {
+     "expr": "merge_sort([])",
+     "expected": []
+    },
+    {
+     "expr": "merge_sort([7])",
+     "expected": [
+      7
+     ]
+    },
+    {
+     "expr": "(lambda b: [merge_sort(b), b])([3, -1, 2])",
+     "expected": [
+      [
+       -1,
+       2,
+       3
+      ],
+      [
+       3,
+       -1,
+       2
+      ]
+     ]
+    },
+    {
+     "expr": "[(i.k, i.t) for i in merge_sort([Item(2, 'a'), Item(1, 'b'), Item(2, 'c'), Item(1, 'd'), Item(2, 'e')])]",
+     "expected": [
+      [
+       1,
+       "b"
+      ],
+      [
+       1,
+       "d"
+      ],
+      [
+       2,
+       "a"
+      ],
+      [
+       2,
+       "c"
+      ],
+      [
+       2,
+       "e"
+      ]
+     ]
+    },
+    {
+     "expr": "merge_sort([4, 4, 4])",
+     "expected": [
+      4,
+      4,
+      4
+     ]
+    },
+    {
+     "expr": "merge_sort(list(range(20000, 0, -1))) == list(range(1, 20001))",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Split in half, sort each half, then merge by repeatedly taking the smaller front item. Taking from the left half when the two fronts are equal is what makes it stable. There are log n levels of splitting with O(n) merging per level."
+  },
+  {
+   "id": "dsa-sb-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `counting_sort(a)` for a list of integers, which may be negative. Return a new\nascending list and leave `a` unchanged. If any item is not an `int`, raise `TypeError`.\nDo not compare-sort: count how often each value occurs.",
+   "starter": "def counting_sort(a):\n    pass\n",
+   "solution": "def counting_sort(a):\n    for x in a:\n        if not isinstance(x, int):\n            raise TypeError(\"counting_sort needs integers\")\n    if not a:\n        return []\n    lo = hi = a[0]\n    for x in a:\n        if x < lo:\n            lo = x\n        if hi < x:\n            hi = x\n    counts = [0] * (hi - lo + 1)\n    for x in a:\n        counts[x - lo] += 1\n    out = []\n    for offset, c in enumerate(counts):\n        out.extend([lo + offset] * c)\n    return out\n",
+   "setup": "def raises(fn, exc):\n    try:\n        fn()\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "counting_sort([3, -2, 0, 3, -2])",
+     "expected": [
+      -2,
+      -2,
+      0,
+      3,
+      3
+     ]
+    },
+    {
+     "expr": "counting_sort([])",
+     "expected": []
+    },
+    {
+     "expr": "counting_sort([4])",
+     "expected": [
+      4
+     ]
+    },
+    {
+     "expr": "(lambda a: [counting_sort(a), a])([2, 1, 2])",
+     "expected": [
+      [
+       1,
+       2,
+       2
+      ],
+      [
+       2,
+       1,
+       2
+      ]
+     ]
+    },
+    {
+     "expr": "counting_sort([-5, -9, -5])",
+     "expected": [
+      -9,
+      -5,
+      -5
+     ]
+    },
+    {
+     "expr": "raises(lambda: counting_sort([1, 2.5]), TypeError)",
+     "expected": true
+    },
+    {
+     "expr": "raises(lambda: counting_sort(['a']), TypeError)",
+     "expected": true
+    },
+    {
+     "expr": "counting_sort([i % 100 for i in range(200000)]) == [v for v in range(100) for _ in range(2000)]",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Subtracting the minimum maps the values onto counter indices 0 to k - 1, which is how negatives are handled. Writing each value `count` times in index order gives the sorted list in O(n + k)."
+  },
+  {
+   "id": "dsa-sb-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "You have ribbons with the integer lengths in `lengths` and need at least `k` pieces\n(`k >= 1`) that all have the same integer length. A ribbon may be cut into several pieces;\nleftovers are thrown away. Write `max_piece(lengths, k)` returning the largest possible\npiece length, or `0` if even length 1 is impossible. Lengths can be as large as 10⁹, so\ntrying every length is too slow.",
+   "starter": "def max_piece(lengths, k):\n    pass\n",
+   "solution": "def max_piece(lengths, k):\n    lo, hi = 0, max(lengths, default=0)\n    while lo < hi:\n        mid = (lo + hi + 1) // 2\n        if sum(x // mid for x in lengths) >= k:\n            lo = mid\n        else:\n            hi = mid - 1\n    return lo\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "max_piece([9, 7, 5], 3)",
+     "expected": 5
+    },
+    {
+     "expr": "max_piece([9, 7, 5], 4)",
+     "expected": 4
+    },
+    {
+     "expr": "max_piece([5], 10)",
+     "expected": 0
+    },
+    {
+     "expr": "max_piece([], 1)",
+     "expected": 0
+    },
+    {
+     "expr": "max_piece([1, 1, 1], 3)",
+     "expected": 1
+    },
+    {
+     "expr": "max_piece([10], 1)",
+     "expected": 10
+    },
+    {
+     "expr": "max_piece([7, 7], 5)",
+     "expected": 2
+    },
+    {
+     "expr": "max_piece([10**9, 10**9 - 1], 3)",
+     "expected": 500000000
+    },
+    {
+     "expr": "max_piece([10**9] * 1000, 1000)",
+     "expected": 1000000000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "If a piece length works, every shorter length works too, so 'is length L possible?' is true up to some point and false after it. Binary search for the last true value. Because the search keeps `lo = mid`, `mid` must round up, or a range of two values would loop forever."
+  },
+  {
+   "id": "dsa-sb-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain why merge sort takes O(n log n) time in every case, and what makes it stable.",
+   "model_answer": "Merge sort splits the list in half until the pieces have one item, so there are about log2(n) levels of\nsplitting. At each level, every item takes part in exactly one merge, and merging two sorted lists is\nlinear in their total length, so each level costs O(n). The total is O(n) per level times log n levels.\nThe split does not depend on the values, so best, average and worst case are the same. It is stable because\nthe merge takes the item from the left half when the two front items are equal, and everything in the left\nhalf came before everything in the right half in the original list.",
+   "rubric": [
+    "Halving gives about log n levels of recursion",
+    "Each level does O(n) total merge work",
+    "The splitting does not depend on the data, so every case is O(n log n)",
+    "On ties the merge takes from the left half first, which preserves the original order of equal items"
+   ],
+   "explain": "Compare with quick sort, whose split depends on the pivot and can degrade to n levels."
+  },
+  {
+   "id": "dsa-sb-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "For the standard `lower_bound` loop\n\n```python\nlo, hi = 0, len(a)\nwhile lo < hi:\n    mid = (lo + hi) // 2\n    if a[mid] < x: lo = mid + 1\n    else:          hi = mid\nreturn lo\n```\n\nstate the loop invariant, and use it to explain why the loop ends and why `lo` is the\nright answer.",
+   "model_answer": "Invariant: every index before lo holds a value < x, and every index from hi onwards holds a value >= x\n(or is len(a)). It is true at the start because both regions are empty. If a[mid] < x then, since the list\nis sorted, everything up to mid is < x, so lo = mid + 1 keeps the invariant. Otherwise a[mid] >= x and\neverything after mid is >= x too, so hi = mid keeps it. Because lo <= mid < hi, either assignment makes\nhi - lo strictly smaller, so the loop ends with lo == hi. At that point everything before lo is < x and\neverything from lo on is >= x, so lo is the first index with a[i] >= x, or len(a) if there is none.",
+   "rubric": [
+    "Invariant: all indices below lo have values < x",
+    "Invariant: all indices from hi up have values >= x",
+    "Each branch preserves the invariant because the list is sorted",
+    "lo <= mid < hi, so the range strictly shrinks every step and the loop terminates",
+    "At lo == hi the invariant pins the answer: first index with a[i] >= x, or len(a)"
+   ],
+   "explain": "Thinking in terms of the invariant, instead of memorising where the +1 goes, is what makes the other variants (last <= x, search on the answer) easy to derive."
+  }
+ ]
+}

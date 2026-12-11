@@ -1,0 +1,227 @@
+{
+  "track": "bash",
+  "phase": "Week 7 · GPU and Python environments",
+  "order": 13,
+  "title": "GPU & CUDA",
+  "est_hours": 3,
+  "plan_ref": "bash/13-gpu-cuda.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-13-01",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`nvidia-smi` shows `CUDA Version: 13.0` and `torch.version.cuda` prints `12.8`. What does this mean?",
+      "options": [
+        "A mismatch: reinstall PyTorch for CUDA 13.0",
+        "Normal: 13.0 is the highest CUDA the driver supports, and PyTorch bundles its own 12.8 runtime",
+        "The CUDA toolkit 13.0 is installed but unused",
+        "The driver is too old for PyTorch"
+      ],
+      "answer": 1,
+      "explain": "The number in `nvidia-smi` is the driver's maximum, not an installed toolkit. A runtime at or below it works."
+    },
+    {
+      "id": "bash-13-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "When do you need the CUDA toolkit (`nvcc`) installed?",
+      "options": [
+        "To run any PyTorch model on a GPU",
+        "Only to compile CUDA code, such as custom kernels or some source builds",
+        "To make `nvidia-smi` work",
+        "To use more than one GPU"
+      ],
+      "answer": 1,
+      "explain": "pip wheels of PyTorch bring their own CUDA runtime, cuBLAS, cuDNN and NCCL. The toolkit is for compiling."
+    },
+    {
+      "id": "bash-13-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A machine has four GPUs. Inside the program, which device is `cuda:1`?\n\n```bash\nCUDA_VISIBLE_DEVICES=0,2 python train.py\n```",
+      "options": [
+        "Physical GPU 1",
+        "Physical GPU 2",
+        "Physical GPU 0",
+        "None: `cuda:1` raises an error"
+      ],
+      "answer": 1,
+      "explain": "Visible devices are renumbered from 0 in the order given: physical 0 becomes `cuda:0`, physical 2 becomes `cuda:1`."
+    },
+    {
+      "id": "bash-13-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`show.py` is `import os; print(repr(os.environ.get(\"CUDA_VISIBLE_DEVICES\")))`. What do the two lines print?\n\n```bash\nCUDA_VISIBLE_DEVICES= python3 show.py\nenv -u CUDA_VISIBLE_DEVICES python3 show.py\n```",
+      "options": [
+        "`''` then `None`",
+        "`None` then `None`",
+        "`''` then `''`",
+        "`None` then `''`"
+      ],
+      "answer": 0,
+      "explain": "An empty assignment sets the variable to the empty string, which hides every GPU. Unset, the variable is missing and all GPUs are visible."
+    },
+    {
+      "id": "bash-13-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\nprintf '0, 7000, 8151\\n1, 200, 8151\\n2, 6100, 8151\\n' > fake.csv\nawk -F', *' '$2/$3 > 0.5 {printf \"GPU %s %.0f%%\\n\", $1, 100*$2/$3}' fake.csv\n```",
+      "options": [
+        "`GPU 0 86%` and `GPU 2 75%`",
+        "`GPU 0 86%` only",
+        "`GPU 0 86%`, `GPU 1 2%` and `GPU 2 75%`",
+        "`GPU 0 0%` and `GPU 2 0%`: awk divides integers"
+      ],
+      "answer": 0,
+      "explain": "awk does floating-point division. 7000/8151 is 0.86 and 6100/8151 is 0.75; GPU 1 is at 2%."
+    },
+    {
+      "id": "bash-13-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`nvidia-smi` works, but `python -c 'import torch; print(torch.cuda.is_available())'` prints `False`. Where is the problem most likely?",
+      "options": [
+        "The NVIDIA driver",
+        "The Python environment: a CPU-only PyTorch wheel or the wrong CUDA build",
+        "The CUDA toolkit is missing",
+        "The GPU is overheating"
+      ],
+      "answer": 1,
+      "explain": "The driver sees the GPU, so reinstall PyTorch from the index URL for your CUDA version shown at pytorch.org."
+    },
+    {
+      "id": "bash-13-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "In WSL you run `sudo apt install nvidia-driver-580` because `nvcc` was missing. What did you do wrong?",
+      "options": [
+        "Nothing; WSL needs a Linux driver too",
+        "In WSL the driver lives on Windows and is mapped in; a Linux driver overwrites it. Install only a toolkit package for `nvcc`",
+        "The driver version is too new for WSL",
+        "You needed `ubuntu-drivers install` instead"
+      ],
+      "answer": 1,
+      "explain": "WSL maps the Windows driver as `libcuda.so` under `/usr/lib/wsl/lib`. Never install `nvidia-driver-*`, `cuda-drivers` or `nvidia-open` inside WSL."
+    },
+    {
+      "id": "bash-13-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`nvidia-smi` shows 7 GiB used by your process, but `torch.cuda.memory_allocated()` reports 3 GiB. Why?",
+      "options": [
+        "`nvidia-smi` counts in GB, PyTorch in GiB",
+        "`nvidia-smi` includes PyTorch's cached, reserved memory; `memory_allocated()` counts only live tensors",
+        "Another process shares the same PID",
+        "There is a memory leak in the driver"
+      ],
+      "answer": 1,
+      "explain": "The caching allocator keeps freed blocks. `memory_reserved()` is what it holds; `empty_cache()` returns the cache, not your tensors."
+    },
+    {
+      "id": "bash-13-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the `nvidia-smi` command that lists the GPUs with their UUIDs, one per line.",
+      "match": "regex",
+      "accept": [
+        "(/usr/lib/wsl/lib/)?nvidia-smi\\s+(-L|--list-gpus)"
+      ],
+      "explain": "`nvidia-smi -L`. `nvidia-smi -L | wc -l` counts GPUs."
+    },
+    {
+      "id": "bash-13-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `nvidia-smi` command that prints only GPU utilisation as bare numbers (no header, no units) for a script.",
+      "match": "regex",
+      "accept": [
+        "nvidia-smi\\s+--query-gpu=utilization\\.gpu\\s+--format=(csv,noheader,nounits|csv,nounits,noheader)",
+        "nvidia-smi\\s+--format=(csv,noheader,nounits|csv,nounits,noheader)\\s+--query-gpu=utilization\\.gpu"
+      ],
+      "explain": "`--query-gpu` picks fields; `--format=csv,noheader,nounits` strips the header and the `%`."
+    },
+    {
+      "id": "bash-13-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which environment variable makes CUDA number GPUs the same way `nvidia-smi` does? Type the assignment.",
+      "match": "regex",
+      "accept": [
+        "(export\\s+)?CUDA_DEVICE_ORDER=(PCI_BUS_ID|'PCI_BUS_ID'|\"PCI_BUS_ID\")"
+      ],
+      "explain": "CUDA orders fastest-first by default, `nvidia-smi` by PCI bus. `CUDA_DEVICE_ORDER=PCI_BUS_ID` aligns them on mixed-GPU machines."
+    },
+    {
+      "id": "bash-13-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `nvidia-smi` command that prints one line per second per GPU with power, temperature, SM % and memory %.",
+      "match": "regex",
+      "accept": [
+        "nvidia-smi\\s+dmon(\\s+-c\\s*\\d+)?(\\s+-s\\s*\\w+)?(\\s+-c\\s*\\d+)?"
+      ],
+      "explain": "`nvidia-smi dmon`; `-c 10` stops after ten samples. `pmon` is the per-process view."
+    },
+    {
+      "id": "bash-13-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A script does `import torch`, creates a tensor on `cuda`, then sets `os.environ[\"CUDA_VISIBLE_DEVICES\"] = \"1\"`. Which GPUs does it use afterwards?",
+      "options": [
+        "Only GPU 1",
+        "The same GPUs as before: the variable must be set before CUDA is initialised",
+        "None: the process loses its GPU",
+        "GPU 1 as `cuda:1`"
+      ],
+      "answer": 1,
+      "explain": "CUDA reads the variable once, at initialisation. Set it on the command line, for example `CUDA_VISIBLE_DEVICES=1 python train.py`."
+    },
+    {
+      "id": "bash-13-14",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "On a real Ubuntu server (not WSL), which command installs the recommended NVIDIA driver for compute use?",
+      "options": [
+        "`sudo apt install cuda-toolkit`",
+        "`sudo ubuntu-drivers install --gpgpu`",
+        "`pip install nvidia-driver`",
+        "`nvidia-smi --install`"
+      ],
+      "answer": 1,
+      "explain": "`ubuntu-drivers` picks Ubuntu's packaged, Secure-Boot-signed driver; `--gpgpu` is the server variant. Reboot, then `nvidia-smi`."
+    },
+    {
+      "id": "bash-13-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Name the three CUDA-related versions on a GPU machine, the command that shows each, and the rule that decides whether they work together.",
+      "model_answer": "Driver version: installed once per machine, shown in the `nvidia-smi` header, which also prints \"CUDA Version\", the highest CUDA the driver can run. CUDA runtime version: the libraries the program uses; pip wheels of PyTorch bundle it, shown by `torch.version.cuda`. Toolkit version: `nvcc` and headers, only for compiling, shown by `nvcc --version` and often not installed. The rule: the runtime must be less than or equal to what the driver supports. A newer driver runs older CUDA; an old driver cannot run a newer runtime.",
+      "rubric": [
+        "Driver version and its max CUDA, from the `nvidia-smi` header",
+        "Runtime version, from `torch.version.cuda`, bundled in the wheel",
+        "Toolkit version, from `nvcc --version`, only needed to compile",
+        "Runtime must be at or below the driver's supported CUDA"
+      ],
+      "explain": "Most \"CUDA doesn't work\" problems are a mismatch between two of these."
+    },
+    {
+      "id": "bash-13-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "A CUDA out-of-memory error stops your training run. Describe the steps you take from the terminal before changing the model.",
+      "model_answer": "First run `nvidia-smi` (or `--query-compute-apps=pid,process_name,used_memory --format=csv`) to see whether another process holds GPU memory, such as a dead notebook kernel or a leftover DataLoader worker. Confirm it with `ps -o pid,user,etime,cmd -p PID` and stop it with `kill`, then `kill -9` only if it ignores SIGTERM. Check free memory with `torch.cuda.mem_get_info()`. Then shrink the batch size, use mixed precision or gradient accumulation, and set `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` to reduce fragmentation.",
+      "rubric": [
+        "Check `nvidia-smi` for other processes using the card",
+        "Confirm with `ps` before killing; SIGTERM before `kill -9`",
+        "Check free memory with `torch.cuda.mem_get_info()`",
+        "Smaller batch, mixed precision or gradient accumulation",
+        "`PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` against fragmentation"
+      ],
+      "explain": "Look for other users of the card first, then reduce what the job needs."
+    }
+  ]
+}

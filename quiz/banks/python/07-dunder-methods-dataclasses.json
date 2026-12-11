@@ -1,0 +1,304 @@
+{
+  "track": "python",
+  "phase": "Phase 2 · Functions and objects in depth",
+  "order": 7,
+  "title": "Dunder methods and dataclasses",
+  "est_hours": 4,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-obj-01",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass P:\n    def __init__(self, x):\n        self.x = x\n    def __eq__(self, other):\n        return self.x == other.x\n\ntry:\n    {P(1)}\n    print(\"hashable\")\nexcept TypeError:\n    print(\"unhashable\")\n```",
+      "options": [
+        "`unhashable`",
+        "`hashable`",
+        "It raises `AttributeError`",
+        "It prints nothing"
+      ],
+      "answer": 0,
+      "explain": "Defining `__eq__` without `__hash__` sets `__hash__` to `None`, because the inherited identity hash would break the rule that equal objects have equal hashes."
+    },
+    {
+      "id": "py-obj-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nclass C:\n    def __repr__(self):\n        return \"R\"\n    def __str__(self):\n        return \"S\"\n\nprint(C(), [C()], f\"{C()!r}\")\n```",
+      "options": [
+        "`S [R] R`",
+        "`S [S] R`",
+        "`R [R] R`",
+        "`S [S] S`"
+      ],
+      "answer": 0,
+      "explain": "`print` and f-strings use `str`. Containers always show their items with `repr`, and `!r` asks for `repr` explicitly."
+    },
+    {
+      "id": "py-obj-03",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nclass Box:\n    def __init__(self, items):\n        self.items = items\n    def __len__(self):\n        return len(self.items)\n\nprint(bool(Box([])), bool(Box([0])), \"yes\" if Box([]) else \"no\")\n```",
+      "options": [
+        "`False True no`",
+        "`True True yes`",
+        "`False False no`",
+        "`True False yes`"
+      ],
+      "answer": 0,
+      "explain": "Without `__bool__`, truth testing falls back to `__len__`: zero length is falsy. Only with neither method is every instance truthy."
+    },
+    {
+      "id": "py-obj-04",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nclass M:\n    def __init__(self, v):\n        self.v = v\n    def __add__(self, o):\n        return M(self.v + (o.v if isinstance(o, M) else o))\n    def __radd__(self, o):\n        return self + o\n\nprint(sum([M(1), M(2)], M(0)).v, (5 + M(1)).v, sum([M(3), M(4)]).v)\n```",
+      "options": [
+        "`3 6 7`",
+        "`3 6 TypeError`",
+        "`3 TypeError 7`",
+        "`1 6 7`"
+      ],
+      "answer": 0,
+      "explain": "`5 + M(1)` first tries `int.__add__`, which returns `NotImplemented`, so Python calls `M.__radd__`. `sum` starts from `0`, which needs the same reflected method."
+    },
+    {
+      "id": "py-obj-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom dataclasses import dataclass\n\n@dataclass(order=True)\nclass V:\n    major: int\n    minor: int = 0\n\nprint(V(1, 2) < V(2), V(1) == V(1, 0), sorted([V(2), V(1, 5), V(1)]))\n```",
+      "options": [
+        "`True True [V(major=1, minor=0), V(major=1, minor=5), V(major=2, minor=0)]`",
+        "`True False [V(major=1, minor=0), V(major=1, minor=5), V(major=2, minor=0)]`",
+        "`False True [V(major=2, minor=0), V(major=1, minor=5), V(major=1, minor=0)]`",
+        "`True True [V(major=1, minor=5), V(major=1, minor=0), V(major=2, minor=0)]`"
+      ],
+      "answer": 0,
+      "explain": "A dataclass compares instances as tuples of their fields in definition order. `order=True` adds `<`, `<=`, `>`, `>=` on top of the default `__eq__`."
+    },
+    {
+      "id": "py-obj-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom dataclasses import dataclass\n\ntry:\n    @dataclass\n    class Cart:\n        items: list = []\n    print(\"ok\")\nexcept ValueError:\n    print(\"ValueError\")\n```",
+      "options": [
+        "`ValueError`",
+        "`ok`",
+        "`TypeError`",
+        "It prints `ok`, and every `Cart` shares one list"
+      ],
+      "answer": 0,
+      "explain": "Dataclasses refuse a `list`, `dict` or `set` default because it would be shared by all instances. Use `field(default_factory=list)`."
+    },
+    {
+      "id": "py-obj-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom dataclasses import dataclass, FrozenInstanceError\n\n@dataclass(frozen=True)\nclass Pt:\n    x: int\n    y: int\n\np = Pt(1, 2)\ntry:\n    p.x = 5\nexcept FrozenInstanceError:\n    print(\"frozen\", hash(p) == hash(Pt(1, 2)))\n```",
+      "options": [
+        "`frozen True`",
+        "`frozen False`",
+        "Nothing: the assignment succeeds",
+        "`TypeError`: frozen dataclasses are unhashable"
+      ],
+      "answer": 0,
+      "explain": "With `frozen=True` (and the default `eq=True`) the dataclass generates `__hash__` from the fields, so equal points hash equally and can be dict keys or set members."
+    },
+    {
+      "id": "py-obj-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom dataclasses import dataclass, field\n\n@dataclass\nclass Bag:\n    items: list = field(default_factory=list)\n    count: int = field(init=False, default=0)\n    def __post_init__(self):\n        self.count = len(self.items)\n\na, b = Bag(), Bag([1, 2])\na.items.append(9)\nprint(Bag().items, b.count, a.count)\n```",
+      "options": [
+        "`[] 2 0`",
+        "`[9] 2 0`",
+        "`[] 2 1`",
+        "`[9] 2 1`"
+      ],
+      "answer": 0,
+      "explain": "`default_factory` builds a new list per instance. `__post_init__` runs once, at the end of the generated `__init__`; later appends do not update `count`."
+    },
+    {
+      "id": "py-obj-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass S:\n    __slots__ = (\"x\",)\n    def __init__(self):\n        self.x = 1\n\ns = S()\ntry:\n    s.y = 2\nexcept AttributeError:\n    print(\"AttributeError\", hasattr(s, \"__dict__\"))\n```",
+      "options": [
+        "`AttributeError False`",
+        "`AttributeError True`",
+        "Nothing: `y` is added",
+        "`TypeError` when the class is defined"
+      ],
+      "answer": 0,
+      "explain": "`__slots__` replaces the per-instance `__dict__` with fixed storage, saving memory and rejecting attributes that are not listed."
+    },
+    {
+      "id": "py-obj-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nclass A:\n    def __eq__(self, o):\n        return NotImplemented\n\nprint(A() == A(), A() != A())\n```",
+      "options": [
+        "`False True`",
+        "`NotImplemented NotImplemented`",
+        "`True False`",
+        "`TypeError`"
+      ],
+      "answer": 0,
+      "explain": "When both sides return `NotImplemented`, `==` falls back to identity, and two different objects are not identical. `!=` is derived as the inverse."
+    },
+    {
+      "id": "py-obj-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass Seq:\n    def __getitem__(self, i):\n        if i >= 3:\n            raise IndexError\n        return i * 10\n\nprint(20 in Seq(), list(Seq()))\n```",
+      "match": "exact",
+      "accept": [
+        "True [0, 10, 20]"
+      ],
+      "explain": "With no `__iter__` and no `__contains__`, Python falls back to the old sequence protocol: it calls `__getitem__` with 0, 1, 2, ... until `IndexError`."
+    },
+    {
+      "id": "py-obj-12",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nclass Adder:\n    def __init__(self, n):\n        self.n = n\n    def __call__(self, x):\n        return x + self.n\n\nadd5 = Adder(5)\nprint(list(map(add5, [1, 2])), callable(add5))\n```",
+      "match": "regex",
+      "accept": [
+        "^\\[6, ?7\\],? true$"
+      ],
+      "explain": "`__call__` makes instances callable, so they can be passed anywhere a function is expected."
+    },
+    {
+      "id": "py-obj-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a class `Money(cents)` with: `repr` like `Money(150)`; equality and hashing by `cents` (only against other `Money`); `+` between two `Money` objects; and `sum()` over a list of `Money` working without a start value.",
+      "starter": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n",
+      "solution": "class Money:\n    def __init__(self, cents):\n        self.cents = cents\n\n    def __repr__(self):\n        return f\"Money({self.cents})\"\n\n    def __eq__(self, other):\n        if not isinstance(other, Money):\n            return NotImplemented\n        return self.cents == other.cents\n\n    def __hash__(self):\n        return hash(self.cents)\n\n    def __add__(self, other):\n        if not isinstance(other, Money):\n            return NotImplemented\n        return Money(self.cents + other.cents)\n\n    def __radd__(self, other):\n        if other == 0:\n            return self\n        return NotImplemented\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "repr(Money(150))",
+          "expected": "Money(150)"
+        },
+        {
+          "expr": "Money(1) + Money(2) == Money(3)",
+          "expected": true
+        },
+        {
+          "expr": "len({Money(5), Money(5), Money(6)})",
+          "expected": 2
+        },
+        {
+          "expr": "repr(sum([Money(1), Money(2), Money(3)]))",
+          "expected": "Money(6)"
+        },
+        {
+          "expr": "Money(5) == 5",
+          "expected": false
+        },
+        {
+          "expr": "repr(sum([], Money(0)))",
+          "expected": "Money(0)"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`__eq__` and `__hash__` must agree. Returning `NotImplemented` for foreign types lets Python try the other operand. `sum` starts from `0`, so `__radd__` must accept `0`."
+    },
+    {
+      "id": "py-obj-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a class `Vec(x, y)` supporting: `+` with another `Vec`; `*` with a number on **either** side; `abs(v)` (length); `==`; unpacking (`x, y = v`); and `repr` like `Vec(1, 2)`.",
+      "starter": "class Vec:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n",
+      "solution": "import math\n\nclass Vec:\n    def __init__(self, x, y):\n        self.x = x\n        self.y = y\n\n    def __repr__(self):\n        return f\"Vec({self.x}, {self.y})\"\n\n    def __eq__(self, other):\n        if not isinstance(other, Vec):\n            return NotImplemented\n        return (self.x, self.y) == (other.x, other.y)\n\n    def __add__(self, other):\n        return Vec(self.x + other.x, self.y + other.y)\n\n    def __mul__(self, k):\n        return Vec(self.x * k, self.y * k)\n\n    __rmul__ = __mul__\n\n    def __abs__(self):\n        return math.hypot(self.x, self.y)\n\n    def __iter__(self):\n        yield self.x\n        yield self.y\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "repr(Vec(1, 2) + Vec(3, 4))",
+          "expected": "Vec(4, 6)"
+        },
+        {
+          "expr": "repr(2 * Vec(1, 2))",
+          "expected": "Vec(2, 4)"
+        },
+        {
+          "expr": "repr(Vec(1, 2) * 3)",
+          "expected": "Vec(3, 6)"
+        },
+        {
+          "expr": "abs(Vec(3, 4))",
+          "expected": 5.0
+        },
+        {
+          "expr": "Vec(1, 2) == Vec(1, 2)",
+          "expected": true
+        },
+        {
+          "expr": "(lambda v: [*v])(Vec(7, 8))",
+          "expected": [
+            7,
+            8
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`2 * v` falls back to `Vec.__rmul__`. Unpacking only needs `__iter__`. `math.hypot` computes the length without overflow trouble."
+    },
+    {
+      "id": "py-obj-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write a dataclass `Item` with fields `name: str`, `price: float` and `tags: list[str]` (default: a new empty list per instance). Items sort by `price`, then `name`. `tags` is ignored in equality and ordering. A negative `price` raises `ValueError` at construction.",
+      "starter": "from dataclasses import dataclass\n\n@dataclass\nclass Item:\n    name: str\n    price: float\n",
+      "solution": "from dataclasses import dataclass, field\n\n@dataclass(order=True)\nclass Item:\n    sort_key: tuple = field(init=False, repr=False)\n    name: str\n    price: float\n    tags: list[str] = field(default_factory=list, compare=False)\n\n    def __post_init__(self):\n        if self.price < 0:\n            raise ValueError(\"negative price\")\n        self.sort_key = (self.price, self.name)\n",
+      "setup": "def _neg():\n    try:\n        Item(\"x\", -1)\n    except ValueError:\n        return \"ValueError\"\n    return \"accepted\"\n",
+      "tests": [
+        {
+          "expr": "[i.name for i in sorted([Item('b', 2), Item('c', 1), Item('a', 2)])]",
+          "expected": [
+            "c",
+            "a",
+            "b"
+          ]
+        },
+        {
+          "expr": "Item('a', 1) == Item('a', 1, ['x'])",
+          "expected": true
+        },
+        {
+          "expr": "Item('a', 1).tags is not Item('a', 1).tags",
+          "expected": true
+        },
+        {
+          "expr": "_neg()",
+          "expected": "ValueError"
+        },
+        {
+          "expr": "Item('a', 1) < Item('a', 2)",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Field order decides comparison order, so a hidden `sort_key` field built in `__post_init__` puts price first. `compare=False` excludes `tags`; `default_factory` avoids a shared list."
+    },
+    {
+      "id": "py-obj-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain the contract between `__eq__` and `__hash__`, what Python does when a class defines only `__eq__`, and why a mutable object that hashes by its fields is dangerous as a dict key.",
+      "model_answer": "Objects that compare equal must have equal hashes, because dicts and sets first look up by hash and then confirm with `==`. If a class defines `__eq__` but not `__hash__`, Python sets `__hash__` to `None`, making instances unhashable, since the inherited identity-based hash would break the rule. To make value objects hashable, define `__hash__` from the same fields `__eq__` uses (for dataclasses: `frozen=True` or `unsafe_hash=True`). The hash must not change while the object is in a dict or set: if a field used in the hash is mutated, the object sits in the wrong bucket and can no longer be found, so hashable value objects should be immutable.",
+      "rubric": [
+        "Equal objects must have equal hashes",
+        "Dicts and sets locate by hash, then confirm with `==`",
+        "Defining only `__eq__` sets `__hash__` to `None`, so instances become unhashable",
+        "Hash from the same fields as `__eq__`; dataclass `frozen=True` does this",
+        "Mutating a hashed field after insertion makes the key impossible to find"
+      ],
+      "explain": "Value objects that are keys should be immutable."
+    }
+  ]
+}

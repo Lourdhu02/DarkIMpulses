@@ -1,0 +1,254 @@
+{
+ "track": "ai",
+ "phase": "Phase 5 · Post-training and RL",
+ "order": 43,
+ "title": "RLHF and DPO",
+ "est_hours": 10,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p5-pref-01",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Under the Bradley–Terry model, response 1 has reward 2.0 and response 2 has reward 0.5. What is P(1 preferred over 2)? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    0.8175744762
+   ],
+   "tol": 0.0001,
+   "explain": "P = σ(r1 - r2) = σ(1.5) = 0.8176. Only reward differences matter, so rewards are defined up to a per-prompt constant."
+  },
+  {
+   "id": "ai-p5-pref-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A reward model scores the chosen response 1.0 and the rejected one 2.0. What is the pairwise loss -log σ(r_chosen - r_rejected)? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    1.3132616875
+   ],
+   "tol": 0.0001,
+   "explain": "-log σ(-1) = log(1 + e) = 1.3133. When the ranking is right with margin 1 the loss is 0.3133; with no margin it is ln 2."
+  },
+  {
+   "id": "ai-p5-pref-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In InstructGPT (Ouyang et al. 2022), what are the three steps, in order?",
+   "options": [
+    "Reward model, SFT, PPO",
+    "SFT on demonstrations, a reward model trained on human rankings, then PPO against the reward model",
+    "PPO, SFT, DPO",
+    "Pretraining, distillation, pruning"
+   ],
+   "answer": 1,
+   "explain": "Labelers wrote demonstrations for SFT, then ranked several model outputs per prompt to train the reward model, then the SFT policy was optimised with PPO."
+  },
+  {
+   "id": "ai-p5-pref-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which result did Ouyang et al. 2022 report about model size?",
+   "options": [
+    "Only the 175B InstructGPT beat GPT-3",
+    "Outputs of the 1.3B InstructGPT model were preferred by labelers to those of the 175B GPT-3",
+    "Smaller models could not be aligned",
+    "Reward models must be larger than the policy"
+   ],
+   "answer": 1,
+   "explain": "Alignment with human feedback mattered more for labeler preference than a 100x increase in parameters. They also mixed pretraining gradients into PPO (PPO-ptx) to reduce regressions on public benchmarks."
+  },
+  {
+   "id": "ai-p5-pref-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does RLHF add a KL penalty to the reference (SFT) policy?",
+   "options": [
+    "To speed up sampling",
+    "The reward model is only accurate near the data it was trained on; the penalty keeps the policy close, limiting reward hacking and loss of diversity",
+    "To make PPO on-policy",
+    "To normalise the rewards"
+   ],
+   "answer": 1,
+   "explain": "Without it the policy drifts to outputs that exploit errors of the reward model. The penalised reward is r(x, y) - β log(π(y|x) / π_ref(y|x))."
+  },
+  {
+   "id": "ai-p5-pref-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A response gets reward-model score 2.0. Its summed log-ratio log π(y|x) - log π_ref(y|x) is 5.0 and β = 0.1. What is the KL-penalised reward?",
+   "match": "number",
+   "accept": [
+    1.5
+   ],
+   "tol": 1e-09,
+   "explain": "2.0 - 0.1 x 5.0 = 1.5. In practice the penalty is often applied per token and the reward-model score added at the last token."
+  },
+  {
+   "id": "ai-p5-pref-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "The KL-regularised objective max E[r(x, y)] - β KL(π || π_ref) has which optimal policy?",
+   "options": [
+    "π*(y|x) = π_ref(y|x)",
+    "π*(y|x) ∝ π_ref(y|x) exp(r(x, y) / β)",
+    "π*(y|x) ∝ exp(β r(x, y))",
+    "π*(y|x) = argmax_y r(x, y)"
+   ],
+   "answer": 1,
+   "explain": "This closed form is the starting point of DPO: solving it for r gives r = β log(π*/π_ref) + β log Z(x), and Z(x) cancels in a pairwise comparison."
+  },
+  {
+   "id": "ai-p5-pref-08",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `dpo_loss(pw, pl, rw, rl, beta)` for one pair: `pw`, `pl` are the policy's summed log-probabilities of the chosen and rejected responses, `rw`, `rl` the reference model's. Return -log σ(β [(pw - rw) - (pl - rl)]), computed so it never overflows.",
+   "starter": "def dpo_loss(pw, pl, rw, rl, beta):\n    pass\n",
+   "solution": "import math\n\n\ndef dpo_loss(pw, pl, rw, rl, beta):\n    x = beta * ((pw - rw) - (pl - rl))\n    return max(-x, 0.0) + math.log1p(math.exp(-abs(x)))\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "dpo_loss(-10.0, -10.0, -10.0, -10.0, 0.1)",
+     "expected": 0.6931471805599453,
+     "tol": 1e-09
+    },
+    {
+     "expr": "dpo_loss(-8.0, -12.0, -10.0, -10.0, 0.1)",
+     "expected": 0.5130152523999526,
+     "tol": 1e-09
+    },
+    {
+     "expr": "dpo_loss(-12.0, -8.0, -10.0, -10.0, 0.5)",
+     "expected": 2.1269280110429727,
+     "tol": 1e-09
+    },
+    {
+     "expr": "dpo_loss(0.0, -10000.0, 0.0, 0.0, 1.0)",
+     "expected": 0.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "dpo_loss(-10000.0, 0.0, 0.0, 0.0, 1.0)",
+     "expected": 10000.0,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "When the policy equals the reference the loss is ln 2. The stable softplus form max(-x, 0) + log1p(exp(-|x|)) avoids exp overflow for margins in the thousands (Rafailov et al. 2023)."
+  },
+  {
+   "id": "ai-p5-pref-09",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "At the start of DPO training the policy equals the reference model. What is the loss for every pair? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    0.6931471806
+   ],
+   "tol": 0.0001,
+   "explain": "Both log-ratios are zero, so the loss is -log σ(0) = ln 2 = 0.6931. A first-step loss different from this signals a bug, such as a reference model that is not the starting checkpoint."
+  },
+  {
+   "id": "ai-p5-pref-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In DPO, what is the implicit reward of a response?",
+   "options": [
+    "The reward model's score",
+    "β log(π_θ(y|x) / π_ref(y|x)), defined up to a prompt-dependent constant that cancels in comparisons",
+    "The log-probability under the reference",
+    "The response length"
+   ],
+   "answer": 1,
+   "explain": "Rafailov et al. 2023 show the policy itself parameterises a reward model; the paper's title calls the language model secretly a reward model."
+  },
+  {
+   "id": "ai-p5-pref-11",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "The DPO gradient for a pair is weighted by σ(r̂_rejected - r̂_chosen) (implicit rewards). What does that weighting do?",
+   "options": [
+    "Weights all pairs equally",
+    "Pairs the model already ranks correctly by a wide margin get little weight; pairs it ranks wrongly get most of the update",
+    "Only rejected responses are updated",
+    "It doubles the learning rate"
+   ],
+   "answer": 1,
+   "explain": "The paper notes that without this weighting (pure unlikelihood on the rejected response) the model degenerates. The weighting is what the KL constraint looks like inside the loss."
+  },
+  {
+   "id": "ai-p5-pref-12",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "During DPO training the loss falls steadily, yet the log-probability of the chosen responses also falls. Is that possible?",
+   "options": [
+    "No; a falling loss means chosen likelihood rises",
+    "Yes; the loss depends only on the margin between chosen and rejected log-ratios, which can grow while both fall",
+    "Only if β is negative",
+    "Only with a bug in the reference model"
+   ],
+   "answer": 1,
+   "explain": "Monitoring chosen and rejected log-probabilities separately, not only the margin and accuracy, reveals this. Some DPO variants add an SFT term on the chosen response for this reason."
+  },
+  {
+   "id": "ai-p5-pref-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In RLHF, how is the reward model usually built?",
+   "options": [
+    "A separate classifier trained from scratch on labels",
+    "Initialised from a pretrained or SFT language model, with the unembedding replaced by a scalar head, trained on pairwise comparisons",
+    "A hand-written rubric",
+    "The policy model with a higher temperature"
+   ],
+   "answer": 1,
+   "explain": "Starting from a language model gives the reward model the same understanding of text as the policy. InstructGPT used 6B reward models, finding 175B ones less stable to train."
+  },
+  {
+   "id": "ai-p5-pref-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "After PPO against a reward model, responses become much longer while human ratings stop improving. What is the most likely cause?",
+   "options": [
+    "The tokenizer changed",
+    "Reward hacking: the reward model rewards length, and the policy exploits it",
+    "The KL penalty is too large",
+    "The learning rate is too low"
+   ],
+   "answer": 1,
+   "explain": "Reward models trained on human comparisons often correlate with length. Stronger KL, length-controlled reward or evaluation, and reward model ensembles are the usual responses."
+  },
+  {
+   "id": "ai-p5-pref-15",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does β control in DPO?",
+   "options": [
+    "The learning rate",
+    "How strongly the policy is held near the reference: small β allows large deviations, large β keeps it close",
+    "The number of epochs",
+    "The ratio of chosen to rejected examples"
+   ],
+   "answer": 1,
+   "explain": "β is the coefficient of the KL term in the objective DPO is derived from. Typical values are around 0.1."
+  },
+  {
+   "id": "ai-p5-pref-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Derive the DPO loss from the KL-regularised RLHF objective, showing where the partition function goes.",
+   "model_answer": "Start from max_π E_x E_y~π [r(x, y)] - β KL(π(·|x) || π_ref(·|x)). For each x this is maximised by π*(y|x) = π_ref(y|x) exp(r(x, y)/β) / Z(x), with Z(x) = Σ_y π_ref(y|x) exp(r(x, y)/β). Rearranging gives r(x, y) = β log(π*(y|x)/π_ref(y|x)) + β log Z(x). Under Bradley–Terry, P(y_w ≻ y_l | x) = σ(r(x, y_w) - r(x, y_l)); substituting, the β log Z(x) terms cancel because both responses share x. So the preference probability depends only on the policy and the reference. Replacing π* by a parameterised π_θ and maximising the log-likelihood of the observed preferences gives L = -E log σ(β log(π_θ(y_w|x)/π_ref(y_w|x)) - β log(π_θ(y_l|x)/π_ref(y_l|x))). No reward model and no sampling during training are needed.",
+   "rubric": [
+    "State the KL-regularised objective",
+    "Closed-form optimum π* ∝ π_ref exp(r/β) with partition function Z(x)",
+    "Invert to express r in terms of π*/π_ref and log Z",
+    "Substitute into Bradley–Terry; log Z cancels in the difference",
+    "Maximum likelihood over preference data gives the DPO loss"
+   ],
+   "explain": "The whole trick is that the intractable Z(x) depends only on the prompt (Rafailov et al. 2023)."
+  }
+ ]
+}

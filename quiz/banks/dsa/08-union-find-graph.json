@@ -1,0 +1,448 @@
+{
+ "track": "dsa",
+ "phase": "Phase 1 · Build it yourself",
+ "order": 8,
+ "title": "Union-find and graph traversal",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-ug-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "```python\nuf = UnionFind(6)\nprint(uf.union(0, 1), uf.union(1, 2), uf.union(0, 2))\n```\n\nWhat is printed?",
+   "options": [
+    "`True True False`",
+    "`True True True`",
+    "`False False True`",
+    "`True False False`"
+   ],
+   "answer": 0,
+   "explain": "`union` returns `True` only when it actually merges two separate groups. After 0-1 and 1-2 are joined, 0 and 2 are already in the same group."
+  },
+  {
+   "id": "dsa-ug-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "```python\nuf = UnionFind(6)\nuf.union(0, 1); uf.union(1, 2); uf.union(0, 2)\nprint(uf.count(), uf.size(1))\n```\n\nWhat is printed?",
+   "options": [
+    "`4 3`",
+    "`3 3`",
+    "`4 2`",
+    "`5 3`"
+   ],
+   "answer": 0,
+   "explain": "Six groups minus two successful merges leaves four: {0, 1, 2}, {3}, {4}, {5}. Element 1 is in the group of three."
+  },
+  {
+   "id": "dsa-ug-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "With path compression and union by rank, what is the amortized time of one `find` on a\nstructure of `n` elements? Answer in Big-O notation (write the inverse Ackermann function\nas `α` or `alpha`).",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*(α|alpha|a)\\s*\\(\\s*n\\s*\\)\\s*\\)",
+    "(O\\(\\s*)?inverse[\\s-]*ackermann(\\s*(of|\\()\\s*n\\s*\\)?)?(\\s*\\))?"
+   ],
+   "explain": "Both optimisations together give O(α(n)) amortized per operation. α is the inverse Ackermann function, below 5 for any input that fits in a computer, so in practice it is constant."
+  },
+  {
+   "id": "dsa-ug-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This `union` passes simple tests but gives wrong answers later. What is the bug?\n\n```python\ndef union(self, x, y):\n    if self.find(x) == self.find(y):\n        return False\n    self.parent[x] = y\n    self.groups -= 1\n    return True\n```",
+   "options": [
+    "It links the element `x` instead of the root of `x`'s group, so the rest of that group is left behind",
+    "It must compare `x == y`, not the two roots",
+    "It decrements `groups` when it should increment it",
+    "It should return `True` when the two elements were already joined"
+   ],
+   "answer": 0,
+   "explain": "Only roots may be re-pointed. After union(0, 1) and then union(0, 2), this code sets parent[0] = 2 and cuts 0 away from 1. The fix is `rx, ry = self.find(x), self.find(y)` and `self.parent[rx] = ry` (choosing the direction by rank)."
+  },
+  {
+   "id": "dsa-ug-05",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write the class `UnionFind` over the elements `0` to `n - 1`:\n\n- `UnionFind(n)`: every element in its own group; `n < 0` raises `ValueError`\n- `find(x)`: representative of `x`'s group\n- `union(x, y)`: merge the two groups; `True` if they were separate, else `False`\n- `connected(x, y)`, `count()` (number of groups), `size(x)` (elements in `x`'s group)\n\nAn element outside `0..n-1` raises `IndexError`. Use path compression and union by rank,\nand do not use recursion in `find`.",
+   "starter": "class UnionFind:\n    def __init__(self, n):\n        pass\n\n    def find(self, x):\n        pass\n\n    def union(self, x, y):\n        pass\n\n    def connected(self, x, y):\n        pass\n\n    def count(self):\n        pass\n\n    def size(self, x):\n        pass\n",
+   "solution": "class UnionFind:\n    def __init__(self, n):\n        if n < 0:\n            raise ValueError(\"n must not be negative\")\n        self._parent = list(range(n))\n        self._rank = [0] * n\n        self._size = [1] * n\n        self._groups = n\n\n    def find(self, x):\n        if not 0 <= x < len(self._parent):\n            raise IndexError(x)\n        root = x\n        while self._parent[root] != root:\n            root = self._parent[root]\n        while self._parent[x] != root:\n            nxt = self._parent[x]\n            self._parent[x] = root\n            x = nxt\n        return root\n\n    def union(self, x, y):\n        rx, ry = self.find(x), self.find(y)\n        if rx == ry:\n            return False\n        if self._rank[rx] < self._rank[ry]:\n            rx, ry = ry, rx\n        self._parent[ry] = rx\n        self._size[rx] += self._size[ry]\n        if self._rank[rx] == self._rank[ry]:\n            self._rank[rx] += 1\n        self._groups -= 1\n        return True\n\n    def connected(self, x, y):\n        return self.find(x) == self.find(y)\n\n    def count(self):\n        return self._groups\n\n    def size(self, x):\n        return self._size[self.find(x)]\n",
+   "setup": "def raises(fn, exc):\n    try:\n        fn()\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "(lambda u: [u.union(0, 1), u.union(1, 2), u.union(0, 2), u.connected(0, 2), u.connected(0, 3), u.count(), u.size(1)])(UnionFind(6))",
+     "expected": [
+      true,
+      true,
+      false,
+      true,
+      false,
+      4,
+      3
+     ]
+    },
+    {
+     "expr": "UnionFind(0).count()",
+     "expected": 0
+    },
+    {
+     "expr": "(lambda u: [u.union(2, 2), u.count(), u.size(2), u.connected(1, 1)])(UnionFind(3))",
+     "expected": [
+      false,
+      3,
+      1,
+      true
+     ]
+    },
+    {
+     "expr": "(lambda u: [u.union(0, 1), u.union(2, 3), u.union(1, 3), u.connected(0, 2), u.find(0) == u.find(2), u.size(3)])(UnionFind(4))",
+     "expected": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      4
+     ]
+    },
+    {
+     "expr": "raises(lambda: UnionFind(3).find(3), IndexError)",
+     "expected": true
+    },
+    {
+     "expr": "raises(lambda: UnionFind(3).union(-1, 0), IndexError)",
+     "expected": true
+    },
+    {
+     "expr": "raises(lambda: UnionFind(-1), ValueError)",
+     "expected": true
+    },
+    {
+     "expr": "(lambda u: [sum(u.union(i + 1, i) for i in range(99999)), u.count(), u.size(0), u.connected(0, 99999)])(UnionFind(100000))",
+     "expected": [
+      99999,
+      1,
+      100000,
+      true
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Each element stores a parent; a root is its own parent. `find` walks to the root and then points every node on the path straight at it. `union` links the root of lower rank under the other, so trees stay shallow, and the size and the group count are updated only on a real merge."
+  },
+  {
+   "id": "dsa-ug-06",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A region has `n` villages numbered `0` to `n - 1` and a list of two-way roads, each a pair\n`(a, b)`. Write `count_regions(n, roads)` returning how many groups of villages there are\nsuch that villages in the same group can reach each other. Roads may repeat and may join\na village to itself. It must handle 200 000 villages.",
+   "starter": "def count_regions(n, roads):\n    pass\n",
+   "solution": "def count_regions(n, roads):\n    parent = list(range(n))\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    groups = n\n    for a, b in roads:\n        ra, rb = find(a), find(b)\n        if ra != rb:\n            parent[ra] = rb\n            groups -= 1\n    return groups\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_regions(5, [(0, 1), (1, 2), (3, 4)])",
+     "expected": 2
+    },
+    {
+     "expr": "count_regions(0, [])",
+     "expected": 0
+    },
+    {
+     "expr": "count_regions(4, [])",
+     "expected": 4
+    },
+    {
+     "expr": "count_regions(3, [(0, 1), (1, 2), (0, 2)])",
+     "expected": 1
+    },
+    {
+     "expr": "count_regions(4, [(1, 1), (2, 3), (3, 2)])",
+     "expected": 3
+    },
+    {
+     "expr": "count_regions(1, [(0, 0)])",
+     "expected": 1
+    },
+    {
+     "expr": "count_regions(200000, [(i, i + 1) for i in range(199999)])",
+     "expected": 1
+    },
+    {
+     "expr": "count_regions(200000, [(i, i + 2) for i in range(199998)])",
+     "expected": 2
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Start with n groups and subtract one for every road that joins two different groups; union-find answers 'different groups?' in near-constant time. A recursive DFS also counts components but overflows the recursion limit on a 200 000-village chain."
+  },
+  {
+   "id": "dsa-ug-07",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `bfs_order(adj, start)`. `adj` maps every vertex to the list of its neighbours.\nReturn the vertices reachable from `start` in breadth-first order, each once, starting\nwith `start`; neighbours are visited in list order. An unknown `start` raises `KeyError`.",
+   "starter": "def bfs_order(adj, start):\n    pass\n",
+   "solution": "from collections import deque\n\ndef bfs_order(adj, start):\n    if start not in adj:\n        raise KeyError(start)\n    seen = {start}\n    order = []\n    queue = deque([start])\n    while queue:\n        v = queue.popleft()\n        order.append(v)\n        for w in adj[v]:\n            if w not in seen:\n                seen.add(w)\n                queue.append(w)\n    return order\n",
+   "setup": "def raises(fn, exc):\n    try:\n        fn()\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n\nG = {1: [2, 3], 2: [1, 4], 3: [1, 4], 4: [2, 3, 5], 5: [4], 6: [7], 7: [6]}\nD = {1: [2, 3], 2: [4], 3: [5], 4: [3, 6], 5: [], 6: []}\n",
+   "tests": [
+    {
+     "expr": "bfs_order(G, 1)",
+     "expected": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    {
+     "expr": "bfs_order(G, 6)",
+     "expected": [
+      6,
+      7
+     ]
+    },
+    {
+     "expr": "bfs_order(G, 4)",
+     "expected": [
+      4,
+      2,
+      3,
+      5,
+      1
+     ]
+    },
+    {
+     "expr": "bfs_order({'a': []}, 'a')",
+     "expected": [
+      "a"
+     ]
+    },
+    {
+     "expr": "bfs_order({1: [1, 2], 2: [1]}, 1)",
+     "expected": [
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "bfs_order({'a': ['b'], 'b': []}, 'b')",
+     "expected": [
+      "b"
+     ]
+    },
+    {
+     "expr": "bfs_order(D, 1)",
+     "expected": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ]
+    },
+    {
+     "expr": "raises(lambda: bfs_order(G, 99), KeyError)",
+     "expected": true
+    },
+    {
+     "expr": "len(bfs_order({0: list(range(1, 300001)), **{i: [0] for i in range(1, 300001)}}, 0))",
+     "expected": 300001
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A queue gives first-in, first-out order, so vertices come out by distance from the start. Marking a vertex as seen when it is enqueued keeps it from entering the queue twice. `deque.popleft()` is O(1); `list.pop(0)` would make the wide last test quadratic."
+  },
+  {
+   "id": "dsa-ug-08",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `dfs_preorder(adj, start)` without recursion. `adj` maps every vertex to the list\nof its neighbours. Return the vertices reachable from `start` in exactly the order a\nrecursive depth-first preorder would visit them (neighbours tried in list order).\nAn unknown `start` raises `KeyError`. It must handle a path of 100 000 vertices.",
+   "starter": "def dfs_preorder(adj, start):\n    pass\n",
+   "solution": "def dfs_preorder(adj, start):\n    if start not in adj:\n        raise KeyError(start)\n    seen = set()\n    order = []\n    stack = [start]\n    while stack:\n        v = stack.pop()\n        if v in seen:\n            continue\n        seen.add(v)\n        order.append(v)\n        for w in reversed(adj[v]):\n            if w not in seen:\n                stack.append(w)\n    return order\n",
+   "setup": "def raises(fn, exc):\n    try:\n        fn()\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n\nG = {1: [2, 3], 2: [1, 4], 3: [1, 4], 4: [2, 3, 5], 5: [4], 6: [7], 7: [6]}\nD = {1: [2, 3], 2: [4], 3: [5], 4: [3, 6], 5: [], 6: []}\n",
+   "tests": [
+    {
+     "expr": "dfs_preorder(G, 1)",
+     "expected": [
+      1,
+      2,
+      4,
+      3,
+      5
+     ]
+    },
+    {
+     "expr": "dfs_preorder(G, 4)",
+     "expected": [
+      4,
+      2,
+      1,
+      3,
+      5
+     ]
+    },
+    {
+     "expr": "dfs_preorder(G, 7)",
+     "expected": [
+      7,
+      6
+     ]
+    },
+    {
+     "expr": "dfs_preorder({'a': []}, 'a')",
+     "expected": [
+      "a"
+     ]
+    },
+    {
+     "expr": "dfs_preorder(D, 1)",
+     "expected": [
+      1,
+      2,
+      4,
+      3,
+      5,
+      6
+     ]
+    },
+    {
+     "expr": "dfs_preorder({1: [1, 2], 2: [1]}, 1)",
+     "expected": [
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "raises(lambda: dfs_preorder(G, 99), KeyError)",
+     "expected": true
+    },
+    {
+     "expr": "(lambda r: [len(r), r[0], r[-1]])(dfs_preorder({i: ([i + 1] if i < 99999 else []) for i in range(100000)}, 0))",
+     "expected": [
+      100000,
+      0,
+      99999
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Push the neighbours in reverse so the first neighbour is popped first, and mark a vertex as visited when it is popped, not when it is pushed. A vertex may then sit on the stack more than once, but only its first pop counts, which is exactly when the recursive version would enter it."
+  },
+  {
+   "id": "dsa-ug-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "An undirected `Graph` gets these edges in order:\n`(1, 2), (1, 3), (2, 4), (3, 4), (4, 5), (6, 7)`.\n\nWhat do `g.bfs(1)` and `g.dfs_recursive(1)` return?",
+   "options": [
+    "`[1, 2, 3, 4, 5]` and `[1, 2, 4, 3, 5]`",
+    "`[1, 2, 4, 3, 5]` and `[1, 2, 3, 4, 5]`",
+    "`[1, 2, 3, 4, 5, 6, 7]` and `[1, 2, 4, 3, 5, 6, 7]`",
+    "`[1, 2, 3, 4, 5]` and `[1, 2, 4, 5, 3]`"
+   ],
+   "answer": 0,
+   "explain": "BFS visits by distance: 1, then 2 and 3, then 4, then 5. DFS goes deep first: 1, 2, 4, and from 4 the neighbours are [2, 3, 5] in edge order, so 3 comes before 5. Vertices 6 and 7 are not reachable from 1."
+  },
+  {
+   "id": "dsa-ug-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "```python\ndef dfs(adj, start):\n    seen = {start}\n    stack = [start]\n    out = []\n    while stack:\n        v = stack.pop()\n        out.append(v)\n        for w in reversed(adj[v]):\n            if w not in seen:\n                seen.add(w)\n                stack.append(w)\n    return out\n\nadj = {1: [2, 3], 2: [4], 3: [5], 4: [3, 6], 5: [], 6: []}\nprint(dfs(adj, 1))\n```\n\nA recursive preorder DFS gives `[1, 2, 4, 3, 5, 6]`. What does this version print?",
+   "options": [
+    "`[1, 2, 4, 6, 3, 5]`",
+    "`[1, 2, 4, 3, 5, 6]`",
+    "`[1, 2, 3, 4, 5, 6]`",
+    "`[1, 3, 5, 2, 4, 6]`"
+   ],
+   "answer": 0,
+   "explain": "Vertex 3 is marked as seen when it is pushed from 1, so when 4 is processed it does not push 3 again and 3 waits at the bottom of the stack until 6 is done. Marking on push is right for BFS but changes the order of DFS; to match recursion, mark on pop."
+  },
+  {
+   "id": "dsa-ug-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the time of BFS on a graph with `V` vertices and `E` edges stored as an adjacency\nlist? Answer in Big-O notation using `V` and `E`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*\\|?V\\|?\\s*\\+\\s*\\|?E\\|?\\s*\\)",
+    "O\\(\\s*\\|?E\\|?\\s*\\+\\s*\\|?V\\|?\\s*\\)"
+   ],
+   "explain": "Every vertex is enqueued and dequeued once, and every adjacency list is scanned once, which touches each edge once (twice if undirected)."
+  },
+  {
+   "id": "dsa-ug-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A `Graph` contains vertices 1 and 2 only. According to the spec, what happens on\n`g.has_edge(99, 1)` and on `g.neighbors(99)`?",
+   "options": [
+    "`has_edge` returns `False`; `neighbors` raises `KeyError`",
+    "Both raise `KeyError`",
+    "`has_edge` returns `False`; `neighbors` returns `[]`",
+    "`has_edge` raises `KeyError`; `neighbors` returns `[]`"
+   ],
+   "answer": 0,
+   "explain": "`neighbors`, the traversals and `has_path` raise `KeyError` for a vertex that is not in the graph. `has_edge` is the exception: it just answers `False`."
+  },
+  {
+   "id": "dsa-ug-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ng = Graph(directed=False)\ng.add_edge(3, 3)\ng.add_edge(3, 4)\ng.add_edge(4, 3)\nprint(g.neighbors(3))\n```\n\nWhat is printed?",
+   "options": [
+    "`[3, 4]`",
+    "`[3, 3, 4]`",
+    "`[3, 3, 4, 4]`",
+    "`[4]`"
+   ],
+   "answer": 0,
+   "explain": "A self-loop appears once in `neighbors`, even in an undirected graph, and adding an edge that already exists (4-3 is the same undirected edge as 3-4) has no effect."
+  },
+  {
+   "id": "dsa-ug-14",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "`dfs_recursive` raises `RecursionError` on a path graph of 100 000 vertices, while\n`dfs_iterative` is fine. Why?",
+   "options": [
+    "The recursion goes one call deeper per vertex on the path and passes Python's recursion limit (about 1000); the explicit stack lives on the heap and has no such limit",
+    "Recursion visits vertices more than once on a path graph",
+    "The iterative version skips most of the vertices",
+    "Recursive DFS is O(V * E) while iterative DFS is O(V + E)"
+   ],
+   "answer": 0,
+   "explain": "Both versions do the same O(V + E) work. The difference is where the pending work is kept: call frames are limited by the recursion limit, a Python list is not."
+  },
+  {
+   "id": "dsa-ug-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain what path compression and union by rank each do, and why together they keep\n`find` fast. No code needed.",
+   "model_answer": "Each group is a tree whose root is the representative, and find(x) walks from x up to the root, so its cost\nis the depth of x. Union by rank always hangs the root of the shallower tree (lower rank) under the root of\nthe deeper one. The rank only grows when two trees of equal rank are merged, which needs at least twice as\nmany elements, so the height stays O(log n). Path compression then makes every node visited by a find\npoint directly at the root, so later finds on those nodes take one step. Together the amortized cost per\noperation is O(α(n)), the inverse Ackermann function, which is effectively constant.",
+   "rubric": [
+    "find costs the depth of the element in its tree, so the goal is shallow trees",
+    "Union by rank attaches the lower-rank (shallower) root under the higher-rank root",
+    "Rank grows only when equal ranks merge, so height is at most O(log n)",
+    "Path compression re-points the nodes on the find path directly at the root",
+    "Combined amortized cost is O(α(n)), effectively constant"
+   ],
+   "explain": "Without either optimisation a chain of unions can build a tree of depth n, making every find O(n)."
+  },
+  {
+   "id": "dsa-ug-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain why BFS with a `seen` set runs in O(V + E) and never loops forever on a graph with\ncycles. Say when a vertex should be added to `seen`, and why.",
+   "model_answer": "A vertex is added to seen at the moment it is put in the queue, and a vertex already in seen is never\nenqueued again. So every vertex enters and leaves the queue at most once: at most V dequeues. When a vertex\nis dequeued its adjacency list is scanned once, so over the whole run each edge is looked at once (twice in\nan undirected graph): O(E). Total O(V + E). A cycle only leads back to vertices that are already in seen,\nso they are skipped and the queue eventually empties. Marking on enqueue rather than on dequeue matters: if\nyou wait until dequeue, the same vertex can be enqueued several times by different neighbours.",
+   "rubric": [
+    "A vertex is marked as seen when it is enqueued",
+    "Each vertex is therefore enqueued and dequeued at most once (O(V))",
+    "Each adjacency list is scanned once, so each edge is examined a constant number of times (O(E))",
+    "Cycles lead only to already-seen vertices, which are skipped, so the loop ends",
+    "Marking only on dequeue would allow duplicates in the queue"
+   ],
+   "explain": "The seen set is what turns a walk that could run forever into a traversal that touches each vertex and edge a bounded number of times."
+  }
+ ]
+}

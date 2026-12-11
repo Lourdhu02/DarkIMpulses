@@ -1,0 +1,230 @@
+{
+ "track": "git",
+ "phase": "Phase 3 · Working with others",
+ "order": 5,
+ "title": "Remotes: fetch, pull, push, tracking, force-with-lease",
+ "est_hours": 5,
+ "plan_ref": "git/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 25,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "git-rm-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In your clone, what is `origin/main`?",
+   "options": [
+    "A live view of the `main` branch on the server, always current",
+    "A local ref that records where the remote's `main` was at your last fetch or push",
+    "Another name for your local `main` branch",
+    "A branch stored only on the remote, invisible until you pull"
+   ],
+   "answer": 1,
+   "explain": "`origin/main` is a remote-tracking ref stored in your own repository. It only moves when you talk to the remote (fetch, pull, push), so it can be out of date."
+  },
+  {
+   "id": "git-rm-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "You are on `main` with uncommitted edits. What does `git fetch` change?",
+   "options": [
+    "It downloads new objects and moves remote-tracking refs such as `origin/main`; your branch, index and files stay as they are",
+    "It downloads new commits and merges them into `main`",
+    "It moves your local `main` to match the remote but leaves the files alone",
+    "It refuses to run until the working tree is clean"
+   ],
+   "answer": 0,
+   "explain": "`fetch` only updates the object database and the remote-tracking refs. It never touches your local branches, the index or the working tree, which is why it is always safe."
+  },
+  {
+   "id": "git-rm-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A teammate pushed one commit to `main` on the remote. You have no local commits. You run:\n\n```bash\ngit fetch\ngit status -sb\n```\n\nWhat is the first line of the output?",
+   "options": [
+    "`## main...origin/main [behind 1]`",
+    "`## main...origin/main [ahead 1]`",
+    "`## main...origin/main`",
+    "`## main...origin/main [ahead 1, behind 1]`"
+   ],
+   "answer": 0,
+   "explain": "After the fetch, `origin/main` has one commit your `main` does not have, so your branch is behind by 1. Nothing is merged until you pull, merge or rebase."
+  },
+  {
+   "id": "git-rm-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Since your last fetch, teammates pushed 2 commits to the remote's `main`. You made 1 local commit on `main` and have **not** fetched. What does `git status -sb` report?",
+   "options": [
+    "`[ahead 1, behind 2]`",
+    "`[behind 2]`",
+    "`[ahead 1]`",
+    "Nothing: status contacts the remote and sees the branches have diverged"
+   ],
+   "answer": 2,
+   "explain": "`git status` never contacts the remote. It compares `main` with your local `origin/main`, which has not moved, so it only knows about your 1 commit. After `git fetch` it would say `[ahead 1, behind 2]`."
+  },
+  {
+   "id": "git-rm-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In that same situation (1 local commit, 2 new commits on the remote, not fetched) you run `git push`. What happens?",
+   "options": [
+    "The push succeeds and the remote keeps all 3 commits",
+    "The push is rejected as non-fast-forward; you must fetch and integrate the remote commits first",
+    "The push succeeds and silently replaces the 2 remote commits with yours",
+    "Git automatically runs `pull --rebase` and then pushes"
+   ],
+   "answer": 1,
+   "explain": "A plain push only moves the remote branch forward. The remote tip is not an ancestor of your commit, so the update is rejected. Fetch, then rebase or merge, then push again."
+  },
+  {
+   "id": "git-rm-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does the `-u` in `git push -u origin feature` do beyond pushing?",
+   "options": [
+    "It forces the push even if the remote branch has diverged",
+    "It pushes every local branch, not just `feature`",
+    "It records `origin/feature` as the upstream of local `feature`, so later `git push`, `git pull` and `git status` know which remote branch to use",
+    "It pushes the tags that point into `feature`"
+   ],
+   "answer": 2,
+   "explain": "`-u` (`--set-upstream`) writes the tracking configuration for the branch. After that, plain `git push` and `git pull` work without arguments and `git status` can show ahead/behind counts."
+  },
+  {
+   "id": "git-rm-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You cloned a repository whose remote has the branches `main` and `feature`. `git branch` shows only `main`. You run:\n\n```bash\ngit switch feature\n```\n\nWhat happens?",
+   "options": [
+    "It fails: there is no branch called `feature`",
+    "It checks out `origin/feature` in detached HEAD state",
+    "It creates an empty local branch `feature` starting at `main`",
+    "It creates a local branch `feature` at `origin/feature`, set up to track it, and switches to it"
+   ],
+   "answer": 3,
+   "explain": "When no local branch has that name but exactly one remote has a matching remote-tracking branch, `git switch` creates the local branch from it and sets its upstream."
+  },
+  {
+   "id": "git-rm-08",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Bob pushed a commit to `feature`. Alice fetched it, added a commit on top and pushed. Bob, without fetching, amends his original commit and runs:\n\n```bash\ngit push --force-with-lease\n```\n\nWhat happens?",
+   "options": [
+    "The push is rejected: the remote `feature` is no longer where Bob's `origin/feature` says it is",
+    "The push succeeds and Alice's commit is erased from the remote",
+    "The push succeeds and git keeps Alice's commit on top of Bob's amended one",
+    "The push is rejected because amended commits can never be pushed"
+   ],
+   "answer": 0,
+   "explain": "The lease says: overwrite only if the remote branch still equals my remote-tracking ref. Alice moved the remote branch, Bob's `origin/feature` is stale, so git refuses. Plain `--force` would have erased Alice's commit."
+  },
+  {
+   "id": "git-rm-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Continuing: after the rejection Bob runs only these two commands, with nothing in between:\n\n```bash\ngit fetch\ngit push --force-with-lease\n```\n\nWhat is on the remote's `feature` afterwards?",
+   "options": [
+    "Bob's amended commit with Alice's commit on top",
+    "Nothing changes: the push is rejected again",
+    "Only Bob's amended commit; Alice's commit is gone from the branch",
+    "A merge commit joining Bob's and Alice's work"
+   ],
+   "answer": 2,
+   "explain": "The fetch moved Bob's `origin/feature` to Alice's commit, so the lease check now passes even though Bob never integrated her work. A fetch alone renews the lease; he must rebase or cherry-pick her commit first (this gap is why `--force-if-includes` exists)."
+  },
+  {
+   "id": "git-rm-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "```bash\ngit tag -a v0.1 -m \"first release\"\ngit push\n```\n\nIs the tag `v0.1` on the remote now?",
+   "options": [
+    "Yes, annotated tags are pushed together with the branch",
+    "No, a plain `git push` does not send tags; run `git push origin v0.1`",
+    "Yes, but only as a lightweight tag",
+    "No, tags can never be pushed, only recreated on the remote"
+   ],
+   "answer": 1,
+   "explain": "Tags are not pushed by default. Push one by name (`git push origin v0.1`) or all of them with `--tags`."
+  },
+  {
+   "id": "git-rm-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Write the command that pushes local branch `feature` to `origin` for the first time **and** sets it as the upstream.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?push\\s+(-u|--set-upstream)\\s+origin\\s+feature",
+    "(git\\s+)?push\\s+origin\\s+(-u|--set-upstream)\\s+feature",
+    "(git\\s+)?push\\s+origin\\s+feature\\s+(-u|--set-upstream)"
+   ],
+   "explain": "`git push -u origin feature` creates the remote branch and records it as the upstream."
+  },
+  {
+   "id": "git-rm-12",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Write the command that lists your remotes together with their URLs.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?remote\\s+(-v|--verbose)",
+    "(git\\s+)?remote\\s+(-v|--verbose)\\s+show"
+   ],
+   "explain": "`git remote -v` prints each remote name with its fetch and push URL."
+  },
+  {
+   "id": "git-rm-13",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Your local `main` has commits that are not pushed, and the remote's `main` has new commits. Write the single command that fetches and then replays your commits on top of the remote's, without creating a merge commit.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?pull\\s+(--rebase|-r|--rebase=true)(\\s+origin(\\s+main)?)?"
+   ],
+   "explain": "`git pull --rebase` is a fetch followed by `git rebase` onto the upstream branch, which keeps history linear."
+  },
+  {
+   "id": "git-rm-14",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Write the command that deletes the branch `feature` on the remote `origin` (your local branch stays).",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?push\\s+origin\\s+(--delete|-d)\\s+feature",
+    "(git\\s+)?push\\s+(--delete|-d)\\s+origin\\s+feature",
+    "(git\\s+)?push\\s+origin\\s+:(refs/heads/)?feature"
+   ],
+   "explain": "`git push origin --delete feature` (or the older `git push origin :feature`) removes the branch on the remote."
+  },
+  {
+   "id": "git-rm-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain the difference between `git fetch` and `git pull`, and why running `git fetch` can never break your current work.",
+   "model_answer": "`git fetch` downloads new objects from the remote and updates the remote-tracking refs (for example `origin/main`). It does not touch local branches, the index or the working tree, so nothing you are working on can change or conflict. `git pull` is `git fetch` followed by integrating the upstream branch into the current branch, by merge or, with `--rebase` or `pull.rebase`, by rebase. That second step changes your branch and files and can stop with conflicts. Fetching first lets you inspect what arrived (`git log main..origin/main`) before deciding how to integrate.",
+   "rubric": [
+    "fetch downloads objects and moves only remote-tracking refs such as origin/main",
+    "fetch leaves local branches, index and working tree untouched, so it is safe",
+    "pull is fetch plus a merge or rebase into the current branch",
+    "the integration step of pull is what can conflict or rewrite your local commits"
+   ],
+   "explain": "The key idea is the two-step model: fetch updates your picture of the remote, and a separate merge or rebase changes your own branch."
+  },
+  {
+   "id": "git-rm-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Why is `git push --force-with-lease` safer than `git push --force`, and in which situation does it still fail to protect a teammate's commits?",
+   "model_answer": "`--force` overwrites the remote branch with yours no matter what is there, so commits someone else pushed in the meantime are dropped from the branch. `--force-with-lease` first checks that the remote branch still points where your remote-tracking ref (`origin/<branch>`) says it does; if someone pushed since you last fetched, the refs differ and the push is refused. The protection depends on your remote-tracking ref reflecting what you actually looked at. If you (or a tool in the background) run `git fetch` and then force-push without integrating the new commits, the lease passes and their work is still overwritten. Integrate first, or add `--force-if-includes`. Either way, only force-push branches that are yours alone.",
+   "rubric": [
+    "--force overwrites the remote branch unconditionally and can drop others' commits",
+    "--force-with-lease compares the remote branch with your remote-tracking ref and refuses if they differ",
+    "a fetch without integrating updates the remote-tracking ref, so the lease then passes and work can still be lost",
+    "the fix is to integrate the fetched commits first (or use --force-if-includes), and to force-push only your own branches"
+   ],
+   "explain": "The lease is a compare-and-swap on the remote ref, and its expected value is your remote-tracking ref."
+  }
+ ]
+}

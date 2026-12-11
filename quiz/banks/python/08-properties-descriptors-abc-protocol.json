@@ -1,0 +1,304 @@
+{
+  "track": "python",
+  "phase": "Phase 2 · Functions and objects in depth",
+  "order": 8,
+  "title": "Properties, descriptors, ABC and Protocol",
+  "est_hours": 3,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-desc-01",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass Temp:\n    def __init__(self, c):\n        self.c = c\n    @property\n    def c(self):\n        return self._c\n    @c.setter\n    def c(self, v):\n        if v < -273.15:\n            raise ValueError(\"too cold\")\n        self._c = v\n\ntry:\n    Temp(-300)\nexcept ValueError as e:\n    print(e)\n```",
+      "options": [
+        "`too cold`",
+        "Nothing: `__init__` bypasses the setter",
+        "`AttributeError: _c`",
+        "`-300`"
+      ],
+      "answer": 0,
+      "explain": "`self.c = c` inside `__init__` goes through the property setter, so validation also covers construction."
+    },
+    {
+      "id": "py-desc-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nclass A:\n    @property\n    def x(self):\n        return 1\n\na = A()\ntry:\n    a.x = 2\nexcept AttributeError:\n    print(\"AttributeError\", a.x)\n```",
+      "options": [
+        "`AttributeError 1`",
+        "`AttributeError 2`",
+        "Nothing: `a.x` becomes 2",
+        "`TypeError`"
+      ],
+      "answer": 0,
+      "explain": "A property without a setter is a data descriptor that rejects assignment, so the instance cannot shadow it."
+    },
+    {
+      "id": "py-desc-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass A:\n    def hi(self): return \"A\"\nclass B(A):\n    def hi(self): return \"B\" + super().hi()\nclass C(A):\n    def hi(self): return \"C\" + super().hi()\nclass D(B, C):\n    def hi(self): return \"D\" + super().hi()\n\nprint(D().hi(), [k.__name__ for k in D.__mro__])\n```",
+      "options": [
+        "`DBCA ['D', 'B', 'C', 'A', 'object']`",
+        "`DBA ['D', 'B', 'A', 'C', 'object']`",
+        "`DBACA ['D', 'B', 'A', 'C', 'A', 'object']`",
+        "`DCBA ['D', 'C', 'B', 'A', 'object']`"
+      ],
+      "answer": 0,
+      "explain": "`super()` means the next class in the MRO of the instance's type, not the parent of the class where it is written. In `B.hi`, for a `D` instance, that is `C`. C3 linearisation puts `A` once, after both `B` and `C`."
+    },
+    {
+      "id": "py-desc-04",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nclass Shape:\n    @classmethod\n    def make(cls):\n        return cls.__name__\n    @staticmethod\n    def kind():\n        return \"shape\"\n\nclass Sq(Shape):\n    pass\n\nprint(Sq.make(), Sq().make(), Sq.kind())\n```",
+      "options": [
+        "`Sq Sq shape`",
+        "`Shape Shape shape`",
+        "`Sq Shape shape`",
+        "`Shape Sq shape`"
+      ],
+      "answer": 0,
+      "explain": "A classmethod receives the class it was called on, also through an instance, which is why alternative constructors are classmethods. A staticmethod receives nothing extra."
+    },
+    {
+      "id": "py-desc-05",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nclass D:\n    def __get__(self, obj, objtype=None):\n        return \"data\"\n    def __set__(self, obj, value):\n        pass\n\nclass N:\n    def __get__(self, obj, objtype=None):\n        return \"nondata\"\n\nclass C:\n    d = D()\n    n = N()\n\nc = C()\nc.__dict__[\"d\"] = \"inst\"\nc.__dict__[\"n\"] = \"inst\"\nprint(c.d, c.n)\n```",
+      "options": [
+        "`data inst`",
+        "`inst inst`",
+        "`data nondata`",
+        "`inst nondata`"
+      ],
+      "answer": 0,
+      "explain": "Lookup order: data descriptors on the type (they define `__set__` or `__delete__`) beat the instance `__dict__`, which beats non-data descriptors. Methods are non-data descriptors, which is why an instance attribute can shadow a method."
+    },
+    {
+      "id": "py-desc-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass Field:\n    def __set_name__(self, owner, name):\n        self.name = name\n    def __get__(self, obj, objtype=None):\n        if obj is None:\n            return self\n        return obj.__dict__.get(self.name, \"unset\")\n\nclass R:\n    title = Field()\n\nr = R()\nprint(R.title.name, r.title)\n```",
+      "options": [
+        "`title unset`",
+        "`Field unset`",
+        "`title None`",
+        "`AttributeError`"
+      ],
+      "answer": 0,
+      "explain": "`__set_name__` is called when the owning class is created, with the attribute name. Accessed on the class, `obj` is `None`, so returning `self` exposes the descriptor."
+    },
+    {
+      "id": "py-desc-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom abc import ABC, abstractmethod\n\nclass Base(ABC):\n    @abstractmethod\n    def run(self): ...\n\nclass Half(Base):\n    pass\n\nclass Full(Base):\n    def run(self):\n        return \"ran\"\n\nfor cls in (Base, Half, Full):\n    try:\n        print(cls().run(), end=\" \")\n    except TypeError:\n        print(\"TypeError\", end=\" \")\n```",
+      "options": [
+        "`TypeError TypeError ran`",
+        "`TypeError None ran`",
+        "`None None ran`",
+        "`TypeError ran ran`"
+      ],
+      "answer": 0,
+      "explain": "A class with any abstract method left unimplemented cannot be instantiated; the check happens at instantiation, not at class definition."
+    },
+    {
+      "id": "py-desc-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom typing import Protocol, runtime_checkable\n\n@runtime_checkable\nclass Closer(Protocol):\n    def close(self) -> None: ...\n\nclass File:\n    def close(self) -> None:\n        pass\n\nprint(isinstance(File(), Closer), isinstance(42, Closer), issubclass(File, Closer))\n```",
+      "options": [
+        "`True False True`",
+        "`False False False`",
+        "`True False False`",
+        "`TypeError`: `File` does not inherit from `Closer`"
+      ],
+      "answer": 0,
+      "explain": "Protocols are structural: having a `close` method is enough. `runtime_checkable` allows `isinstance`, which only checks that the methods exist, not their signatures."
+    },
+    {
+      "id": "py-desc-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In which order does Python resolve `obj.x` for a normal class with no custom `__getattribute__`?",
+      "options": [
+        "Data descriptor on the type, then `obj.__dict__`, then non-data descriptor or class attribute, then `__getattr__`",
+        "`obj.__dict__`, then any descriptor on the type, then `__getattr__`",
+        "`__getattr__`, then `obj.__dict__`, then the class",
+        "The class attribute, then `obj.__dict__`, then `__getattr__`"
+      ],
+      "answer": 0,
+      "explain": "This order is why a property (data descriptor) cannot be shadowed by an instance attribute, while a method (non-data) can, and why `__getattr__` only sees names that are otherwise missing."
+    },
+    {
+      "id": "py-desc-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "When would you choose `typing.Protocol` over `abc.ABC` for an interface?",
+      "options": [
+        "When existing or third-party classes should satisfy it without inheriting from it",
+        "When you need an error at instantiation if a method is missing",
+        "When you want to share method implementations between subclasses",
+        "When the check must happen at run time on every call"
+      ],
+      "answer": 0,
+      "explain": "Protocols are checked structurally by the type checker: any class with matching methods fits. ABCs are nominal: classes must inherit (or register), and in return you get instantiation checks and shared code."
+    },
+    {
+      "id": "py-desc-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nclass Dog:\n    tricks = []\n    def __init__(self, name):\n        self.name = name\n    def add(self, t):\n        self.tricks.append(t)\n\na, b = Dog(\"a\"), Dog(\"b\")\na.add(\"roll\")\nprint(b.tricks)\n```",
+      "match": "regex",
+      "accept": [
+        "^\\[ ?'roll' ?\\]$",
+        "^\\[ ?\"roll\" ?\\]$"
+      ],
+      "explain": "`tricks` is a class attribute shared by all instances; `self.tricks.append` mutates that one list. Create per-instance state in `__init__`."
+    },
+    {
+      "id": "py-desc-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass Lazy:\n    x = 1\n    def __getattr__(self, name):\n        return name.upper()\n\no = Lazy()\nprint(o.x, o.y)\n```",
+      "match": "exact",
+      "accept": [
+        "1 Y"
+      ],
+      "explain": "`__getattr__` is called only after normal lookup fails, so `o.x` finds the class attribute and only `o.y` reaches it. `__getattribute__` is the hook that runs for every access."
+    },
+    {
+      "id": "py-desc-13",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write a descriptor class `Positive` that stores a value per instance and raises `ValueError` when set to a number `<= 0`. It learns its attribute name with `__set_name__` and stores the value in the instance `__dict__` under that name. Reading it on the class returns the descriptor itself.",
+      "starter": "class Positive:\n    pass\n",
+      "solution": "class Positive:\n    def __set_name__(self, owner, name):\n        self.name = name\n\n    def __get__(self, obj, objtype=None):\n        if obj is None:\n            return self\n        return obj.__dict__[self.name]\n\n    def __set__(self, obj, value):\n        if value <= 0:\n            raise ValueError(f\"{self.name} must be positive\")\n        obj.__dict__[self.name] = value\n",
+      "setup": "def _order():\n    class Order:\n        qty = Positive()\n        price = Positive()\n        def __init__(self, qty, price):\n            self.qty = qty\n            self.price = price\n    return Order\n\ndef _bad(q):\n    try:\n        _order()(q, 1)\n    except ValueError:\n        return \"ValueError\"\n    return \"accepted\"\n\ndef _later():\n    o = _order()(1, 1)\n    try:\n        o.price = 0\n    except ValueError:\n        return \"ValueError\"\n    return \"accepted\"\n",
+      "tests": [
+        {
+          "expr": "(lambda o: [o.qty, o.price])(_order()(2, 9.5))",
+          "expected": [
+            2,
+            9.5
+          ]
+        },
+        {
+          "expr": "_bad(0)",
+          "expected": "ValueError"
+        },
+        {
+          "expr": "_bad(-1)",
+          "expected": "ValueError"
+        },
+        {
+          "expr": "isinstance(_order().qty, Positive)",
+          "expected": true
+        },
+        {
+          "expr": "(lambda O: [O(1, 1).qty, O(3, 1).qty])(_order())",
+          "expected": [
+            1,
+            3
+          ]
+        },
+        {
+          "expr": "_later()",
+          "expected": "ValueError"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "One descriptor object lives on the class and serves every instance, so the value must be stored on the instance. Being a data descriptor, it wins over the same-named key in `__dict__`, so storing under the same name is safe."
+    },
+    {
+      "id": "py-desc-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write an abstract base class `Shape` with an abstract method `area()` and a concrete method `describe()` that returns the class name, a space and the area with one decimal (for example `Rect 6.0`). Then write `Rect(w, h)` and `Circle(r)` (use `math.pi`). `Shape()` itself must raise `TypeError`.",
+      "starter": "class Shape:\n    def describe(self):\n        return f\"{type(self).__name__} {self.area():.1f}\"\n",
+      "solution": "import math\nfrom abc import ABC, abstractmethod\n\nclass Shape(ABC):\n    @abstractmethod\n    def area(self):\n        ...\n\n    def describe(self):\n        return f\"{type(self).__name__} {self.area():.1f}\"\n\nclass Rect(Shape):\n    def __init__(self, w, h):\n        self.w = w\n        self.h = h\n\n    def area(self):\n        return self.w * self.h\n\nclass Circle(Shape):\n    def __init__(self, r):\n        self.r = r\n\n    def area(self):\n        return math.pi * self.r ** 2\n",
+      "setup": "def _abstract():\n    try:\n        Shape()\n    except TypeError:\n        return \"TypeError\"\n    return \"created\"\n",
+      "tests": [
+        {
+          "expr": "Rect(2, 3).describe()",
+          "expected": "Rect 6.0"
+        },
+        {
+          "expr": "Circle(1).describe()",
+          "expected": "Circle 3.1"
+        },
+        {
+          "expr": "_abstract()",
+          "expected": "TypeError"
+        },
+        {
+          "expr": "isinstance(Circle(2), Shape)",
+          "expected": true
+        },
+        {
+          "expr": "sorted(s.describe() for s in [Circle(2), Rect(1, 1)])",
+          "expected": [
+            "Circle 12.6",
+            "Rect 1.0"
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`describe` is written once in the base class and calls the subclass's `area`. `ABC` with `@abstractmethod` blocks instantiation of incomplete classes."
+    },
+    {
+      "id": "py-desc-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a class `Account` with a read-only property `balance` (starts at 0), `deposit(amount)` and `withdraw(amount)`. Non-positive amounts raise `ValueError`; withdrawing more than the balance raises `ValueError`. Assigning to `balance` raises `AttributeError`.",
+      "starter": "class Account:\n    def __init__(self):\n        self.balance = 0\n",
+      "solution": "class Account:\n    def __init__(self):\n        self._balance = 0\n\n    @property\n    def balance(self):\n        return self._balance\n\n    def deposit(self, amount):\n        if amount <= 0:\n            raise ValueError(\"amount must be positive\")\n        self._balance += amount\n\n    def withdraw(self, amount):\n        if amount <= 0:\n            raise ValueError(\"amount must be positive\")\n        if amount > self._balance:\n            raise ValueError(\"insufficient funds\")\n        self._balance -= amount\n",
+      "setup": "def _flow():\n    a = Account()\n    a.deposit(50)\n    a.withdraw(20)\n    return a.balance\n\ndef _err(action):\n    a = Account()\n    try:\n        action(a)\n    except ValueError:\n        return \"ValueError\"\n    return \"accepted\"\n\ndef _assign():\n    a = Account()\n    try:\n        a.balance = 100\n    except AttributeError:\n        return \"AttributeError\"\n    return \"accepted\"\n",
+      "tests": [
+        {
+          "expr": "_flow()",
+          "expected": 30
+        },
+        {
+          "expr": "_err(lambda a: a.withdraw(1))",
+          "expected": "ValueError"
+        },
+        {
+          "expr": "_err(lambda a: a.deposit(0))",
+          "expected": "ValueError"
+        },
+        {
+          "expr": "_assign()",
+          "expected": "AttributeError"
+        },
+        {
+          "expr": "Account().balance",
+          "expected": 0
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A property without a setter exposes state read-only while methods enforce the rules for changing it."
+    },
+    {
+      "id": "py-desc-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "`@property` is often called \"a descriptor\". Explain what a descriptor is, the difference between data and non-data descriptors, and how this explains why methods can be shadowed by instance attributes but properties cannot.",
+      "model_answer": "A descriptor is an object stored as a class attribute that defines `__get__` and optionally `__set__` or `__delete__`; attribute access on instances is routed through those methods. A data descriptor defines `__set__` or `__delete__`; a non-data descriptor defines only `__get__`. Lookup gives data descriptors priority over the instance `__dict__`, and the instance `__dict__` priority over non-data descriptors. `property` defines `__set__` (raising `AttributeError` when there is no setter), so it always wins. Plain functions are non-data descriptors whose `__get__` returns a bound method, so an instance attribute with the same name hides the method. `classmethod`, `staticmethod` and `functools.cached_property` are descriptors too; `cached_property` is non-data, which is how its cached value in `__dict__` takes over after the first access.",
+      "rubric": [
+        "A descriptor is a class attribute with `__get__` and optionally `__set__`/`__delete__`",
+        "Data descriptors define `__set__` or `__delete__`; non-data ones only `__get__`",
+        "Priority: data descriptor, then instance `__dict__`, then non-data descriptor",
+        "`property` is a data descriptor, so instance attributes cannot shadow it",
+        "Functions are non-data descriptors that return bound methods, so they can be shadowed",
+        "Mentions another descriptor such as `classmethod` or `cached_property`"
+      ],
+      "explain": "Descriptors are the mechanism behind properties, methods, `classmethod` and `staticmethod`."
+    }
+  ]
+}

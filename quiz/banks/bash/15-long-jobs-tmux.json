@@ -1,0 +1,229 @@
+{
+  "track": "bash",
+  "phase": "Week 8 · Long jobs and containers",
+  "order": 15,
+  "title": "Long-running jobs",
+  "est_hours": 3,
+  "plan_ref": "bash/15-long-jobs-tmux.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-15-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "You start `python train.py` in an SSH session and your Wi-Fi drops. Why does the training usually die?",
+      "options": [
+        "The kernel sends `SIGHUP` to the shell, bash passes it to its jobs, and the default action is to exit",
+        "SSH sends `SIGKILL` to every process of the user",
+        "The GPU driver resets when the session ends",
+        "Python exits when its stdout buffer fills up"
+      ],
+      "answer": 0,
+      "explain": "Hang-up goes to the session leader and on to its jobs. `nohup`, `disown`, `setsid` or tmux protect against it."
+    },
+    {
+      "id": "bash-15-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print on the terminal, in order?\n\n```bash\n{ echo out; echo err >&2; } 2>&1 > log\necho \"--\"\ncat log\n```",
+      "options": [
+        "`--`, then `out` and `err`",
+        "`err`, then `--`, then `out`",
+        "`--`, then `out`",
+        "`out`, `err`, then `--`"
+      ],
+      "answer": 1,
+      "explain": "Redirections apply left to right: `2>&1` copies stderr to the terminal first, then `> log` moves only stdout. Write `> log 2>&1` to capture both."
+    },
+    {
+      "id": "bash-15-03",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that starts `python -u train.py` immune to hang-ups, in the background, with both stdout and stderr going to `train.log`.",
+      "match": "regex",
+      "accept": [
+        "nohup\\s+python3?\\s+-u\\s+train\\.py\\s+(1?>\\s*train\\.log\\s+2>&1|&>\\s*train\\.log)\\s*&"
+      ],
+      "explain": "`nohup python -u train.py > train.log 2>&1 &`. Without the redirect, output goes to `nohup.out`."
+    },
+    {
+      "id": "bash-15-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`nohup python train.py > train.log 2>&1 &` is running, but `train.log` stays empty for minutes. What is the likely cause?",
+      "options": [
+        "`nohup` discards output until the job ends",
+        "The log is written to `nohup.out` instead",
+        "Python buffers stdout when it is not a terminal; use `python -u` or `PYTHONUNBUFFERED=1`",
+        "`2>&1` must come before `> train.log`"
+      ],
+      "answer": 2,
+      "explain": "Block buffering keeps output in memory until the buffer fills. `-u` makes the log fill in real time."
+    },
+    {
+      "id": "bash-15-05",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Inside tmux, which keys leave the session running in the background?",
+      "options": [
+        "`Ctrl+b x`",
+        "`Ctrl+b d`",
+        "`Ctrl+c`",
+        "`Ctrl+b z`"
+      ],
+      "answer": 1,
+      "explain": "`d` detaches. `x` kills the pane and the training in it, `z` zooms a pane, `Ctrl+c` interrupts the program."
+    },
+    {
+      "id": "bash-15-06",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the tmux command that attaches to session `main` if it exists, and creates it otherwise.",
+      "match": "regex",
+      "accept": [
+        "tmux\\s+(new|new-session)\\s+(-A\\s+-s\\s*main|-s\\s*main\\s+-A|-As\\s*main)"
+      ],
+      "explain": "`tmux new -A -s main`: `-A` attaches if the session is already there."
+    },
+    {
+      "id": "bash-15-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A training run is already running in the foreground and you must log out now. Which sequence keeps it alive?",
+      "options": [
+        "`Ctrl+c`, then `nohup !!`",
+        "`Ctrl+z`, then `disown -h %1`, leaving it stopped",
+        "`Ctrl+z`, then `bg`, then `disown -h %1`",
+        "`Ctrl+b d`"
+      ],
+      "answer": 2,
+      "explain": "`Ctrl+z` suspends, `bg` resumes it in the background, `disown -h` stops bash from forwarding SIGHUP. A stopped job does no work, and `Ctrl+b d` only works inside tmux."
+    },
+    {
+      "id": "bash-15-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "You just ran `./fake_train.sh 30 > run1.log 2>&1 &`. Type the command that prints the PID of that background job.",
+      "match": "exact",
+      "accept": [
+        "echo $!",
+        "echo \"$!\"",
+        "echo ${!}",
+        "echo \"${!}\""
+      ],
+      "explain": "`$!` is the PID of the last background job. `echo $! > train.pid` saves it for later."
+    },
+    {
+      "id": "bash-15-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this do?\n\n```bash\nsleep 30 &\npid=$!\ntail --pid=\"$pid\" -f /dev/null; echo finished\n```",
+      "options": [
+        "Prints `finished` at once, because `/dev/null` is empty",
+        "Prints the contents of `/dev/null` forever",
+        "Fails, because `--pid` works only for child processes of `tail`",
+        "Waits until the `sleep` process exits, then prints `finished`"
+      ],
+      "answer": 3,
+      "explain": "`tail --pid` stops following when that PID exits. It works for any process, which makes it a simple \"notify when done\"."
+    },
+    {
+      "id": "bash-15-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You follow a log with `tail -f train.log`. The logger rotates the file (renames it and creates a new `train.log`). What happens, and what is the fix?",
+      "options": [
+        "`tail -f` switches to the new file automatically",
+        "`tail -f` keeps reading the old renamed file and shows nothing new; use `tail -F`",
+        "`tail -f` exits with an error; rerun it in a loop",
+        "Nothing changes, because rotation copies the content"
+      ],
+      "answer": 1,
+      "explain": "`-f` follows the open file. `-F` follows the name and reopens it when it is recreated."
+    },
+    {
+      "id": "bash-15-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You run `nohup python -u train.py &` from a terminal with no redirect. Where does the output go?",
+      "options": [
+        "To `nohup.out` in the current directory",
+        "To `/dev/null`",
+        "To the systemd journal",
+        "To `~/.bash_history`"
+      ],
+      "answer": 0,
+      "explain": "When stdout is a terminal, `nohup` redirects it to `nohup.out`. Always redirect to a log you name."
+    },
+    {
+      "id": "bash-15-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A script must check whether a tmux session `train` exists, using only the exit status. Type the tmux command.",
+      "match": "regex",
+      "accept": [
+        "tmux\\s+(has-session|has)\\s+-t\\s*train(\\s+2>\\s*/dev/null)?"
+      ],
+      "explain": "`tmux has-session -t train` exits 0 if it exists: `tmux has-session -t train 2>/dev/null || tmux new -d -s train ...`."
+    },
+    {
+      "id": "bash-15-13",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A tmux session runs inside Ubuntu on WSL. Which event ends it?",
+      "options": [
+        "Closing the Windows Terminal tab",
+        "Detaching with `Ctrl+b d`",
+        "Logging out of the SSH session that started tmux",
+        "`wsl --shutdown` from PowerShell"
+      ],
+      "answer": 3,
+      "explain": "The tmux server outlives the terminal, but not the WSL VM shutting down or a reboot."
+    },
+    {
+      "id": "bash-15-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You SSH from inside a local tmux into a server that also runs tmux. Pressing `Ctrl+b d` detaches the local session instead of the remote one. How do you send the prefix to the inner tmux?",
+      "options": [
+        "`Ctrl+a d`",
+        "`Ctrl+b Ctrl+b`, then `d`",
+        "`Ctrl+Shift+b d`",
+        "It is impossible; you must exit the outer tmux"
+      ],
+      "answer": 1,
+      "explain": "The outer tmux eats the first `Ctrl+b`; pressing it twice passes one through. Avoiding nesting is simpler."
+    },
+    {
+      "id": "bash-15-15",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`pgrep -af python` shows the training process alive, `tail train.log` shows the last step an hour ago, and `nvidia-smi` shows 0% GPU utilization. What is the most likely state?",
+      "options": [
+        "Training finished normally",
+        "The process is stuck in data loading or waiting on I/O",
+        "The GPU is computing but `nvidia-smi` cannot see it",
+        "The process received SIGHUP and is exiting"
+      ],
+      "answer": 1,
+      "explain": "An alive process with an idle GPU and no new log lines is waiting on something other than the GPU, usually the data pipeline or disk."
+    },
+    {
+      "id": "bash-15-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "You start a 10-hour training run on a remote GPU box. Compare `nohup`, tmux and `systemd-run --user` for this, and say when you would pick each.",
+      "model_answer": "`nohup cmd > log 2>&1 &` makes the job ignore SIGHUP; it is fire-and-forget, you get a PID with `$!` and read the log file, but there is no live terminal to return to. tmux keeps the terminal itself alive in a server: you detach with `Ctrl+b d`, reattach with `tmux attach -t NAME` and see live output, which suits interactive work such as watching loss or using a REPL. `systemd-run --user` runs the job as a transient unit: you get `systemctl --user status`, exit codes, `journalctl --user -u NAME`, and a clean stop, but user units stop at logout unless lingering is on. None of them survives a reboot; a job that must restart needs a real service. In every case write output to a log file and use `python -u`.",
+      "rubric": [
+        "`nohup` ignores SIGHUP, needs a redirect, gives a PID via `$!`",
+        "tmux keeps a live terminal you can detach from and reattach to",
+        "`systemd-run --user` gives status, exit code, journal and a clean stop",
+        "User units need lingering to survive logout; nothing here survives a reboot",
+        "Always log to a file, with unbuffered Python output"
+      ],
+      "explain": "Pick by whether you need to watch it live (tmux) or only manage it (nohup, systemd-run)."
+    }
+  ]
+}

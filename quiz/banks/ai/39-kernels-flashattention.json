@@ -1,0 +1,312 @@
+{
+ "track": "ai",
+ "phase": "Phase 4 · Systems and scale",
+ "order": 39,
+ "title": "Kernels: fused softmax and FlashAttention",
+ "est_hours": 12,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p4-flash-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does FlashAttention (Dao et al. 2022) change about attention?",
+   "options": [
+    "It approximates softmax with a low-rank kernel",
+    "It computes exact attention in tiles held in on-chip SRAM, never writing the N x N score matrix to HBM",
+    "It drops attention heads that contribute little",
+    "It replaces softmax with a sigmoid"
+   ],
+   "answer": 1,
+   "explain": "The output is exact (up to floating-point order). The gain is fewer HBM reads and writes: blocks of Q, K and V are loaded into SRAM and the softmax is computed incrementally."
+  },
+  {
+   "id": "ai-p4-flash-02",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "With sequence length N, head width d and SRAM size M, what HBM-access complexity do Dao et al. 2022 give for standard attention and for FlashAttention?",
+   "options": [
+    "Θ(Nd + N²) and Θ(N² d² / M)",
+    "Θ(N²) and Θ(N)",
+    "Θ(N d²) and Θ(N d² / M)",
+    "Θ(N² d) for both"
+   ],
+   "answer": 0,
+   "explain": "Standard attention reads and writes the N x N matrices. FlashAttention's tiled algorithm needs Θ(N² d² / M) accesses, many times fewer for typical d and M, and the paper proves no exact algorithm does asymptotically better for all M in a range."
+  },
+  {
+   "id": "ai-p4-flash-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How does the FlashAttention backward pass get the attention probabilities without storing the N x N matrix?",
+   "options": [
+    "It does not need them",
+    "It stores the per-row softmax statistics (max and normaliser, or their logsumexp) and recomputes scores and probabilities block by block from Q, K and V",
+    "It stores them in CPU memory",
+    "It approximates them with the forward-pass output"
+   ],
+   "answer": 1,
+   "explain": "Recomputation costs extra FLOPs but saves the quadratic memory and HBM traffic; it is still faster than reading a stored N x N matrix."
+  },
+  {
+   "id": "ai-p4-flash-04",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `online_attention(scores, values, block)` for one query: `scores` is a list of N floats, `values` a list of N vectors. Process them in blocks of size `block`, keeping a running maximum, a running normaliser and an unnormalised output, rescaling when the maximum grows. Return the softmax-weighted average of the values. It must not overflow for scores in the thousands.",
+   "starter": "def online_attention(scores, values, block):\n    pass\n",
+   "solution": "import math\n\n\ndef online_attention(scores, values, block):\n    m = -math.inf\n    l = 0.0\n    acc = [0.0] * len(values[0])\n    for s in range(0, len(scores), block):\n        bs = scores[s:s + block]\n        bv = values[s:s + block]\n        m_new = max(m, max(bs))\n        c = math.exp(m - m_new)\n        l *= c\n        acc = [a * c for a in acc]\n        for x, v in zip(bs, bv):\n            p = math.exp(x - m_new)\n            l += p\n            acc = [a + p * vi for a, vi in zip(acc, v)]\n        m = m_new\n    return [a / l for a in acc]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "online_attention([0.0, 0.0], [[1.0], [3.0]], 1)",
+     "expected": [
+      2.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "online_attention([1.0, 2.0, 3.0], [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]], 2)",
+     "expected": [
+      0.7552715289452023,
+      0.9099694268296195
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "online_attention([1.0, 2.0, 3.0], [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]], 3)",
+     "expected": [
+      0.7552715289452023,
+      0.9099694268296195
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "online_attention([1000.0, 0.0, 1000.0], [[2.0], [5.0], [4.0]], 1)",
+     "expected": [
+      3.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "online_attention([3.0, 1.0, 2.0, 5.0, 4.0], [[1.0], [2.0], [3.0], [4.0], [5.0]], 2)",
+     "expected": [
+      3.920738641235727
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "When the running max rises from m to m', the old normaliser and output are both multiplied by exp(m - m'). Any block size gives the same answer as a one-shot softmax, which is the property FlashAttention relies on."
+  },
+  {
+   "id": "ai-p4-flash-05",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A partial attention result over some keys is `(m, l, o)`: the maximum score `m`, the normaliser `l = sum(exp(s - m))` and the unnormalised output `o = sum(exp(s - m) * v)` (a list). Write `merge(a, b)` that combines two partial results over disjoint key sets into one, in the same form.",
+   "starter": "def merge(a, b):\n    pass\n",
+   "solution": "import math\n\n\ndef merge(a, b):\n    m1, l1, o1 = a\n    m2, l2, o2 = b\n    m = max(m1, m2)\n    c1, c2 = math.exp(m1 - m), math.exp(m2 - m)\n    return (m, l1 * c1 + l2 * c2, [x * c1 + y * c2 for x, y in zip(o1, o2)])\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "merge((0.0, 1.0, [1.0]), (0.0, 1.0, [3.0]))",
+     "expected": [
+      0.0,
+      2.0,
+      [
+       4.0
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "merge((2.0, 1.0, [1.0, 0.0]), (0.0, 1.0, [0.0, 1.0]))",
+     "expected": [
+      2.0,
+      1.1353352832366128,
+      [
+       1.0,
+       0.1353352832366127
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "merge((0.0, 2.0, [4.0]), (5.0, 1.0, [2.0]))",
+     "expected": [
+      5.0,
+      1.013475893998171,
+      [
+       2.026951787996342
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "merge((1000.0, 1.0, [1.0]), (1000.0, 3.0, [6.0]))",
+     "expected": [
+      1000.0,
+      4.0,
+      [
+       7.0
+      ]
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Bring both to the common maximum by multiplying by exp(m_i - m); then normalisers and outputs simply add. The final answer is o / l. This merge is also how split-K decoding kernels and ring attention combine partial results."
+  },
+  {
+   "id": "ai-p4-flash-06",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A naive implementation stores one fp32 attention score matrix for one head with N = 8,192. How many MiB is it?",
+   "match": "number",
+   "accept": [
+    256
+   ],
+   "tol": 0,
+   "explain": "8,192^2 x 4 bytes = 256 MiB per head per sequence, and the probabilities need as much again. FlashAttention stores O(N) statistics instead."
+  },
+  {
+   "id": "ai-p4-flash-07",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Causal FlashAttention with N = 4,096 and square tiles of 128. Tiles entirely above the diagonal are skipped. How many (query tile, key tile) pairs are processed?",
+   "match": "number",
+   "accept": [
+    528
+   ],
+   "tol": 0,
+   "explain": "There are 32 x 32 = 1,024 tile pairs; the lower triangle including the diagonal has 32 x 33 / 2 = 528. Only diagonal tiles need an explicit mask."
+  },
+  {
+   "id": "ai-p4-flash-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Online softmax over scores [1, 2, 3] in blocks [1, 2] then [3]. What is the running normaliser l after the second block, relative to the final max 3? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    1.5032147244
+   ],
+   "tol": 0.0001,
+   "explain": "After block one: m = 2, l = e^-1 + 1. Block two raises m to 3, so l is rescaled by e^-1 and the new term e^0 added: e^-2 + e^-1 + 1 = 1.5032, the same as a one-pass computation."
+  },
+  {
+   "id": "ai-p4-flash-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "FlashAttention-2 (Dao 2023) improves on FlashAttention mainly by which changes?",
+   "options": [
+    "Approximating the softmax",
+    "Fewer non-matmul FLOPs, parallelising over the sequence length as well as batch and heads, and splitting work between warps to reduce shared-memory communication",
+    "Moving attention to the CPU",
+    "Storing the score matrix in fp8"
+   ],
+   "answer": 1,
+   "explain": "Matmul FLOPs on tensor cores are far cheaper than other FLOPs, so the rescaling work was reduced. Parallelising over query blocks keeps the GPU busy when batch x heads is small."
+  },
+  {
+   "id": "ai-p4-flash-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In Triton, what does `tl.program_id(0)` return?",
+   "options": [
+    "The thread index within a warp",
+    "The index of this program instance (block) along launch-grid axis 0",
+    "The GPU device number",
+    "The number of programs launched"
+   ],
+   "answer": 1,
+   "explain": "Triton programs operate on blocks: each instance handles a tile, and the compiler maps it to threads. You compute offsets from the program id and `tl.arange`."
+  },
+  {
+   "id": "ai-p4-flash-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A Triton softmax kernel loads one row with `tl.load(ptr + offs, mask=offs < n_cols, other=...)`, where the block is wider than the row. What should `other` be?",
+   "options": [
+    "0.0",
+    "-inf, so padded lanes contribute exp(-inf) = 0 to the sum and never win the max",
+    "1.0",
+    "NaN"
+   ],
+   "answer": 1,
+   "explain": "With 0.0 the padded lanes would add exp(0 - max) to the normaliser and could even become the max for an all-negative row."
+  },
+  {
+   "id": "ai-p4-flash-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why must a Triton block size such as `BLOCK_SIZE` be a `tl.constexpr`, typically a power of two?",
+   "options": [
+    "Triton cannot read Python integers",
+    "Block shapes are fixed at compile time, and `tl.arange` requires a power-of-two range",
+    "Powers of two avoid all masking",
+    "To make the kernel deterministic"
+   ],
+   "answer": 1,
+   "explain": "Each distinct constexpr value compiles a specialised kernel. Rows not matching the block are handled with masks, which is why the fused-softmax tutorial rounds the row length up to the next power of two."
+  },
+  {
+   "id": "ai-p4-flash-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why can a softmax over a row not be computed one tile at a time without extra bookkeeping?",
+   "options": [
+    "Exponentials cannot be tiled",
+    "The normaliser and the maximum depend on the whole row, so partial results computed with an earlier maximum must be rescaled when a larger score appears",
+    "Tiles must be square",
+    "Softmax is not differentiable per tile"
+   ],
+   "answer": 1,
+   "explain": "Online softmax keeps (max, normaliser) per row and rescales the accumulator by exp(m_old - m_new). Without that step, tiled results are wrong whenever a later tile contains a larger score."
+  },
+  {
+   "id": "ai-p4-flash-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "FlashAttention's backward does more FLOPs than standard attention because of recomputation. Why is it still faster?",
+   "options": [
+    "It runs on more GPUs",
+    "Attention is memory-bound in the standard implementation; cutting HBM traffic saves more time than the extra FLOPs cost",
+    "The extra FLOPs run on the CPU",
+    "It is not faster in the backward pass"
+   ],
+   "answer": 1,
+   "explain": "Runtime is set by the slower of compute and memory. Standard attention's softmax and masking steps move the N x N matrix several times, so it sits on the memory-bound side of the roofline."
+  },
+  {
+   "id": "ai-p4-flash-15",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What is kernel fusion?",
+   "options": [
+    "Running two models on one GPU",
+    "Combining several operations into one kernel so intermediate results stay in registers or shared memory instead of round-tripping through HBM",
+    "Merging two GPUs into one device",
+    "Compiling Python to CUDA"
+   ],
+   "answer": 1,
+   "explain": "Each separate kernel reads inputs from HBM and writes outputs back. Fusing elementwise and reduction chains, as `torch.compile` and hand-written Triton kernels do, removes those round trips and the launch overhead."
+  },
+  {
+   "id": "ai-p4-flash-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Describe the FlashAttention forward pass for one query block: what is loaded, what is kept on chip, how the softmax is handled, and what is written back.",
+   "model_answer": "Load a block of Br query rows into SRAM, and initialise per-row running max m = -inf, normaliser l = 0 and an output accumulator O = 0 of shape Br x d. Loop over key/value blocks of Bc rows: load K_j and V_j into SRAM; compute S = Q K_j^T / sqrt(d) (with the causal mask on diagonal blocks, skipping blocks fully above the diagonal); compute the block row max, m_new = max(m, rowmax(S)); P = exp(S - m_new); rescale l and O by exp(m - m_new); add rowsum(P) to l and P V_j to O; set m = m_new. After the last block, divide O by l and write O to HBM, plus the logsumexp m + log l per row for the backward pass. The N x N matrices S and P exist only one tile at a time in SRAM, so memory is O(N) beyond inputs and outputs, and HBM traffic falls.",
+   "rubric": [
+    "Q block resident in SRAM; K/V blocks streamed through",
+    "Per-row running max and normaliser, with rescaling of the accumulator by exp(m_old - m_new)",
+    "Causal handling: skip blocks above the diagonal, mask diagonal blocks",
+    "Normalise at the end; write O and the logsumexp for the backward",
+    "Score and probability tiles never reach HBM"
+   ],
+   "explain": "Writing this from memory is a standard kernels interview question; the rescaling step is the part people forget."
+  }
+ ]
+}

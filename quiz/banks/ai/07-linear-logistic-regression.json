@@ -1,0 +1,446 @@
+{
+  "track": "ai",
+  "phase": "Phase 1 · Classic ML",
+  "order": 7,
+  "title": "Linear and logistic regression, L1 and L2 regularisation",
+  "est_hours": 12,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p1-lr-01",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Fit `y = a·x + c` by least squares to the points (1, 2), (2, 3), (3, 5). What is the slope `a`?",
+      "match": "number",
+      "accept": [
+        1.5
+      ],
+      "tol": 1e-06,
+      "explain": "a = Σ(x − x̄)(y − ȳ) / Σ(x − x̄)² = 3 / 2 = 1.5, with x̄ = 2 and ȳ = 10/3. The line passes through (x̄, ȳ), so c = 10/3 − 3 = 1/3."
+    },
+    {
+      "id": "ai-p1-lr-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Minimise `Σ (yᵢ − w·xᵢ)² + 5·w²` (no intercept) for the points (1, 2) and (2, 4). What is `w`?",
+      "match": "number",
+      "accept": [
+        1.0
+      ],
+      "tol": 1e-06,
+      "explain": "Setting the derivative to zero: w = Σxy / (Σx² + λ) = 10 / (5 + 5) = 1. Without the penalty the data are fitted exactly by w = 2; the penalty shrinks the weight toward 0."
+    },
+    {
+      "id": "ai-p1-lr-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Logistic regression with one weight `w = 0`, no bias, and one example `x = 2, y = 1`. After one gradient-descent step on the cross-entropy loss with learning rate 0.5, what is `w`?",
+      "match": "number",
+      "accept": [
+        0.5
+      ],
+      "tol": 1e-06,
+      "explain": "The gradient is (σ(w·x) − y)·x = (0.5 − 1)·2 = −1, so w = 0 − 0.5·(−1) = 0.5."
+    },
+    {
+      "id": "ai-p1-lr-04",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Gradient descent is run on `f(w) = 2w²` with a constant learning rate. Above what learning rate does it diverge?",
+      "match": "number",
+      "accept": [
+        0.5
+      ],
+      "tol": 1e-06,
+      "explain": "The update is w ← w − η·4w = (1 − 4η)w, which shrinks only if |1 − 4η| < 1, that is η < 0.5. In general the limit is 2 / L, where L is the largest curvature (largest Hessian eigenvalue): for least squares, the largest eigenvalue of XᵀX / n."
+    },
+    {
+      "id": "ai-p1-lr-05",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "For the objective `‖y − Xw‖² + λ‖w‖²`, what is the closed-form minimiser?",
+      "options": [
+        "w = (XᵀX)⁻¹ Xᵀy + λI",
+        "w = (XᵀX + λI)⁻¹ Xᵀy",
+        "w = (XᵀX − λI)⁻¹ Xᵀy",
+        "w = (XXᵀ + λI)⁻¹ Xy"
+      ],
+      "answer": 1,
+      "explain": "Setting the gradient −2Xᵀ(y − Xw) + 2λw to zero gives (XᵀX + λI)w = Xᵀy. Adding λ to every eigenvalue of XᵀX makes the system invertible even when columns are collinear."
+    },
+    {
+      "id": "ai-p1-lr-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Two feature columns of `X` are exactly equal and there is no regularisation. What does that do to least squares?",
+      "options": [
+        "There is no minimiser: the loss can be made arbitrarily negative",
+        "The solution is unique but gradient descent cannot find it",
+        "The duplicate column's weight is forced to exactly 0",
+        "XᵀX is singular: infinitely many weight vectors give the same minimal loss"
+      ],
+      "answer": 3,
+      "explain": "Only the sum of the two weights matters, so any split of it fits equally well. The normal equations have a whole line of solutions and a naive solve returns garbage or fails. Any L2 penalty picks the unique minimum-norm split."
+    },
+    {
+      "id": "ai-p1-lr-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does an L1 penalty produce weights that are exactly zero while an L2 penalty does not?",
+      "options": [
+        "The L1 penalty's slope stays at λ all the way to 0, so a weak data gradient cannot pull the weight off zero; the L2 slope 2λw vanishes at 0",
+        "L1 penalises large weights more heavily than L2, so they are removed first",
+        "L2 is not convex, so it gets stuck before reaching zero",
+        "L1 has a closed-form solution that rounds small weights down"
+      ],
+      "answer": 0,
+      "explain": "Near zero the L2 pull is proportional to w and fades out, so weights shrink but rarely hit 0. The L1 pull has constant magnitude: if the loss gradient for a feature is smaller than λ, the optimum sits exactly at 0 (the corner of the diamond-shaped constraint region)."
+    },
+    {
+      "id": "ai-p1-lr-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the gradient of the mean cross-entropy loss of logistic regression with respect to `w` (`p = σ(Xw)`)?",
+      "options": [
+        "Xᵀ(p − y) · p(1 − p) / n",
+        "Xᵀ(y − p)² / n",
+        "Xᵀ(p − y) / n",
+        "X(p − y) / n"
+      ],
+      "answer": 2,
+      "explain": "The σ'(z) = p(1 − p) factor from the sigmoid cancels against the 1 / (p(1 − p)) from the derivative of the log loss, leaving the same form as linear regression. With squared error on the sigmoid output the p(1 − p) factor stays, and the gradient vanishes for confident wrong predictions."
+    },
+    {
+      "id": "ai-p1-lr-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Logistic regression is fitted without regularisation to linearly separable data. What happens as gradient descent continues?",
+      "options": [
+        "The weight norm grows without bound while the loss approaches 0 but never reaches it",
+        "It converges to the unique weights at which the loss is exactly 0",
+        "The loss becomes NaN after a fixed number of steps for any implementation",
+        "The weights converge to the maximum-margin solution with finite norm"
+      ],
+      "answer": 0,
+      "explain": "Scaling a separating w by a larger constant pushes every probability closer to its label, so the loss always improves and no finite minimiser exists. Only the direction converges. An L2 penalty, or early stopping, makes the solution finite."
+    },
+    {
+      "id": "ai-p1-lr-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Gradient descent on unscaled features (one in the range 0–1, one in the range 0–10 000) converges very slowly. Why?",
+      "options": [
+        "Large feature values make the loss non-convex",
+        "The gradient with respect to the large feature is always zero",
+        "The loss surface is ill-conditioned: the learning rate must be small enough for the steepest direction, which makes progress along the flat direction tiny",
+        "The closed-form solution does not exist for unscaled features"
+      ],
+      "answer": 2,
+      "explain": "The step size is capped by 2 / λ_max of the Hessian, while the slowest direction converges at a rate set by λ_min. Their ratio, the condition number, is enormous here. Standardising the features brings it close to 1."
+    },
+    {
+      "id": "ai-p1-lr-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Why is the intercept normally left out of the L2 penalty?",
+      "options": [
+        "The intercept has no gradient, so the penalty would have no effect",
+        "It would make the objective non-convex",
+        "The intercept is always 0 after standardising the features",
+        "Penalising it would pull predictions toward 0 instead of toward the mean of the targets, and would make the fit depend on shifting y"
+      ],
+      "answer": 3,
+      "explain": "Regularisation is meant to limit how strongly the model reacts to features, not where its baseline sits. With an unpenalised intercept, adding a constant to every target just shifts the intercept and leaves the weights unchanged."
+    },
+    {
+      "id": "ai-p1-lr-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Softmax regression stores one weight row per class. What happens to the predicted probabilities if the same vector `v` is added to every row?",
+      "options": [
+        "All probabilities move toward uniform",
+        "The class with the largest weight norm gains probability",
+        "Nothing: every logit shifts by vᵀx, and softmax is invariant to a common shift",
+        "The probabilities change unless v is orthogonal to every input"
+      ],
+      "answer": 2,
+      "explain": "The parameterisation has K rows but only K − 1 are identifiable, so without regularisation the minimiser is a whole family. An L2 penalty picks the member whose rows sum to zero. The binary case with one sigmoid is the K = 2 version with this redundancy removed."
+    },
+    {
+      "id": "ai-p1-lr-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which statement about the loss surface of logistic regression is correct?",
+      "options": [
+        "Both cross-entropy and squared error on the sigmoid output are convex in the weights",
+        "Cross-entropy is convex in the weights; squared error on the sigmoid output is not",
+        "Neither is convex, which is why gradient descent needs restarts",
+        "Squared error on the sigmoid output is convex; cross-entropy is not"
+      ],
+      "answer": 1,
+      "explain": "The Hessian of the cross-entropy is Xᵀ diag(p(1 − p)) X / n, which is positive semi-definite everywhere, so every local minimum is global. Composing a sigmoid with a squared error gives flat plateaus and a non-convex surface."
+    },
+    {
+      "id": "ai-p1-lr-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `fit_line(xs, ys)` returning `(slope, intercept)` of the least-squares line through the points. Raise `ValueError` if all `xs` are equal.",
+      "starter": "def fit_line(xs, ys):\n    pass\n",
+      "solution": "def fit_line(xs, ys):\n    n = len(xs)\n    mx = sum(xs) / n\n    my = sum(ys) / n\n    sxx = sum((x - mx) ** 2 for x in xs)\n    if sxx == 0:\n        raise ValueError(\"x has no variance\")\n    slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx\n    return slope, my - slope * mx\n",
+      "setup": "def degenerate():\n    try:\n        fit_line([2, 2, 2], [1, 2, 3])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "fit_line([1, 2, 3], [2, 3, 5])",
+          "expected": [
+            1.5,
+            0.3333333333333335
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "fit_line([0, 1], [1, 3])",
+          "expected": [
+            2.0,
+            1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "fit_line([1, 2, 3, 4], [4, 4, 4, 4])",
+          "expected": [
+            0.0,
+            4.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "fit_line([-1, 0, 1, 2], [3, 1, -1, -3])",
+          "expected": [
+            -2.0,
+            1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "fit_line([0.5, 1.5, 2.5, 4.0], [1.0, 0.2, 2.2, 3.1])",
+          "expected": [
+            0.7308411214953271,
+            0.07196261682242988
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "degenerate()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Slope = covariance of x and y over variance of x; the intercept makes the line pass through the mean point. With no spread in x the slope is undefined: the one-dimensional case of a singular XᵀX."
+    },
+    {
+      "id": "ai-p1-lr-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `sigmoid(z)` for a float `z`. It must return a correct value without raising for any `z` between −1000 and 1000.",
+      "starter": "def sigmoid(z):\n    pass\n",
+      "solution": "import math\n\ndef sigmoid(z):\n    if z >= 0:\n        return 1 / (1 + math.exp(-z))\n    e = math.exp(z)\n    return e / (1 + e)\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "sigmoid(0.0)",
+          "expected": 0.5,
+          "tol": 1e-12
+        },
+        {
+          "expr": "sigmoid(2.0)",
+          "expected": 0.8807970779778823,
+          "tol": 1e-12
+        },
+        {
+          "expr": "sigmoid(-2.0)",
+          "expected": 0.11920292202211755,
+          "tol": 1e-12
+        },
+        {
+          "expr": "sigmoid(1000.0)",
+          "expected": 1.0,
+          "tol": 1e-12
+        },
+        {
+          "expr": "sigmoid(-1000.0)",
+          "expected": 0.0,
+          "tol": 1e-12
+        },
+        {
+          "expr": "sigmoid(-30.0)",
+          "expected": 9.3576229688393e-14,
+          "tol": 1e-12
+        },
+        {
+          "expr": "sigmoid(0.5) + sigmoid(-0.5)",
+          "expected": 1.0,
+          "tol": 1e-12
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`math.exp(1000)` raises OverflowError, so the formula 1 / (1 + exp(−z)) fails for very negative z. Branching on the sign keeps the exponent non-positive in both cases: for z < 0 use exp(z) / (1 + exp(z))."
+    },
+    {
+      "id": "ai-p1-lr-16",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `bce_with_logits(z, y)`: the binary cross-entropy `−[y·log σ(z) + (1 − y)·log(1 − σ(z))]` for a logit `z` and a label `y` in {0, 1}. It must be finite and accurate for |z| up to 1000.",
+      "starter": "def bce_with_logits(z, y):\n    pass\n",
+      "solution": "import math\n\ndef bce_with_logits(z, y):\n    return max(z, 0.0) - z * y + math.log1p(math.exp(-abs(z)))\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "bce_with_logits(0.0, 1)",
+          "expected": 0.6931471805599453,
+          "tol": 1e-09
+        },
+        {
+          "expr": "bce_with_logits(2.0, 1)",
+          "expected": 0.1269280110429725,
+          "tol": 1e-09
+        },
+        {
+          "expr": "bce_with_logits(2.0, 0)",
+          "expected": 2.1269280110429727,
+          "tol": 1e-09
+        },
+        {
+          "expr": "bce_with_logits(1000.0, 0)",
+          "expected": 1000.0,
+          "tol": 1e-09
+        },
+        {
+          "expr": "bce_with_logits(-1000.0, 1)",
+          "expected": 1000.0,
+          "tol": 1e-09
+        },
+        {
+          "expr": "bce_with_logits(1000.0, 1)",
+          "expected": 0.0,
+          "tol": 1e-09
+        },
+        {
+          "expr": "bce_with_logits(-3.5, 0)",
+          "expected": 0.029750418272620566,
+          "tol": 1e-09
+        },
+        {
+          "expr": "bce_with_logits(40.0, 1)",
+          "expected": 4.248354255291589e-18,
+          "tol": 1e-09
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Rewrite the loss as max(z, 0) − z·y + log(1 + exp(−|z|)). The exponent is never positive, so nothing overflows, and no probability is rounded to exactly 0 or 1 before the log. Computing σ(z) first rounds it to exactly 0 or 1 for large |z|, and the log of 0 then fails on the confident wrong cases, where the true loss is 1000."
+    },
+    {
+      "id": "ai-p1-lr-17",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `logistic_gd(X, y, lr, steps, l2=0.0)`: full-batch gradient descent for binary logistic regression starting from zero weights and zero bias. `X` is a list of rows, `y` a list of 0/1 labels. The objective is the mean cross-entropy plus `(l2 / 2)·‖w‖²`; the bias is not penalised. Return `(w, b)` after exactly `steps` updates.",
+      "starter": "def logistic_gd(X, y, lr, steps, l2=0.0):\n    pass\n",
+      "solution": "import math\n\ndef logistic_gd(X, y, lr, steps, l2=0.0):\n    n, d = len(X), len(X[0])\n    w = [0.0] * d\n    b = 0.0\n    for _ in range(steps):\n        gw = [0.0] * d\n        gb = 0.0\n        for row, t in zip(X, y):\n            z = sum(wi * xi for wi, xi in zip(w, row)) + b\n            p = 1 / (1 + math.exp(-z)) if z >= 0 else math.exp(z) / (1 + math.exp(z))\n            err = p - t\n            for j in range(d):\n                gw[j] += err * row[j]\n            gb += err\n        w = [wi - lr * (g / n + l2 * wi) for wi, g in zip(w, gw)]\n        b -= lr * gb / n\n    return w, b\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "logistic_gd([[2.0]], [1], 0.5, 1)",
+          "expected": [
+            [
+              0.5
+            ],
+            0.25
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "logistic_gd([[0.0], [1.0], [2.0], [3.0]], [0, 0, 1, 1], 0.5, 50)",
+          "expected": [
+            [
+              1.8577696457471902
+            ],
+            -2.34314205620912
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "logistic_gd([[0.0], [1.0], [2.0], [3.0]], [0, 0, 1, 1], 0.5, 50, l2=0.1)",
+          "expected": [
+            [
+              1.285731645101726
+            ],
+            -1.7645152866599458
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "logistic_gd([[1.0, 0.0], [0.0, 1.0], [1.0, 1.0], [0.0, 0.0]], [1, 0, 1, 0], 1.0, 20)",
+          "expected": [
+            [
+              2.752005397794691,
+              -0.3191649828943069
+            ],
+            -0.9712813027210729
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "logistic_gd([[1.0, 2.0]], [0], 0.1, 0)",
+          "expected": [
+            [
+              0.0,
+              0.0
+            ],
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "logistic_gd([[1.0], [-1.0]], [1, 1], 1.0, 3, l2=0.5)",
+          "expected": [
+            [
+              0.0
+            ],
+            1.171228340649733
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "logistic_gd([[0.5, -1.5], [2.0, 0.3], [-1.0, 1.0]], [1, 0, 1], 0.3, 10, l2=0.01)",
+          "expected": [
+            [
+              -0.8270456001470925,
+              -0.36501750420310713
+            ],
+            0.4804373851417384
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Each step computes p = σ(Xw + b), then the gradients Xᵀ(p − y)/n + l2·w for the weights and mean(p − y) for the bias, and updates both from the same old values. The test with both labels equal to 1 and symmetric inputs moves only the bias, which shows the bias is not penalised."
+    },
+    {
+      "id": "ai-p1-lr-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Derive the gradient of the logistic-regression cross-entropy loss for one example with respect to the weights, and explain why the result has no σ' factor and why that matters for training.",
+      "model_answer": "For one example, z = wᵀx, p = σ(z), and L = −[y log p + (1 − y) log(1 − p)]. Chain rule: ∂L/∂p = −y/p + (1 − y)/(1 − p) = (p − y) / (p(1 − p)). The sigmoid has ∂p/∂z = p(1 − p). Multiplying, ∂L/∂z = p − y: the p(1 − p) cancels exactly. Finally ∂z/∂w = x, so ∂L/∂w = (p − y) x, and over a dataset the mean gradient is Xᵀ(p − y)/n. The cancellation matters because p(1 − p) is tiny when the model is confident. With a loss such as squared error on p, the factor would remain, and a confidently wrong prediction (p near 0 with y = 1) would produce almost no gradient, so learning would stall exactly where the error is largest. With cross-entropy the gradient is proportional to the error p − y itself, largest when the model is most wrong. The same pairing of a log loss with its matching output function gives p − y for softmax with cross-entropy and ŷ − y for a linear output with squared error. The Hessian Xᵀ diag(p(1 − p)) X / n is positive semi-definite, so the loss is convex.",
+      "rubric": [
+        "Setup: z = wᵀx, p = σ(z), L = −[y log p + (1 − y) log(1 − p)]",
+        "∂L/∂p = (p − y) / (p(1 − p)) and ∂p/∂z = p(1 − p)",
+        "The factors cancel: ∂L/∂z = p − y, so ∂L/∂w = (p − y) x",
+        "Without the cancellation (for example squared error on p) the gradient vanishes for confident wrong predictions",
+        "With cross-entropy the gradient is proportional to the error, and the loss is convex in w"
+      ],
+      "explain": "The log in the loss is the inverse of the exponential in the sigmoid, so their derivatives cancel and the error signal reaches the weights undamped."
+    }
+  ]
+}

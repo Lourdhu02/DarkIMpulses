@@ -1,0 +1,318 @@
+{
+ "track": "ai",
+ "phase": "Phase 5 · Post-training and RL",
+ "order": 44,
+ "title": "GRPO and RL with verifiable rewards",
+ "est_hours": 10,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p5-grpo-01",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `grpo_advantages(rewards, eps=1e-6)`: the group-normalised advantage of each of G sampled responses to one prompt, `(r - mean) / (std + eps)`, with the population standard deviation (divide by G).",
+   "starter": "def grpo_advantages(rewards, eps=1e-6):\n    pass\n",
+   "solution": "import math\n\n\ndef grpo_advantages(rewards, eps=1e-6):\n    n = len(rewards)\n    mean = sum(rewards) / n\n    std = math.sqrt(sum((r - mean) ** 2 for r in rewards) / n)\n    return [(r - mean) / (std + eps) for r in rewards]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "grpo_advantages([1.0, 0.0])",
+     "expected": [
+      0.999998000004,
+      -0.999998000004
+     ],
+     "tol": 1e-05
+    },
+    {
+     "expr": "grpo_advantages([1.0, 0.0, 0.0, 0.0])",
+     "expected": [
+      1.732046807578115,
+      -0.5773489358593717,
+      -0.5773489358593717,
+      -0.5773489358593717
+     ],
+     "tol": 1e-05
+    },
+    {
+     "expr": "grpo_advantages([1.0, 1.0, 1.0])",
+     "expected": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tol": 1e-05
+    },
+    {
+     "expr": "grpo_advantages([0.0, 0.5, 1.0])",
+     "expected": [
+      -1.2247418713989375,
+      0.0,
+      1.2247418713989375
+     ],
+     "tol": 1e-05
+    },
+    {
+     "expr": "grpo_advantages([3.0])",
+     "expected": [
+      0.0
+     ],
+     "tol": 1e-05
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Each response is compared with its siblings for the same prompt; the group mean replaces a learned value baseline. When all rewards are equal every advantage is zero."
+  },
+  {
+   "id": "ai-p5-grpo-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does GRPO (introduced in the DeepSeekMath paper, Shao et al. 2024) remove from PPO?",
+   "options": [
+    "The policy ratio",
+    "The learned value network (critic); the baseline comes from the mean reward of a group of responses to the same prompt",
+    "The reward",
+    "Sampling"
+   ],
+   "answer": 1,
+   "explain": "A critic as large as the policy doubles memory and is hard to train for sparse end-of-sequence rewards. Sampling G responses per prompt gives a baseline for free."
+  },
+  {
+   "id": "ai-p5-grpo-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Every one of the G responses to a prompt is correct (reward 1). What does that prompt contribute to the policy-gradient term?",
+   "options": [
+    "A large positive update",
+    "Nothing: all advantages are zero",
+    "A negative update",
+    "It doubles the update of other prompts"
+   ],
+   "answer": 1,
+   "explain": "Prompts that are always solved or never solved give no signal, which is why curriculum or filtering by difficulty improves sample efficiency."
+  },
+  {
+   "id": "ai-p5-grpo-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Group rewards are [1, 0, 0, 0] (population std, no eps). What is the advantage of the correct response? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    1.7320508076
+   ],
+   "tol": 0.001,
+   "explain": "Mean 0.25, std sqrt(0.1875) = 0.433, advantage 0.75 / 0.433 = 1.732. Each wrong one gets -0.577. A rare success gets a large push."
+  },
+  {
+   "id": "ai-p5-grpo-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How does DeepSeekMath handle the KL term in GRPO, compared with PPO-based RLHF?",
+   "options": [
+    "It removes it",
+    "It adds the KL to the reference directly to the loss, using an unbiased estimator, instead of folding it into the reward",
+    "It applies KL to the value network",
+    "It uses reverse KL on the reward model"
+   ],
+   "answer": 1,
+   "explain": "Keeping the KL out of the reward keeps the advantage computation clean. The estimator per token is π_ref/π - log(π_ref/π) - 1, which is always non-negative."
+  },
+  {
+   "id": "ai-p5-grpo-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "For one token π_ref / π_θ = 0.8. What is the estimator π_ref/π_θ - log(π_ref/π_θ) - 1? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    0.0231435513
+   ],
+   "tol": 0.0001,
+   "explain": "0.8 - ln 0.8 - 1 = 0.0231. It is zero only when the ratio is 1 and positive otherwise, unlike the plain log-ratio, which can be negative per sample."
+  },
+  {
+   "id": "ai-p5-grpo-07",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `k3_kl(logp, logp_ref)`: given per-token log-probabilities of sampled tokens under the policy and the reference, return the mean over tokens of exp(d) - d - 1 with d = logp_ref - logp.",
+   "starter": "def k3_kl(logp, logp_ref):\n    pass\n",
+   "solution": "import math\n\n\ndef k3_kl(logp, logp_ref):\n    tot = 0.0\n    for a, b in zip(logp, logp_ref):\n        d = b - a\n        tot += math.exp(d) - d - 1\n    return tot / len(logp)\n",
+   "setup": "import math\n",
+   "tests": [
+    {
+     "expr": "k3_kl([-1.0, -2.0], [-1.0, -2.0])",
+     "expected": 0.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "k3_kl([0.0], [math.log(0.8)])",
+     "expected": 0.023143551314209754,
+     "tol": 1e-09
+    },
+    {
+     "expr": "k3_kl([-1.0, -0.5], [-1.5, -0.2])",
+     "expected": 0.07819473364431828,
+     "tol": 1e-09
+    },
+    {
+     "expr": "k3_kl([-3.0, -3.0, -3.0], [-1.0, -2.0, -4.0])",
+     "expected": 1.825072456187046,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Matching models give zero. Every term is non-negative, so the estimate cannot go below zero, which lowers variance compared with the mean log-ratio."
+  },
+  {
+   "id": "ai-p5-grpo-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "DeepSeek-R1-Zero (DeepSeek-AI 2025) is trained how?",
+   "options": [
+    "SFT on human chain-of-thought, then RLHF",
+    "Large-scale RL with GRPO directly on the base model, without SFT, using rule-based accuracy and format rewards",
+    "Distillation from a larger model only",
+    "DPO on preference pairs"
+   ],
+   "answer": 1,
+   "explain": "R1-Zero showed reasoning behaviour can emerge from RL alone; R1 then added a small cold-start SFT set and further stages for readability and general use."
+  },
+  {
+   "id": "ai-p5-grpo-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why did the DeepSeek-R1 authors use rule-based rewards rather than a neural reward model for reasoning?",
+   "options": [
+    "Neural reward models are too slow to run",
+    "Neural reward models can be exploited (reward hacking) in large-scale RL, and retraining them adds cost and complexity",
+    "Rule-based rewards give partial credit",
+    "Neural reward models cannot read maths"
+   ],
+   "answer": 1,
+   "explain": "A verifier that checks the final answer cannot be flattered. Its weakness is coverage: only tasks with checkable answers get a signal."
+  },
+  {
+   "id": "ai-p5-grpo-10",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `gsm8k_reward(completion, gold)`: take the last number in `completion` (optional minus sign, digits with optional commas, optional decimal part), remove commas, and return 1.0 if it equals `float(gold)` within 1e-6, else 0.0. No number gives 0.0.",
+   "starter": "def gsm8k_reward(completion, gold):\n    pass\n",
+   "solution": "import re\n\n\ndef gsm8k_reward(completion, gold):\n    nums = re.findall(r'-?\\d[\\d,]*(?:\\.\\d+)?', completion)\n    if not nums:\n        return 0.0\n    try:\n        pred = float(nums[-1].replace(',', ''))\n    except ValueError:\n        return 0.0\n    return 1.0 if abs(pred - float(gold)) < 1e-6 else 0.0\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "gsm8k_reward('So the answer is 72.', '72')",
+     "expected": 1.0
+    },
+    {
+     "expr": "gsm8k_reward('#### 1,234', '1234')",
+     "expected": 1.0
+    },
+    {
+     "expr": "gsm8k_reward('I think 5 or 6', '5')",
+     "expected": 0.0
+    },
+    {
+     "expr": "gsm8k_reward('no idea', '3')",
+     "expected": 0.0
+    },
+    {
+     "expr": "gsm8k_reward('Total: -3.50 dollars', '-3.5')",
+     "expected": 1.0
+    },
+    {
+     "expr": "gsm8k_reward('First 18, then 20', '18')",
+     "expected": 0.0
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Taking the last number matches the convention that the final answer comes at the end; normalising commas and decimals avoids false negatives. Every rule here is a place a policy can learn to game the checker, so read samples of rewarded outputs."
+  },
+  {
+   "id": "ai-p5-grpo-11",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Liu et al. 2025 (*Understanding R1-Zero-Like Training*, proposing Dr. GRPO) argue that dividing each response's loss by its own length biases GRPO. In which direction?",
+   "options": [
+    "Towards shorter incorrect responses",
+    "Long incorrect responses are penalised less per token, so the policy drifts towards longer wrong answers",
+    "It has no effect on length",
+    "Towards shorter correct responses"
+   ],
+   "answer": 1,
+   "explain": "With per-response normalisation, a negative advantage is spread over more tokens in a long response, so each token is pushed down less. They also argue that dividing by the group std overweights prompts that are nearly always solved or failed."
+  },
+  {
+   "id": "ai-p5-grpo-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "GRPO, like PPO, uses a ratio π_θ / π_θold with clipping. When does the ratio differ from 1?",
+   "options": [
+    "Never",
+    "When the same batch of sampled responses is used for more than one gradient step, so the policy has moved since sampling",
+    "Only for the first token",
+    "Only when the KL coefficient is zero"
+   ],
+   "answer": 1,
+   "explain": "With exactly one update per batch the ratio is 1 and the clipped objective reduces to the plain policy gradient with group advantages."
+  },
+  {
+   "id": "ai-p5-grpo-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "During R1-Zero training, what did DeepSeek-AI report about response length?",
+   "options": [
+    "It shrank steadily",
+    "Average response length grew over training as the model learned to spend more tokens thinking",
+    "It stayed constant by design",
+    "It oscillated randomly with no trend"
+   ],
+   "answer": 1,
+   "explain": "The model learned to produce longer reasoning and behaviours like re-checking, which the report calls an 'aha moment'. Length growth alone is not evidence of better reasoning, so track accuracy alongside it."
+  },
+  {
+   "id": "ai-p5-grpo-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Where does most of the wall-clock time go in a GRPO step on a maths dataset?",
+   "options": [
+    "The optimizer step",
+    "Generating G sampled responses per prompt with the current policy",
+    "Computing advantages",
+    "Loading the reward function"
+   ],
+   "answer": 1,
+   "explain": "Sampling is autoregressive and long; a fast inference engine for rollouts (with weights synced from the trainer) is usually the biggest lever on throughput."
+  },
+  {
+   "id": "ai-p5-grpo-15",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "RL with verifiable rewards raises pass@1 a lot but barely changes pass@64. What does that suggest?",
+   "options": [
+    "The verifier is broken",
+    "RL is mostly sharpening the distribution towards answers the base model could already sample, more than adding new capabilities",
+    "pass@64 is not a valid metric",
+    "The model is overfitting the training set"
+   ],
+   "answer": 1,
+   "explain": "Concentrating probability on correct paths raises pass@1; if pass@k for large k does not move, the set of reachable solutions has not grown much. Comparing both is a standard check."
+  },
+  {
+   "id": "ai-p5-grpo-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Design a GRPO training loop for GSM8K-style maths with a verifiable reward. Cover sampling, rewards, advantages, the loss, and what you would monitor.",
+   "model_answer": "For each step take a batch of prompts with a fixed prompt format that asks for reasoning and a final answer. Sample G responses per prompt (for example 8) from the current policy at temperature around 1, with a token limit. Score each with a rule-based reward: parse the final answer, normalise it, compare with the gold answer; optionally a small format reward. Compute group advantages (r - mean) / std per prompt, assigned to every token of the response. The loss per token is -min(ratio A, clip(ratio, 1 - ε, 1 + ε) A) + β KL estimate against the frozen reference, averaged over tokens (decide and state per-sequence or per-token averaging). Take one or a few gradient steps per batch, then sync weights to the sampler. Monitor: mean reward and validation accuracy on held-out problems, the fraction of prompts with all-equal rewards, response length, KL to reference, entropy, the clip fraction, and samples of rewarded outputs to catch reward hacking of the parser.",
+   "rubric": [
+    "Group sampling of G responses per prompt with the current policy",
+    "Rule-based verifiable reward with answer extraction and normalisation",
+    "Group-normalised advantages and the clipped ratio objective",
+    "KL to a frozen reference (and a stated loss aggregation)",
+    "Monitoring: held-out accuracy, length, KL, entropy, zero-signal fraction, sampled outputs"
+   ],
+   "explain": "The loop is short; the engineering is in sampling throughput and in a reward function that cannot be gamed."
+  }
+ ]
+}

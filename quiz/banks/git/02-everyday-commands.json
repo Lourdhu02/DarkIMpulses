@@ -1,0 +1,213 @@
+{
+ "track": "git",
+ "phase": "Phase 1 · The mental model",
+ "order": 2,
+ "title": "Everyday commands: status, add -p, diff, log, restore, switch",
+ "est_hours": 4,
+ "plan_ref": "git/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 25,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "git-ed-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A tracked file `app.py` has edits that are not staged. What does `git restore app.py` do?",
+   "options": [
+    "Overwrites the working-tree file with the version in the index, discarding the unstaged edits",
+    "Removes the file from the index but keeps the edits",
+    "Resets the file to the version on the remote",
+    "Saves the edits in the stash and restores the last commit's version"
+   ],
+   "answer": 0,
+   "explain": "`git restore FILE` copies index to working tree. The discarded edits were never stored anywhere in git, so they cannot be recovered."
+  },
+  {
+   "id": "git-ed-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\nprintf 'a1\\n' > a.txt; printf 'b1\\n' > b.txt\ngit add . && git commit -qm init\nprintf 'a2\\n' >> a.txt; printf 'b2\\n' >> b.txt\ngit add a.txt b.txt\nprintf 'a3\\n' >> a.txt\ngit restore a.txt\ngit restore --staged b.txt\ngit status --short\n```\n\nWhat does the last command print?",
+   "options": [
+    "`M  a.txt` and ` M b.txt`",
+    "` M a.txt` and `M  b.txt`",
+    "`MM a.txt` and ` M b.txt`",
+    "Nothing: both files are back to their committed state"
+   ],
+   "answer": 0,
+   "explain": "`restore a.txt` drops only the unstaged `a3`, so the staged `a2` remains (M in the first column). `restore --staged b.txt` takes `b2` out of the index but leaves it in the file (M in the second column)."
+  },
+  {
+   "id": "git-ed-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\necho x > new.txt\ngit add new.txt\necho y >> new.txt\ngit status --short\n```\n\n`new.txt` did not exist before. What is printed for it?",
+   "options": [
+    "`AM new.txt`",
+    "`A  new.txt`",
+    "`?? new.txt`",
+    "`MM new.txt`"
+   ],
+   "answer": 0,
+   "explain": "First column A: the file is new in the index compared with HEAD. Second column M: the working tree differs from what was staged."
+  },
+  {
+   "id": "git-ed-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`README.md` is tracked and has been edited. `notes.txt` is brand new and was never added.\n\n```bash\ngit commit -am \"update\"\ngit status --short\n```\n\nWhat does `git status --short` print?",
+   "options": [
+    "`?? notes.txt`",
+    "Nothing: both files were committed",
+    "` M README.md` and `?? notes.txt`",
+    "`A  notes.txt`"
+   ],
+   "answer": 0,
+   "explain": "`-a` stages modified and deleted files that are already tracked. It never adds untracked files, so `notes.txt` is left out of the commit."
+  },
+  {
+   "id": "git-ed-05",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "During `git add -p`, git shows a hunk that contains two unrelated edits close together. Which answer lets you stage only one of them?",
+   "options": [
+    "`s`, to split the hunk into smaller hunks",
+    "`y`, to stage the hunk",
+    "`q`, to quit",
+    "`n`, to skip the hunk"
+   ],
+   "answer": 0,
+   "explain": "`s` splits the current hunk where there are unchanged lines between the edits, then asks about each piece. If the edits touch adjacent lines, `e` (edit the hunk by hand) is the fallback."
+  },
+  {
+   "id": "git-ed-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You edit `train.py`, run `git add train.py`, then run `git diff` to review the change before committing. It prints nothing. Why?",
+   "options": [
+    "`git diff` compares the working tree with the index, and they are now identical; the change shows in `git diff --staged`",
+    "`git add` already committed the change",
+    "`git diff` only shows changes in untracked files",
+    "The file must be saved again before git can see the change"
+   ],
+   "answer": 0,
+   "explain": "After `git add` the index equals the working tree, so the unstaged diff is empty. `git diff --staged` compares the index with HEAD, which is what the next commit will contain."
+  },
+  {
+   "id": "git-ed-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "You are on `main` with an uncommitted edit to `config.txt`. The committed `config.txt` is identical on `main` and `feature`. What does `git switch feature` do?",
+   "options": [
+    "It switches, and your uncommitted edit is still there in the working tree",
+    "It refuses, because the working tree is not clean",
+    "It switches and silently discards the edit",
+    "It switches and commits the edit on `main` first"
+   ],
+   "answer": 0,
+   "explain": "Switching only has to rewrite files that differ between the two commits. `config.txt` is the same in both, so git leaves your modified copy alone. It refuses only when a file you changed would have to be overwritten."
+  },
+  {
+   "id": "git-ed-08",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does `git log -p train.py` show?",
+   "options": [
+    "The commits that changed `train.py`, each with its diff for that file",
+    "Who last changed each line of `train.py`",
+    "The unstaged changes in `train.py`",
+    "The content of `train.py` in the last commit"
+   ],
+   "answer": 0,
+   "explain": "A path limits the log to commits that touched it, and `-p` adds the patch. Per-line authorship is `git blame`; unstaged changes are `git diff`."
+  },
+  {
+   "id": "git-ed-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "`secrets.txt` is tracked and unmodified, and no `.gitignore` mentions it.\n\n```bash\ngit rm --cached secrets.txt\ngit status --short\n```\n\nWhat is printed?",
+   "options": [
+    "`D  secrets.txt` and `?? secrets.txt`",
+    "`D  secrets.txt` only",
+    "` D secrets.txt` only",
+    "`?? secrets.txt` only"
+   ],
+   "answer": 0,
+   "explain": "`--cached` removes the file from the index only. Compared with HEAD that is a staged deletion (`D` in the first column). The file is still on disk but no longer in the index, so it is also listed as untracked."
+  },
+  {
+   "id": "git-ed-10",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "`README.md` is staged. Write the command that unstages it and keeps the edits in the file.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?restore\\s+(--staged|-S)\\s+(--\\s+)?(\\./)?README\\.md",
+    "(git\\s+)?reset\\s+(-q\\s+)?(HEAD\\s+)?(--\\s+)?(\\./)?README\\.md"
+   ],
+   "explain": "`git restore --staged README.md` copies HEAD's version into the index and does not touch the working tree. The older spelling `git reset HEAD README.md` does the same."
+  },
+  {
+   "id": "git-ed-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Write one command that creates the branch `fix/typo` at the current commit and moves to it.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?(switch\\s+(-c|--create)|checkout\\s+-b)\\s+fix/typo"
+   ],
+   "explain": "`git switch -c fix/typo` (or the older `git checkout -b fix/typo`) creates the pointer and attaches HEAD to it in one step."
+  },
+  {
+   "id": "git-ed-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Write the command that shows exactly what the next `git commit` would record: the index compared with the last commit.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?diff\\s+(--staged|--cached)(\\s+HEAD)?"
+   ],
+   "explain": "`git diff --staged` (`--cached` is a synonym) compares the index with HEAD."
+  },
+  {
+   "id": "git-ed-13",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "You switched from `exp/lr-sweep` to `main`. Write the shortest command that takes you back to the branch you were on before, without typing its name.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?(switch|checkout)\\s+(-|@\\{-1\\})"
+   ],
+   "explain": "`git switch -` returns to the previously checked-out branch, like `cd -` in the shell."
+  },
+  {
+   "id": "git-ed-14",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "A tracked file has one change that is staged and another that is not. Explain what each of these shows for that file: `git diff`, `git diff --staged`, `git diff HEAD`.",
+   "model_answer": "`git diff` compares the working tree with the index, so it shows only the change that is not staged. `git diff --staged` compares the index with HEAD, so it shows only the staged change, which is what a commit made now would contain. `git diff HEAD` compares the working tree with the last commit, so it shows both changes together. The three commands are the three possible pairs among HEAD, index and working tree.",
+   "rubric": [
+    "`git diff`: working tree vs index, shows only the unstaged change",
+    "`git diff --staged`: index vs HEAD, shows only the staged change",
+    "`git diff HEAD`: working tree vs HEAD, shows both changes",
+    "Only what `--staged` shows goes into the next commit"
+   ],
+   "explain": "Review with `git diff --staged` before every commit: it is the only one of the three that shows exactly what will be recorded."
+  },
+  {
+   "id": "git-ed-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "You fixed a bug and also left two debug prints in the same file. Explain how `git add -p` lets you commit only the fix, what state the index and working tree are in afterwards, and why this is a reason to use `add -p` instead of `git add .`.",
+   "model_answer": "`git add -p` walks through the file hunk by hunk and asks whether to stage each one. You answer `y` for the hunks of the fix and `n` for the debug prints, using `s` to split a hunk that mixes both. Afterwards the index holds a version of the file that exists nowhere on disk: HEAD plus the fix only. The working tree still has the fix and the prints. `git commit` records the index, so the commit contains only the fix, and the prints remain as unstaged changes you can keep or discard with `git restore`. `git add .` would have staged everything without showing it to you; `add -p` forces you to read each change, which catches stray edits and keeps each commit about one thing.",
+   "rubric": [
+    "`add -p` stages hunk by hunk (y / n, with s to split)",
+    "The index can hold a version of the file different from both HEAD and the working tree",
+    "The commit is made from the index, so it contains only the chosen hunks",
+    "The unchosen changes remain in the working tree as unstaged edits",
+    "Reviewing every hunk catches debug output and unrelated edits, and keeps commits focused"
+   ],
+   "explain": "Partial staging works because the index is a full, separate copy of the next snapshot, not a list of file names."
+  }
+ ]
+}

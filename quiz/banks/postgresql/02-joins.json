@@ -1,0 +1,356 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 1: Foundations, fast review",
+  "order": 2,
+  "title": "Joins",
+  "est_hours": 5,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-join-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "```text\nauthors            books\nid | name          id | title | author_id\n 1 | Ann           10 | A1    | 1\n 2 | Ben           11 | A2    | 1\n 3 | Cy            12 | B1    | 2\n                   13 | X     | NULL\n```\n\nHow many rows does `SELECT * FROM authors a JOIN books b ON b.author_id = a.id;` return?",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "An inner join keeps only matching pairs: Ann twice, Ben once. Cy has no books, and book `X` has a `NULL` author, which matches nothing."
+    },
+    {
+      "id": "pg-join-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "```text\nauthors            books\nid | name          id | title | author_id\n 1 | Ann           10 | A1    | 1\n 2 | Ben           11 | A2    | 1\n 3 | Cy            12 | B1    | 2\n                   13 | X     | NULL\n```\n\nHow many rows does `SELECT * FROM authors a LEFT JOIN books b ON b.author_id = a.id;` return?",
+      "match": "number",
+      "accept": [
+        4
+      ],
+      "explain": "Every author appears at least once: three matched rows plus Cy with `NULL` book columns. Book `X` is still missing because only the left side is preserved."
+    },
+    {
+      "id": "pg-join-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "This query should list every author with their 2026 books, keeping authors who have none. Why does it lose them?\n\n```sql\nSELECT a.name, b.title\nFROM authors a\nLEFT JOIN books b ON b.author_id = a.id\nWHERE b.year = 2026;\n```",
+      "options": [
+        "The `WHERE` condition is false for the `NULL`-extended rows, so it turns the left join into an inner join; move it into `ON`",
+        "`LEFT JOIN` needs `USING` instead of `ON`",
+        "`b.year` must be compared with a string",
+        "Unmatched rows are removed before `WHERE` runs anyway"
+      ],
+      "answer": 0,
+      "explain": "Rows without a match have `b.year IS NULL`, and `NULL = 2026` is not true. A condition on the right table belongs in the `ON` clause of a left join."
+    },
+    {
+      "id": "pg-join-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which query returns customers with no orders?",
+      "options": [
+        "`SELECT c.* FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL`",
+        "`SELECT c.* FROM customers c JOIN orders o ON o.customer_id <> c.id`",
+        "`SELECT c.* FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.total = 0`",
+        "`SELECT c.* FROM customers c RIGHT JOIN orders o ON o.customer_id = c.id WHERE c.id IS NULL`"
+      ],
+      "answer": 0,
+      "explain": "An anti-join keeps left rows whose join produced only the `NULL` extension. Test a column that cannot be `NULL` in a real match, such as the primary key. `<>` pairs each customer with every other customer's orders."
+    },
+    {
+      "id": "pg-join-05",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "`sizes` has 3 rows and `colours` has 4 rows. How many rows does `SELECT * FROM sizes CROSS JOIN colours;` return?",
+      "match": "number",
+      "accept": [
+        12
+      ],
+      "explain": "A cross join pairs every row with every row: 3 × 4."
+    },
+    {
+      "id": "pg-join-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`orders(id, shipping)` and `order_items(order_id, price)`. Why does this overstate total shipping?\n\n```sql\nSELECT sum(o.shipping), sum(i.price)\nFROM orders o JOIN order_items i ON i.order_id = o.id;\n```",
+      "options": [
+        "Each order's `shipping` is repeated once per item row, so it is summed several times",
+        "`sum` counts `NULL` as zero",
+        "The join drops orders without items",
+        "`sum` over a join is evaluated before the join"
+      ],
+      "answer": 0,
+      "explain": "Joining a one-to-many relation fans out the \"one\" side. Aggregate the items per order in a subquery first, then join, or sum `shipping` from `orders` alone."
+    },
+    {
+      "id": "pg-join-07",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does `a FULL OUTER JOIN b ON ...` return?",
+      "options": [
+        "Matched pairs, plus unmatched rows from both sides with `NULL`s for the missing side",
+        "Every combination of rows",
+        "Only rows that match on both sides",
+        "Unmatched rows only"
+      ],
+      "answer": 0,
+      "explain": "A full join is the union of a left join and a right join. It is useful for comparing two sets, for example reconciling two lists."
+    },
+    {
+      "id": "pg-join-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`employees(id, name, manager_id)`. Which query lists every employee with their manager's name, including the CEO whose `manager_id` is `NULL`?",
+      "options": [
+        "`SELECT e.name, m.name FROM employees e LEFT JOIN employees m ON m.id = e.manager_id`",
+        "`SELECT e.name, m.name FROM employees e JOIN employees m ON m.id = e.manager_id`",
+        "`SELECT e.name, m.name FROM employees e LEFT JOIN employees m ON e.id = m.manager_id`",
+        "`SELECT name, manager_id FROM employees`"
+      ],
+      "answer": 0,
+      "explain": "A self-join needs two aliases. The CEO has no match, so a left join is needed; joining `e.id = m.manager_id` pairs each employee with their reports instead."
+    },
+    {
+      "id": "pg-join-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is a difference between `JOIN b USING (id)` and `JOIN b ON a.id = b.id`?",
+      "options": [
+        "`USING` outputs a single `id` column for `SELECT *`; `ON` keeps both `a.id` and `b.id`",
+        "`USING` is a cross join",
+        "`ON` cannot join on more than one column",
+        "`USING` compares `NULL`s as equal"
+      ],
+      "answer": 0,
+      "explain": "`USING (cols)` requires same-named columns and merges them in the output. Neither form matches `NULL` keys."
+    },
+    {
+      "id": "pg-join-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Both `a.k` and `b.k` contain `NULL` in some rows. In `a JOIN b ON a.k = b.k`, what happens to those rows?",
+      "options": [
+        "They never match each other, because `NULL = NULL` is not true",
+        "Each `NULL` matches every `NULL` on the other side",
+        "The query raises an error",
+        "They match only once"
+      ],
+      "answer": 0,
+      "explain": "Join conditions follow the same three-valued logic as `WHERE`. Use `IS NOT DISTINCT FROM` if `NULL` keys must match, which usually prevents hash and merge joins."
+    },
+    {
+      "id": "pg-join-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`a(k)` holds `1, 1`. `b(k)` holds `1, 1, 1, 2`. How many rows does `SELECT * FROM a JOIN b USING (k);` return?",
+      "match": "number",
+      "accept": [
+        6
+      ],
+      "explain": "Each of the two `1`s in `a` matches each of the three `1`s in `b`: 2 × 3. Duplicate keys multiply."
+    },
+    {
+      "id": "pg-join-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You want customers who have at least one order, each listed once. Why is `WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)` better than `JOIN orders`?",
+      "options": [
+        "A semi-join returns each customer once however many orders match; the join repeats them and needs `DISTINCT`",
+        "`EXISTS` is always faster than any join",
+        "A join cannot filter on another table",
+        "`EXISTS` also returns customers with no orders"
+      ],
+      "answer": 0,
+      "explain": "`EXISTS` asks a yes/no question per row, and the planner can run it as a semi-join that stops at the first match."
+    },
+    {
+      "id": "pg-join-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return every author's `name` and the number of books they wrote as `books`, including authors with zero books. Order by `name`.\n\n```sql\nCREATE TABLE authors (id int PRIMARY KEY, name text);\nCREATE TABLE books (id int PRIMARY KEY, title text, author_id int);\nINSERT INTO authors VALUES (1, 'Ann'), (2, 'Ben'), (3, 'Cy');\nINSERT INTO books VALUES (10, 'A1', 1), (11, 'A2', 1), (12, 'B1', 2), (13, 'X', NULL);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT a.name, count(b.id) AS books FROM authors a LEFT JOIN books b ON b.author_id = a.id GROUP BY a.id, a.name ORDER BY a.name\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE authors (id int PRIMARY KEY, name text);\\nCREATE TABLE books (id int PRIMARY KEY, title text, author_id int);\\nINSERT INTO authors VALUES (1, 'Ann'), (2, 'Ben'), (3, 'Cy');\\nINSERT INTO books VALUES (10, 'A1', 1), (11, 'A2', 1), (12, 'B1', 2), (13, 'X', NULL);\\n\", 'none': \"CREATE TABLE authors (id int PRIMARY KEY, name text);\\nCREATE TABLE books (id int PRIMARY KEY, title text, author_id int);\\nINSERT INTO authors VALUES (1, 'Zoe'), (2, 'Al');\\n\", 'many': \"CREATE TABLE authors (id int PRIMARY KEY, name text);\\nCREATE TABLE books (id int PRIMARY KEY, title text, author_id int);\\nINSERT INTO authors VALUES (1, 'Mo');\\nINSERT INTO books VALUES (1, 'a', 1), (2, 'b', 1), (3, 'c', 1), (4, 'd', 9);\\n\", 'empty': 'CREATE TABLE authors (id int PRIMARY KEY, name text);\\nCREATE TABLE books (id int PRIMARY KEY, title text, author_id int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "Ann",
+              2
+            ],
+            [
+              "Ben",
+              1
+            ],
+            [
+              "Cy",
+              0
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'none')",
+          "expected": [
+            [
+              "Al",
+              0
+            ],
+            [
+              "Zoe",
+              0
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'many')",
+          "expected": [
+            [
+              "Mo",
+              3
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`count(b.id)` counts only non-null values, so the `NULL`-extended row of an author without books gives 0. `count(*)` would wrongly give 1."
+    },
+    {
+      "id": "pg-join-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return `id` and `name` of customers who have never placed an order, ordered by `id`. Note that `orders.customer_id` can be `NULL`.\n\n```sql\nCREATE TABLE customers (id int PRIMARY KEY, name text);\nCREATE TABLE orders (id int PRIMARY KEY, customer_id int, total int);\nINSERT INTO customers VALUES (1, 'Ana'), (2, 'Bo'), (3, 'Chen'), (4, 'Dara');\nINSERT INTO orders VALUES (100, 1, 30), (101, 1, 20), (102, 3, 50), (103, NULL, 10);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT c.id, c.name FROM customers c WHERE NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id) ORDER BY c.id\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE customers (id int PRIMARY KEY, name text);\\nCREATE TABLE orders (id int PRIMARY KEY, customer_id int, total int);\\nINSERT INTO customers VALUES (1, 'Ana'), (2, 'Bo'), (3, 'Chen'), (4, 'Dara');\\nINSERT INTO orders VALUES (100, 1, 30), (101, 1, 20), (102, 3, 50), (103, NULL, 10);\\n\", 'all': \"CREATE TABLE customers (id int PRIMARY KEY, name text);\\nCREATE TABLE orders (id int PRIMARY KEY, customer_id int, total int);\\nINSERT INTO customers VALUES (1, 'A'), (2, 'B');\\nINSERT INTO orders VALUES (1, 1, 5), (2, 2, 5);\\n\", 'noorders': \"CREATE TABLE customers (id int PRIMARY KEY, name text);\\nCREATE TABLE orders (id int PRIMARY KEY, customer_id int, total int);\\nINSERT INTO customers VALUES (7, 'G'), (5, 'E');\\n\", 'nulls': \"CREATE TABLE customers (id int PRIMARY KEY, name text);\\nCREATE TABLE orders (id int PRIMARY KEY, customer_id int, total int);\\nINSERT INTO customers VALUES (1, 'A'), (2, 'B');\\nINSERT INTO orders VALUES (1, NULL, 5), (2, 2, 5);\\n\"}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              2,
+              "Bo"
+            ],
+            [
+              4,
+              "Dara"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'all')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'noorders')",
+          "expected": [
+            [
+              5,
+              "E"
+            ],
+            [
+              7,
+              "G"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'nulls')",
+          "expected": [
+            [
+              1,
+              "A"
+            ]
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`NOT EXISTS` is unaffected by `NULL` customer ids. With `NOT IN (SELECT customer_id FROM orders)` the `NULL` would empty the result."
+    },
+    {
+      "id": "pg-join-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return each employee's `name` as `employee` and their manager's name as `manager` (`NULL` for someone without a manager). Order by the employee's `id`.\n\n```sql\nCREATE TABLE employees (id int PRIMARY KEY, name text, manager_id int);\nINSERT INTO employees VALUES (1, 'Iris', NULL), (2, 'Jon', 1), (3, 'Kim', 1), (4, 'Lea', 2);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT e.name AS employee, m.name AS manager FROM employees e LEFT JOIN employees m ON m.id = e.manager_id ORDER BY e.id\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE employees (id int PRIMARY KEY, name text, manager_id int);\\nINSERT INTO employees VALUES (1, 'Iris', NULL), (2, 'Jon', 1), (3, 'Kim', 1), (4, 'Lea', 2);\\n\", 'flat': \"CREATE TABLE employees (id int PRIMARY KEY, name text, manager_id int);\\nINSERT INTO employees VALUES (1, 'Solo', NULL);\\n\", 'chain': \"CREATE TABLE employees (id int PRIMARY KEY, name text, manager_id int);\\nINSERT INTO employees VALUES (3, 'C', 2), (2, 'B', 1), (1, 'A', NULL);\\n\", 'empty': 'CREATE TABLE employees (id int PRIMARY KEY, name text, manager_id int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "Iris",
+              null
+            ],
+            [
+              "Jon",
+              "Iris"
+            ],
+            [
+              "Kim",
+              "Iris"
+            ],
+            [
+              "Lea",
+              "Jon"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'flat')",
+          "expected": [
+            [
+              "Solo",
+              null
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'chain')",
+          "expected": [
+            [
+              "A",
+              null
+            ],
+            [
+              "B",
+              "A"
+            ],
+            [
+              "C",
+              "B"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Two aliases of the same table make the self-join readable; `LEFT JOIN` keeps the top of the hierarchy."
+    },
+    {
+      "id": "pg-join-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "In a `LEFT JOIN`, explain the difference between putting a condition on the right table in `ON` and putting it in `WHERE`. Use an example.",
+      "model_answer": "`ON` decides which right rows match; the left join then keeps every left row, filling the right side with `NULL`s when nothing matched. `WHERE` runs after the join on the joined rows. So `LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'paid'` lists all customers with only their paid orders (customers without paid orders get `NULL`s). `... ON o.customer_id = c.id WHERE o.status = 'paid'` removes the `NULL`-extended rows, because `NULL = 'paid'` is not true, so customers without paid orders disappear and the query behaves like an inner join. Conditions on the left table belong in `WHERE`; putting them in `ON` does not filter left rows.",
+      "rubric": [
+        "`ON` controls matching; unmatched left rows are still kept with `NULL`s",
+        "`WHERE` filters after the join",
+        "A `WHERE` test on a right column removes the `NULL`-extended rows",
+        "So a right-table condition in `WHERE` turns the left join into an inner join",
+        "Gives a concrete example of both forms"
+      ],
+      "explain": "Right-table filters go in `ON` for outer joins."
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 4: Internals and performance",
+  "order": 12,
+  "title": "Transactions, isolation and locks",
+  "est_hours": 5,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-txn-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is PostgreSQL's default transaction isolation level?",
+      "options": [
+        "Read Committed",
+        "Repeatable Read",
+        "Serializable",
+        "Read Uncommitted"
+      ],
+      "answer": 0,
+      "explain": "Each statement sees data committed before that statement began."
+    },
+    {
+      "id": "pg-txn-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In Read Committed, transaction T1 runs `SELECT balance FROM acct WHERE id = 1` twice. Between the two, T2 updates that balance and commits. What does T1's second `SELECT` see?",
+      "options": [
+        "T2's new value: each statement takes a fresh snapshot (a non-repeatable read)",
+        "The old value, until T1 commits",
+        "An error",
+        "Both values"
+      ],
+      "answer": 0,
+      "explain": "Read Committed takes a new snapshot per statement. Repeatable Read keeps one snapshot for the whole transaction."
+    },
+    {
+      "id": "pg-txn-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In Repeatable Read, T1 reads a row, then T2 updates that row and commits, then T1 tries to update the same row. What happens?",
+      "options": [
+        "T1 fails with `could not serialize access due to concurrent update` and must retry the transaction",
+        "T1 overwrites T2's change silently",
+        "T1 waits forever",
+        "T1's update applies on top of T2's value"
+      ],
+      "answer": 0,
+      "explain": "Repeatable Read never lets a transaction modify a row changed by a transaction that committed after its snapshot. Applications using it must retry on serialization failures."
+    },
+    {
+      "id": "pg-txn-04",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED` do in PostgreSQL?",
+      "options": [
+        "It behaves like Read Committed: dirty reads never happen",
+        "It allows dirty reads",
+        "It is rejected with an error",
+        "It disables MVCC"
+      ],
+      "answer": 0,
+      "explain": "PostgreSQL accepts all four standard levels but implements only three distinct behaviours."
+    },
+    {
+      "id": "pg-txn-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which anomaly can still occur under PostgreSQL's Repeatable Read?",
+      "options": [
+        "A serialization anomaly such as write skew",
+        "Dirty reads",
+        "Non-repeatable reads",
+        "Phantom reads"
+      ],
+      "answer": 0,
+      "explain": "PostgreSQL's Repeatable Read is snapshot isolation: it prevents phantoms, which the standard would allow at this level, but not write skew. Serializable prevents all of them."
+    },
+    {
+      "id": "pg-txn-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Two doctors are on call. Each transaction checks \"at least two on call\" and then takes itself off call. Both run concurrently under Repeatable Read and both commit, leaving nobody on call. What prevents this?",
+      "options": [
+        "Serializable isolation, which detects the dangerous dependency and aborts one transaction",
+        "Read Committed",
+        "A `CHECK` constraint",
+        "Running `VACUUM` first"
+      ],
+      "answer": 0,
+      "explain": "This is write skew: each transaction updated a different row based on a read the other invalidated. Explicit `SELECT ... FOR UPDATE` on the rows read is the alternative."
+    },
+    {
+      "id": "pg-txn-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which SQLSTATE code signals a serialization failure that the application should handle by retrying the transaction?",
+      "match": "exact",
+      "accept": [
+        "40001"
+      ],
+      "explain": "`40001` is `serialization_failure`. Deadlocks report `40P01`; both are worth a retry."
+    },
+    {
+      "id": "pg-txn-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Two sessions run, in Read Committed: `SELECT stock FROM items WHERE id = 1;` then, in the application, `UPDATE items SET stock = <value read - 1> WHERE id = 1;`. What can go wrong, and what is the simplest fix?",
+      "options": [
+        "A lost update: both read the same value and one decrement disappears; write `UPDATE items SET stock = stock - 1 WHERE id = 1`",
+        "A deadlock; fix by adding an index",
+        "Nothing: Read Committed prevents it",
+        "A phantom read; fix with `DISTINCT`"
+      ],
+      "answer": 0,
+      "explain": "An atomic update reads the latest committed row under the row lock. Alternatives: `SELECT ... FOR UPDATE` before computing, or a higher isolation level with retries."
+    },
+    {
+      "id": "pg-txn-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `SELECT * FROM accounts WHERE id = 1 FOR UPDATE;` do inside a transaction?",
+      "options": [
+        "Locks that row until the transaction ends; others trying to update, delete or lock it `FOR UPDATE` wait",
+        "Locks the whole table against reads",
+        "Prevents other sessions from reading the row",
+        "Updates the row with its current values"
+      ],
+      "answer": 0,
+      "explain": "Plain `SELECT`s are not blocked. `NOWAIT` errors instead of waiting; `SKIP LOCKED` skips locked rows."
+    },
+    {
+      "id": "pg-txn-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Several workers take jobs from a `jobs` table. Which query lets each worker claim a different pending job without waiting on the others?",
+      "options": [
+        "`SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1 FOR UPDATE SKIP LOCKED`",
+        "`SELECT id FROM jobs WHERE status = 'pending' LIMIT 1`",
+        "`LOCK TABLE jobs; SELECT ...`",
+        "`SELECT id FROM jobs WHERE status = 'pending' FOR SHARE`"
+      ],
+      "answer": 0,
+      "explain": "`SKIP LOCKED` ignores rows already locked by other workers, turning a table into a safe work queue."
+    },
+    {
+      "id": "pg-txn-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Session A updates row 1 then row 2; session B updates row 2 then row 1, at the same time. What does PostgreSQL do?",
+      "options": [
+        "After `deadlock_timeout` it detects the deadlock and aborts one transaction with a deadlock error; the other proceeds",
+        "Both wait forever",
+        "Both are rolled back",
+        "It merges the two updates"
+      ],
+      "answer": 0,
+      "explain": "Prevent deadlocks by locking rows in a consistent order (for example by id) in every code path, and retry on error `40P01`."
+    },
+    {
+      "id": "pg-txn-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`ALTER TABLE orders ADD COLUMN note text;` is waiting for a lock because a long report is reading `orders`. Meanwhile ordinary `SELECT`s on `orders` start to hang. Why?",
+      "options": [
+        "The `ALTER` waits for an `ACCESS EXCLUSIVE` lock, and later requests queue behind it, even plain reads",
+        "Adding a column rewrites the table and blocks the report",
+        "The report holds an exclusive lock",
+        "`SELECT`s always wait for DDL to finish"
+      ],
+      "answer": 0,
+      "explain": "Lock requests are granted in order, so a waiting exclusive lock blocks newcomers. Set `lock_timeout` before DDL in production and retry."
+    },
+    {
+      "id": "pg-txn-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Inside a transaction, one statement fails with an error. What happens to later statements in the same transaction?",
+      "options": [
+        "They are rejected (`current transaction is aborted`) until `ROLLBACK`, or `ROLLBACK TO SAVEPOINT` if one was set",
+        "They run normally",
+        "The failed statement is retried",
+        "The transaction commits up to the error automatically"
+      ],
+      "answer": 0,
+      "explain": "PostgreSQL aborts the whole transaction on error. `SAVEPOINT` marks a point you can roll back to and continue."
+    },
+    {
+      "id": "pg-txn-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Read Committed. `stock` is 10. T1: `BEGIN; SELECT stock FROM items WHERE id = 1;` (sees 10). T2: `UPDATE items SET stock = 7 WHERE id = 1; COMMIT;`. T1: `SELECT stock FROM items WHERE id = 1;`. What does T1's second `SELECT` return?",
+      "match": "number",
+      "accept": [
+        7
+      ],
+      "explain": "In Read Committed every statement sees all data committed before it began. Under Repeatable Read the second read would still return 10."
+    },
+    {
+      "id": "pg-txn-15",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Two transactions in Read Committed both run `UPDATE counters SET n = n + 1 WHERE id = 1;` at the same time, starting from `n = 5`. What is `n` after both commit?",
+      "options": [
+        "7: the second update waits for the first, then re-evaluates the row's latest version",
+        "6: one increment is lost",
+        "An error in one of them",
+        "5"
+      ],
+      "answer": 0,
+      "explain": "In Read Committed, an `UPDATE` that finds a row being changed waits, then re-checks its condition against the newly committed version and applies the expression to it."
+    },
+    {
+      "id": "pg-txn-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Show how to produce a deadlock with two psql sessions, what PostgreSQL does about it, and how application code should avoid and handle it.",
+      "model_answer": "Session 1: `BEGIN; UPDATE accounts SET balance = balance - 10 WHERE id = 1;` Session 2: `BEGIN; UPDATE accounts SET balance = balance - 10 WHERE id = 2;` Session 1: `UPDATE accounts ... WHERE id = 2;` (waits for session 2's row lock). Session 2: `UPDATE accounts ... WHERE id = 1;` (waits for session 1): a cycle. After `deadlock_timeout` (1 second by default) PostgreSQL runs deadlock detection, aborts one of the transactions with `ERROR: deadlock detected` (SQLSTATE 40P01), and the other continues. Avoid it by acquiring locks in a consistent order everywhere (for example update rows sorted by id, or lock them all up front with `SELECT ... ORDER BY id FOR UPDATE`), keeping transactions short and not waiting for user input inside one. Handle it by catching 40P01 (and 40001) and retrying the whole transaction.",
+      "rubric": [
+        "Two sessions lock two rows in opposite orders",
+        "PostgreSQL detects the cycle after `deadlock_timeout`",
+        "One transaction is aborted with a deadlock error (40P01); the other proceeds",
+        "Avoid with a consistent lock order and short transactions",
+        "Handle by retrying the whole transaction"
+      ],
+      "explain": "Consistent ordering plus retries."
+    }
+  ]
+}

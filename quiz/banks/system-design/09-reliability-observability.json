@@ -1,0 +1,292 @@
+{
+ "track": "system-design",
+ "phase": "Phase 1 · Building blocks",
+ "order": 9,
+ "title": "Reliability and observability",
+ "est_hours": 6,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-rel-01",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A service promises 99.9% availability per 30-day month. How many minutes of downtime does that\nallow per month?",
+   "match": "number",
+   "accept": [
+    43.2
+   ],
+   "tol": 0.1,
+   "explain": "30 × 24 × 60 = 43,200 minutes; 0.1% of that is 43.2 minutes. Each extra nine divides it by ten: 99.99% allows about 4.3 minutes."
+  },
+  {
+   "id": "sd-rel-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A request must pass through three services in series, each independently available 99.9% of the\ntime. What is the availability of the whole path, in percent? Answer to two decimal places.",
+   "match": "number",
+   "accept": [
+    99.7
+   ],
+   "tol": 0.01,
+   "explain": "0.999^3 ≈ 0.997, so about 99.70%. Serial dependencies multiply, so a chain is less available than its weakest link. Redundancy (parallel replicas) works the other way."
+  },
+  {
+   "id": "sd-rel-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "An API serves 2 million requests per day and has an SLO of 99.95% successful requests over 30\ndays. How many failed requests does the error budget allow in 30 days?",
+   "match": "number",
+   "accept": [
+    30000.0
+   ],
+   "tol": 0,
+   "explain": "60M requests × 0.05% = 30,000 failures. The error budget turns the SLO into a quantity a team can spend on releases and experiments, and stop spending when it runs out."
+  },
+  {
+   "id": "sd-rel-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why add random jitter to exponential backoff between retries?",
+   "options": [
+    "Without it, clients that failed together retry together, producing synchronised waves of load",
+    "Jitter makes each retry more likely to succeed on the same server",
+    "It reduces the number of retries to one",
+    "It is needed for the delays to grow exponentially"
+   ],
+   "answer": 0,
+   "explain": "An outage makes many clients fail at the same moment; identical backoff schedules keep them in lock step, so each wave hits a recovering service at once. Full jitter (a random delay between 0 and the backoff) spreads them out."
+  },
+  {
+   "id": "sd-rel-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does a circuit breaker in front of a failing dependency do?",
+   "options": [
+    "After enough failures it stops calling the dependency for a while and fails fast, then lets a few trial calls through to see whether it recovered",
+    "It retries every failed call until it succeeds",
+    "It restarts the dependency",
+    "It caches every response forever"
+   ],
+   "answer": 0,
+   "explain": "Failing fast saves threads and time, and gives the dependency room to recover instead of being hammered. The half-open state tests recovery with a trickle of calls."
+  },
+  {
+   "id": "sd-rel-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Service A calls B, which calls C. A's client gives up after 1 s, but B waits up to 5 s for C. What\nis wrong?",
+   "options": [
+    "B keeps working on requests A has already abandoned; the remaining deadline should be passed down so B stops at A's limit",
+    "Nothing: inner timeouts should be longer than outer ones",
+    "A should wait 5 s as well",
+    "C should have no timeout at all"
+   ],
+   "answer": 0,
+   "explain": "Work after the caller has gone is wasted and holds resources during exactly the overloads that cause timeouts. Propagate a deadline (for example in a header) and give each hop what is left."
+  },
+  {
+   "id": "sd-rel-07",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A request is slow and passes through 8 services. Which signal shows where the time went?",
+   "options": [
+    "A distributed trace, with spans per service sharing one trace id",
+    "A CPU utilisation metric",
+    "The count of HTTP 500 errors",
+    "A log line from the load balancer"
+   ],
+   "answer": 0,
+   "explain": "Metrics say that something is slow, logs give detail per service, and traces connect the hops of one request with timings, so they show which span took the time."
+  },
+  {
+   "id": "sd-rel-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A team monitors average latency, which stays at 80 ms while users complain about slow pages. What\nshould they watch instead?",
+   "options": [
+    "Percentiles such as p95 and p99, because the average hides a slow tail",
+    "The minimum latency",
+    "The average latency per hour instead of per minute",
+    "The number of servers"
+   ],
+   "answer": 0,
+   "explain": "A small share of very slow requests barely moves the mean but is what users feel, especially when one page makes many calls. Track percentiles, and compute them from histograms, not by averaging per-server percentiles."
+  },
+  {
+   "id": "sd-rel-09",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "Three layers of services each retry a failed call up to 3 attempts in total. The bottom service is\ndown. In the worst case, how many calls reach the bottom service for one user request?",
+   "match": "number",
+   "accept": [
+    27
+   ],
+   "tol": 0,
+   "explain": "Each layer multiplies: 3 × 3 × 3 = 27 attempts at the bottom. Retry at one layer only (usually the one closest to the caller), use retry budgets, and stop retrying when a circuit breaker is open."
+  },
+  {
+   "id": "sd-rel-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which four \"golden signals\" are the usual starting point for monitoring a service?",
+   "options": [
+    "Latency, traffic, errors, saturation",
+    "CPU, memory, disk, network",
+    "Logs, metrics, traces, dashboards",
+    "Uptime, downtime, MTTR, MTBF"
+   ],
+   "answer": 0,
+   "explain": "They describe what users experience (latency, errors), how much is asked (traffic) and how close the service is to its limit (saturation). Host metrics like CPU explain the signals but do not replace them."
+  },
+  {
+   "id": "sd-rel-11",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Under overload, a server puts every extra request in a long queue instead of rejecting it. Why can\nthis make things worse than rejecting?",
+   "options": [
+    "Queued requests wait past their clients' timeouts, so the server spends its capacity on work nobody will use, and goodput collapses",
+    "Queues use too much CPU",
+    "Rejecting is always slower than queueing",
+    "Clients cannot retry a queued request"
+   ],
+   "answer": 0,
+   "explain": "Latency grows with the queue until most completed work is for requests already abandoned. Shedding load early (bounded queues, rejecting with 429 or 503, dropping the oldest or lowest priority) keeps useful throughput high."
+  },
+  {
+   "id": "sd-rel-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The recommendation service is down. What is graceful degradation for the home page?",
+   "options": [
+    "Show a cached or popular-items list in that slot and render the rest of the page",
+    "Return an error page for the whole home page",
+    "Retry the recommendation call until it succeeds",
+    "Hide the home page"
+   ],
+   "answer": 0,
+   "explain": "Non-critical dependencies should have fallbacks, so a failure costs a little quality instead of the whole page. That needs timeouts short enough that the fallback is fast."
+  },
+  {
+   "id": "sd-rel-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `backoff_delay(attempt, base, cap, rand)`: exponential backoff with full jitter, a random\ndelay `rand() * min(cap, base * 2 ** attempt)` where `rand()` returns a float in [0, 1). `attempt`\nstarts at 0 and can be very large, so the function must not overflow.\n\nExample: `backoff_delay(3, 0.1, 10.0, lambda: 0.5)` is `0.4`.",
+   "starter": "def backoff_delay(attempt, base, cap, rand):\n    pass\n",
+   "solution": "def backoff_delay(attempt, base, cap, rand):\n    ceiling = min(cap, base * 2.0 ** min(attempt, 1023))\n    return rand() * ceiling\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "backoff_delay(3, 0.1, 10.0, lambda: 0.5)",
+     "expected": 0.4,
+     "tol": 1e-09
+    },
+    {
+     "expr": "backoff_delay(0, 0.1, 10.0, lambda: 0.999)",
+     "expected": 0.0999,
+     "tol": 1e-09
+    },
+    {
+     "expr": "backoff_delay(10, 0.1, 10.0, lambda: 0.5)",
+     "expected": 5.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "backoff_delay(5000, 0.1, 10.0, lambda: 0.25)",
+     "expected": 2.5,
+     "tol": 1e-09
+    },
+    {
+     "expr": "backoff_delay(2, 1.0, 3.0, lambda: 0.0)",
+     "expected": 0.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "backoff_delay(4, 0.5, 100.0, lambda: 1 / 3)",
+     "expected": 2.6666666666666665,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The ceiling grows as base × 2^attempt until it reaches the cap; the random factor spreads clients over the whole interval. `0.1 * 2 ** 5000` raises `OverflowError`, so bound the exponent (or check the cap first) before multiplying."
+  },
+  {
+   "id": "sd-rel-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `percentile(values, p)` using the nearest-rank method: sort the values, compute\n`rank = math.ceil(p * n / 100)` for `n` values and `0 < p <= 100`, and return the value at that\n1-based rank. Return `None` for an empty list. Do not modify the input.\n\nExample: `percentile([15, 20, 35, 40, 50], 50)` is `35`.",
+   "starter": "def percentile(values, p):\n    pass\n",
+   "solution": "import math\n\ndef percentile(values, p):\n    if not values:\n        return None\n    s = sorted(values)\n    rank = math.ceil(p * len(s) / 100)\n    return s[max(rank, 1) - 1]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "percentile([15, 20, 35, 40, 50], 50)",
+     "expected": 35
+    },
+    {
+     "expr": "percentile([15, 20, 35, 40, 50], 30)",
+     "expected": 20
+    },
+    {
+     "expr": "percentile([15, 20, 35, 40, 50], 100)",
+     "expected": 50
+    },
+    {
+     "expr": "percentile([50, 15, 40, 20, 35], 40)",
+     "expected": 20
+    },
+    {
+     "expr": "percentile([], 99)",
+     "expected": null
+    },
+    {
+     "expr": "percentile([7], 1)",
+     "expected": 7
+    },
+    {
+     "expr": "percentile(list(range(1, 1001)), 99)",
+     "expected": 990
+    },
+    {
+     "expr": "percentile([1] * 98 + [500, 900], 99)",
+     "expected": 500
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Nearest rank always returns a real observed value. The last test shows why tails matter: 98% of requests take 1 ms, yet p99 is 500 ms. Averaging p99s from several servers is wrong; merge the raw values or histograms instead."
+  },
+  {
+   "id": "sd-rel-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain SLIs, SLOs and error budgets, and how an error budget changes what a team does about\nreleases.",
+   "model_answer": "An SLI is a measured indicator of user experience, such as the fraction of requests that succeed within 300 ms. An SLO is the target for that SLI over a window, such as 99.9% over 30 days; it is set below 100% on purpose, because 100% is impossibly expensive and users cannot tell the difference. The error budget is the allowed shortfall: 0.1% of requests in the window. While budget remains, the team ships features and takes risks; when it is spent, releases slow or stop and work shifts to reliability until the budget recovers. Alerting is tied to the burn rate of the budget rather than to every error. This makes reliability a shared, quantitative trade-off between product and operations instead of an argument.",
+   "rubric": [
+    "SLI: a measured indicator of user experience (with an example)",
+    "SLO: a target for the SLI over a time window, deliberately below 100%",
+    "Error budget = 1 − SLO, an amount that can be spent",
+    "Budget left: ship and take risks; budget spent: freeze or slow releases, fix reliability",
+    "Alert on budget burn rate"
+   ],
+   "explain": "SLOs turn \"is it reliable enough?\" into a number that decides what the team works on next."
+  },
+  {
+   "id": "sd-rel-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A database slows down for 30 seconds. Minutes later every service in the request path is failing,\nalthough the database recovered. Explain how retries, timeouts and queues can turn a short slowdown\ninto a cascading failure, and how to prevent it.",
+   "model_answer": "When the database slows, callers' requests take longer, so their thread or connection pools fill and their own latency rises; their callers time out and retry, multiplying load (retries at each layer multiply: 3 × 3 × 3). Queues grow, so even after the database recovers, servers are busy working on requests whose clients already gave up, while new requests time out and retry again: the system stays in a metastable overloaded state. Caches may also have expired during the incident, adding misses. Prevention: timeouts with deadline propagation so abandoned work stops; retries only at one layer, with exponential backoff, jitter and a retry budget; circuit breakers that fail fast; bounded queues and load shedding (reject early, prefer newest or highest priority); bulkheads (separate pools per dependency) so one slow dependency cannot take all threads; graceful degradation with fallbacks; and load tests that include the recovery phase.",
+   "rubric": [
+    "Slow dependency fills pools and raises latency upstream",
+    "Timeouts trigger retries at several layers, multiplying load",
+    "Queues keep the system busy with abandoned work after recovery (metastable failure)",
+    "Retries with backoff, jitter and budgets at one layer; circuit breakers",
+    "Deadlines, bounded queues/load shedding and bulkheads",
+    "Fallbacks / graceful degradation"
+   ],
+   "explain": "Most large outages are not the first failure but the system's reaction to it."
+  }
+ ]
+}

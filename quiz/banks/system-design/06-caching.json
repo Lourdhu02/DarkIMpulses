@@ -1,0 +1,323 @@
+{
+ "track": "system-design",
+ "phase": "Phase 1 · Building blocks",
+ "order": 6,
+ "title": "Caching",
+ "est_hours": 6,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-cache-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In the cache-aside pattern, what happens on a read miss?",
+   "options": [
+    "The application reads from the database, writes the value into the cache, and returns it",
+    "The cache itself fetches from the database without the application knowing",
+    "The request fails and the client retries",
+    "The application writes a placeholder to the database"
+   ],
+   "answer": 0,
+   "explain": "Cache-aside (lazy loading): the application owns both steps. The cache only holds what has been read, and a cache outage degrades to database reads instead of failing. Read-through moves the fetch into the cache layer."
+  },
+  {
+   "id": "sd-cache-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which write policy acknowledges a write after updating only the cache, and writes to the database\nlater?",
+   "options": [
+    "Write-back (write-behind): fastest writes, but data is lost if the cache dies before flushing",
+    "Write-through: database and cache are updated together before acknowledging",
+    "Write-around: the write skips the cache and goes to the database",
+    "Cache-aside: the cache is never written on writes"
+   ],
+   "answer": 0,
+   "explain": "Write-back trades durability for write latency and batching. Write-through keeps the cache fresh at the cost of slower writes; write-around avoids filling the cache with data that may never be read."
+  },
+  {
+   "id": "sd-cache-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A hot key with a TTL expires, and 5,000 requests per second miss at the same moment and all query\nthe database. Which mitigation targets this directly?",
+   "options": [
+    "Let one request refill the key while the others wait or get the stale value (request coalescing, a lock or lease)",
+    "Lower the TTL so the key is refreshed more often",
+    "Add an index to the database table",
+    "Use write-around for that key"
+   ],
+   "answer": 0,
+   "explain": "This is a cache stampede (thundering herd). Coalescing misses into one database read, serving stale data while refreshing, or refreshing early with some randomness all prevent the burst. A shorter TTL makes it happen more often."
+  },
+  {
+   "id": "sd-cache-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "With cache-aside, why do most teams **delete** the cache entry after updating the database, instead\nof writing the new value into the cache?",
+   "options": [
+    "Two concurrent writers can set the cache in the opposite order from their database writes and leave a stale value with no expiry in sight; a delete just forces a fresh read",
+    "Deleting is faster than writing in every cache",
+    "Writing to the cache would also write to the database",
+    "Caches do not support overwriting keys"
+   ],
+   "answer": 0,
+   "explain": "Set-on-write races: A writes DB, B writes DB, B sets cache, A sets cache: the cache now holds A's older value. Deleting narrows the window (a racing read can still repopulate stale data, which TTLs or versioned values bound)."
+  },
+  {
+   "id": "sd-cache-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A cache hit takes 1 ms. A miss takes 1 ms to check the cache plus 20 ms to read the database.\nThe hit rate is 90%. What is the average read latency in ms?",
+   "match": "number",
+   "accept": [
+    3.0
+   ],
+   "tol": 0.01,
+   "explain": "0.9 × 1 + 0.1 × 21 = 3.0 ms. Misses dominate: at a 99% hit rate the average would be 1.2 ms. Averages also hide that p99 is the miss path."
+  },
+  {
+   "id": "sd-cache-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A cache serves 50,000 reads per second. By what factor does database read load grow when the hit\nrate drops from 99% to 95%?",
+   "match": "number",
+   "accept": [
+    5
+   ],
+   "tol": 0.01,
+   "explain": "Misses go from 1% to 5% of 50,000: 500 to 2,500 reads per second, 5 ×. A small change in hit rate is a large change in database load, which is why a cold cache after a restart can take the database down."
+  },
+  {
+   "id": "sd-cache-07",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "You want 50 million hot objects of 1 KB each in a cache, plus 50% for keys, metadata and\nfragmentation. How much memory, in GB (10^9 bytes)?",
+   "match": "number",
+   "accept": [
+    75.0
+   ],
+   "tol": 0.5,
+   "explain": "50M × 1 KB = 50 GB of values; × 1.5 = 75 GB. Spread across a few cache nodes with room to lose one."
+  },
+  {
+   "id": "sd-cache-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why add random jitter to cache TTLs (for example 300 s ± 10%)?",
+   "options": [
+    "So entries loaded together do not all expire at the same moment and hit the database together",
+    "So the cache uses less memory",
+    "So that the hit rate is exactly 90%",
+    "So that keys are spread evenly across cache nodes"
+   ],
+   "answer": 0,
+   "explain": "After a deploy or a warm-up, many keys are written at once. Identical TTLs make them expire together and cause a synchronised miss storm. Jitter spreads expiries over time."
+  },
+  {
+   "id": "sd-cache-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "One key in a distributed cache gets 200,000 reads per second, more than one cache node can serve.\nWhat helps?",
+   "options": [
+    "A small in-process cache on each app server for that key, or several copies of it under different suffixes",
+    "More cache nodes in the cluster",
+    "A longer TTL for every key",
+    "Moving the key to the database"
+   ],
+   "answer": 0,
+   "explain": "A key lives on one node, so adding nodes does nothing for it. Local caches (with a short TTL) absorb most reads; replicating the key as key#1..key#k and picking one at random spreads the rest."
+  },
+  {
+   "id": "sd-cache-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A nightly job reads every row once through the cache. Afterwards the hit rate for normal traffic\ncollapses. Which eviction policy is vulnerable to this, and why?",
+   "options": [
+    "LRU: the scan makes every one-off item the most recent and evicts the genuinely hot items",
+    "LFU: the scan increases the frequency of hot items",
+    "Random eviction: it always evicts hot items first",
+    "TTL-only expiry: it never evicts"
+   ],
+   "answer": 0,
+   "explain": "LRU only knows recency, so a large scan flushes the working set. LFU, LRU-K, ARC or keeping scans out of the cache (write-around, a bypass flag) avoid it."
+  },
+  {
+   "id": "sd-cache-11",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A URL shortener receives many requests for codes that do not exist (typos and scanners). Each one\nmisses the cache and hits the database. What fixes this?",
+   "options": [
+    "Negative caching: store \"not found\" for that code with a short TTL (and a Bloom filter of valid codes can reject most before the cache)",
+    "Raise the TTL of existing codes",
+    "Return HTTP 500 for unknown codes",
+    "Use write-through caching"
+   ],
+   "answer": 0,
+   "explain": "Misses for absent keys are never cached by default, so they always reach the database, and an attacker can exploit that. Caching the absence (briefly, so a newly created code becomes visible soon) closes it."
+  },
+  {
+   "id": "sd-cache-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which content is a good fit for a CDN edge cache, and which is not?",
+   "options": [
+    "Good: images, video segments, versioned JS and CSS. Poor: a logged-in user's personalised account page",
+    "Good: per-user account pages. Poor: images",
+    "Good: payment API responses. Poor: video segments",
+    "Everything should go through the CDN with the same TTL"
+   ],
+   "answer": 0,
+   "explain": "CDNs shine for content that many users share and that changes rarely or is versioned in the URL. Personalised responses have a hit rate near zero and risk leaking one user's data to another if cache keys are wrong."
+  },
+  {
+   "id": "sd-cache-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write the class `LRU(capacity)` with `get(key)` (the value, or `None` if absent; a hit makes the\nkey most recently used), `put(key, value)` (insert or update, making it most recently used, then\nevict the least recently used key if over capacity) and `__len__`. `capacity < 1` raises\n`ValueError`. `get` and `put` must be O(1); you may use a plain `dict` (which keeps insertion\norder) or `collections.OrderedDict`.\n\nTests call `run(cache, ops)`, which applies `(method, *args)` tuples and records each result.",
+   "starter": "class LRU:\n    pass\n",
+   "solution": "class LRU:\n    def __init__(self, capacity):\n        if capacity < 1:\n            raise ValueError('capacity must be >= 1')\n        self.capacity = capacity\n        self.data = {}\n\n    def get(self, key):\n        if key not in self.data:\n            return None\n        value = self.data.pop(key)\n        self.data[key] = value\n        return value\n\n    def put(self, key, value):\n        self.data.pop(key, None)\n        self.data[key] = value\n        if len(self.data) > self.capacity:\n            del self.data[next(iter(self.data))]\n\n    def __len__(self):\n        return len(self.data)\n",
+   "setup": "def run(obj, ops):\n    out = []\n    for op, *args in ops:\n        try:\n            out.append(getattr(obj, op)(*args))\n        except Exception as e:\n            out.append(type(e).__name__)\n    return out\n\ndef err(f):\n    try:\n        f()\n        return 'no error'\n    except Exception as e:\n        return type(e).__name__\n\ndef stress():\n    c = LRU(50000)\n    for i in range(200000):\n        c.put(i, i)\n        if i % 2:\n            c.get(i - 1)\n    return [len(c), c.get(0), c.get(199999), c.get(199998)]\n",
+   "tests": [
+    {
+     "expr": "run(LRU(2), [('put', 'a', 1), ('put', 'b', 2), ('get', 'a'), ('put', 'c', 3), ('get', 'b'), ('get', 'a'), ('get', 'c'), ('__len__',)])",
+     "expected": [
+      null,
+      null,
+      1,
+      null,
+      null,
+      1,
+      3,
+      2
+     ]
+    },
+    {
+     "expr": "run(LRU(2), [('put', 'a', 1), ('put', 'b', 2), ('put', 'a', 10), ('put', 'c', 3), ('get', 'b'), ('get', 'a')])",
+     "expected": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      10
+     ]
+    },
+    {
+     "expr": "run(LRU(1), [('put', 'x', 1), ('put', 'y', 2), ('get', 'x'), ('get', 'y')])",
+     "expected": [
+      null,
+      null,
+      null,
+      2
+     ]
+    },
+    {
+     "expr": "run(LRU(3), [('get', 'missing'), ('put', 'k', None), ('get', 'k'), ('__len__',)])",
+     "expected": [
+      null,
+      null,
+      null,
+      1
+     ]
+    },
+    {
+     "expr": "err(lambda: LRU(0))",
+     "expected": "ValueError"
+    },
+    {
+     "expr": "stress()",
+     "expected": [
+      50000,
+      null,
+      199999,
+      199998
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A dict keeps insertion order, so the first key is the least recently used if every access re-inserts its key at the end. Popping and re-inserting is O(1), and so is deleting the first key. A list of keys with `remove` would make each access O(n)."
+  },
+  {
+   "id": "sd-cache-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `TTLCache(capacity, ttl, clock)`. `clock()` returns the current time in seconds. An entry set\nat time `t` is live while `clock() < t + ttl`. `get(key)` returns a live value (and makes it most\nrecently used) or `None`, removing the entry if it has expired. `set(key, value)` stores the value,\nresets its expiry and makes it most recently used; if a new key makes the cache exceed `capacity`,\nevict the least recently used entry.\n\nTests call `play(capacity, ttl, ops)`: `('tick', s)` advances a fake clock by `s` seconds, and the\nresults of every `get` are returned as a list.",
+   "starter": "class TTLCache:\n    pass\n",
+   "solution": "class TTLCache:\n    def __init__(self, capacity, ttl, clock):\n        self.capacity = capacity\n        self.ttl = ttl\n        self.clock = clock\n        self.data = {}\n\n    def get(self, key):\n        if key not in self.data:\n            return None\n        value, expires = self.data.pop(key)\n        if self.clock() >= expires:\n            return None\n        self.data[key] = (value, expires)\n        return value\n\n    def set(self, key, value):\n        self.data.pop(key, None)\n        self.data[key] = (value, self.clock() + self.ttl)\n        if len(self.data) > self.capacity:\n            del self.data[next(iter(self.data))]\n",
+   "setup": "class Clock:\n    def __init__(self):\n        self.t = 0.0\n\n    def __call__(self):\n        return self.t\n\ndef play(capacity, ttl, ops):\n    clock = Clock()\n    c = TTLCache(capacity, ttl, clock)\n    out = []\n    for op, *args in ops:\n        if op == 'tick':\n            clock.t += args[0]\n        elif op == 'get':\n            out.append(c.get(*args))\n        else:\n            c.set(*args)\n    return out\n",
+   "tests": [
+    {
+     "expr": "play(2, 10, [('set', 'a', 1), ('tick', 9.9), ('get', 'a'), ('tick', 0.1), ('get', 'a')])",
+     "expected": [
+      1,
+      null
+     ]
+    },
+    {
+     "expr": "play(2, 10, [('set', 'a', 1), ('set', 'b', 2), ('get', 'a'), ('set', 'c', 3), ('get', 'b'), ('get', 'a'), ('get', 'c')])",
+     "expected": [
+      1,
+      null,
+      1,
+      3
+     ]
+    },
+    {
+     "expr": "play(2, 5, [('set', 'a', 1), ('tick', 4), ('set', 'a', 2), ('tick', 4), ('get', 'a')])",
+     "expected": [
+      2
+     ]
+    },
+    {
+     "expr": "play(1, 5, [('set', 'a', 1), ('set', 'b', 2), ('get', 'a'), ('get', 'b')])",
+     "expected": [
+      null,
+      2
+     ]
+    },
+    {
+     "expr": "play(3, 1, [('get', 'none'), ('set', 'k', 0), ('tick', 1), ('get', 'k'), ('set', 'k', 5), ('get', 'k')])",
+     "expected": [
+      null,
+      null,
+      5
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Each entry stores its value and absolute expiry time. Expiry is checked lazily on `get` with `>=`, so an entry is gone exactly at t + ttl. Re-setting a key resets its expiry. Recency is kept with the same dict-order trick as a plain LRU."
+  },
+  {
+   "id": "sd-cache-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "In a URL shortener that serves 23,000 redirects per second at peak, where would you put caches,\nwhat would you cache, and how would entries be kept correct?",
+   "model_answer": "Redirects are a read-heavy key lookup (code → long URL), so put a distributed cache (Redis or Memcached) in front of the KV store, in cache-aside or read-through mode, keyed by the code. Optionally a small in-process cache on each app server for the hottest codes, and HTTP caching at the edge or in browsers if 301s are acceptable (they hide clicks from analytics). Size: only the hot set, for example 20% of daily distinct codes × ~500 B. Correctness: mappings are almost immutable, so long TTLs are safe; on edit or delete, delete the cache entry after the database write (and purge the CDN). Cache negative lookups briefly to protect the database from unknown codes. Plan for failure: warm-up and request coalescing so a cache-cluster restart does not send 23K/s to the database.",
+   "rubric": [
+    "Cache-aside/read-through keyed by code in front of the store",
+    "Optional local and edge/browser caching, with the 301/302 analytics trade-off",
+    "Sizes the cache from the hot set, not the whole table",
+    "Invalidation: long TTL because mappings rarely change; delete on edit/delete; negative caching",
+    "Failure plan: stampede/coalescing and warm-up after cache loss"
+   ],
+   "explain": "The answer is shaped by the data: tiny, almost immutable values read far more than written. That makes caching easy, so the interesting part is failure and abuse."
+  },
+  {
+   "id": "sd-cache-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain what a cache stampede is, why it can take down a database that normally handles its load\neasily, and describe three ways to prevent it with their trade-offs.",
+   "model_answer": "A stampede happens when a popular entry expires (or the cache is flushed) and many concurrent requests miss at once, each recomputing the value from the database. The database was sized for the miss rate at steady state (say 1%), and suddenly sees the full request rate for that key, often with expensive queries, so latency rises, requests time out and retries add more load, which can cascade. Prevention: (1) request coalescing / single flight or a lock or lease per key: one request recomputes, others wait or serve stale; cost: waiting requests' latency and lock handling if the holder dies. (2) Serve stale while revalidating: keep the old value past its soft TTL and refresh in the background; cost: briefly stale data. (3) Probabilistic early refresh: each request refreshes with a probability that rises as expiry nears, so one request usually refreshes first; cost: some extra refreshes. Also: TTL jitter so keys do not expire together, and warming caches before sending traffic.",
+   "rubric": [
+    "Defines it: many concurrent misses on the same expired or flushed key",
+    "Why it hurts: the database is sized for the steady miss rate, and retries amplify",
+    "Coalescing / lock / lease with its cost",
+    "Stale-while-revalidate or early probabilistic refresh with its cost",
+    "TTL jitter and/or warm-up for synchronised expiry"
+   ],
+   "explain": "The common idea is to make sure one request, not thousands, pays for a refill."
+  }
+ ]
+}

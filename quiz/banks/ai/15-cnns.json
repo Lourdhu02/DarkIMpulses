@@ -1,0 +1,401 @@
+{
+  "track": "ai",
+  "phase": "Phase 2 · Deep learning core",
+  "order": 15,
+  "title": "CNNs: output sizes, receptive fields, parameter counts",
+  "est_hours": 8,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p2-cnn-01",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `conv_out(n, k, s=1, p=0, d=1)` returning the output length along one spatial axis of a convolution or pooling layer with input length `n`, kernel `k`, stride `s`, padding `p` on each side and dilation `d`, using PyTorch's (floor) convention. Raise `ValueError` if the output would be smaller than 1.",
+      "starter": "def conv_out(n, k, s=1, p=0, d=1):\n    pass\n",
+      "solution": "def conv_out(n, k, s=1, p=0, d=1):\n    size = (n + 2 * p - d * (k - 1) - 1) // s + 1\n    if size < 1:\n        raise ValueError(\"kernel larger than padded input\")\n    return size\n",
+      "setup": "def _raises(*a):\n    try:\n        conv_out(*a)\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "conv_out(32, 5)",
+          "expected": 28
+        },
+        {
+          "expr": "conv_out(224, 7, 2, 3)",
+          "expected": 112
+        },
+        {
+          "expr": "conv_out(7, 3, 2, 1)",
+          "expected": 4
+        },
+        {
+          "expr": "conv_out(15, 2, 2)",
+          "expected": 7
+        },
+        {
+          "expr": "conv_out(32, 3, 1, 2, 2)",
+          "expected": 32
+        },
+        {
+          "expr": "conv_out(5, 5)",
+          "expected": 1
+        },
+        {
+          "expr": "[_raises(4, 5), _raises(4, 5, 1, 1)]",
+          "expected": [
+            true,
+            false
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "out = floor((n + 2p − d(k − 1) − 1) / s) + 1. Dilation spreads the kernel to an effective size d(k − 1) + 1. The floor drops any final position where the window would hang over the end, which is why 15 with a 2 × 2 pool gives 7."
+    },
+    {
+      "id": "ai-p2-cnn-02",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `conv2d(x, w, stride=1, padding=0, bias=0.0)` for one input channel and one kernel on nested lists, computing cross-correlation as PyTorch's `conv2d` does (no kernel flip). `x` is H × W, `w` is kH × kW (not necessarily square). Zero-pad by `padding` on every side; output size follows the floor rule. Return the output as a list of rows.",
+      "starter": "def conv2d(x, w, stride=1, padding=0, bias=0.0):\n    pass\n",
+      "solution": "def conv2d(x, w, stride=1, padding=0, bias=0.0):\n    h, wd = len(x), len(x[0])\n    kh, kw = len(w), len(w[0])\n    xp = [[0.0] * (wd + 2 * padding) for _ in range(h + 2 * padding)]\n    for i in range(h):\n        for j in range(wd):\n            xp[i + padding][j + padding] = x[i][j]\n    oh = (h + 2 * padding - kh) // stride + 1\n    ow = (wd + 2 * padding - kw) // stride + 1\n    out = []\n    for i in range(oh):\n        row = []\n        for j in range(ow):\n            acc = bias\n            for a in range(kh):\n                for b in range(kw):\n                    acc += w[a][b] * xp[i * stride + a][j * stride + b]\n            row.append(acc)\n        out.append(row)\n    return out\n",
+      "setup": "X4 = [[1.0, 2.0, 0.0, -1.0], [3.0, 1.0, 2.0, 0.0], [0.0, -2.0, 1.0, 4.0], [2.0, 1.0, 0.0, 1.0]]\nX5 = [[float(5 * i + j) for j in range(5)] for i in range(5)]\nEDGE = [[1.0, 0.0, -1.0], [2.0, 0.0, -2.0], [1.0, 0.0, -1.0]]\nASYM = [[1.0, 2.0], [0.0, -1.0]]\n",
+      "tests": [
+        {
+          "expr": "conv2d(X4, EDGE)",
+          "expected": [
+            [
+              2.0,
+              -1.0
+            ],
+            [
+              1.0,
+              -11.0
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "conv2d(X4, EDGE, padding=1)",
+          "expected": [
+            [
+              -5.0,
+              3.0,
+              7.0,
+              2.0
+            ],
+            [
+              -2.0,
+              2.0,
+              -1.0,
+              5.0
+            ],
+            [
+              2.0,
+              1.0,
+              -11.0,
+              4.0
+            ],
+            [
+              0.0,
+              3.0,
+              -6.0,
+              1.0
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "conv2d(X5, EDGE, stride=2)",
+          "expected": [
+            [
+              -8.0,
+              -8.0
+            ],
+            [
+              -8.0,
+              -8.0
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "conv2d(X5, ASYM, stride=2, padding=1, bias=0.5)",
+          "expected": [
+            [
+              0.5,
+              -1.5,
+              -3.5
+            ],
+            [
+              0.5,
+              8.5,
+              12.5
+            ],
+            [
+              10.5,
+              28.5,
+              32.5
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "conv2d(X4, [[1.0, -1.0, 2.0]])",
+          "expected": [
+            [
+              -1.0,
+              0.0
+            ],
+            [
+              6.0,
+              -1.0
+            ],
+            [
+              4.0,
+              5.0
+            ],
+            [
+              1.0,
+              3.0
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "conv2d([[2.0]], [[3.0]], padding=0, bias=-1.0)",
+          "expected": [
+            [
+              5.0
+            ]
+          ],
+          "tol": 1e-12
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Output (i, j) is the sum over the window starting at row i·stride and column j·stride of the padded input, weighted elementwise by the kernel. Deep-learning 'convolution' does not flip the kernel; with learned kernels the flip would only relabel the weights. The non-square kernel test catches mixed-up kH and kW. These values match `torch.nn.functional.conv2d`."
+    },
+    {
+      "id": "ai-p2-cnn-03",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `receptive_field(layers)` where `layers` is a list of `(kernel, stride)` pairs for a stack of convolution or pooling layers, first layer first, all without dilation. Return the side length of the input region that one output unit of the last layer depends on.",
+      "starter": "def receptive_field(layers):\n    pass\n",
+      "solution": "def receptive_field(layers):\n    r, jump = 1, 1\n    for k, s in layers:\n        r += (k - 1) * jump\n        jump *= s\n    return r\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "receptive_field([(3, 1), (3, 1), (3, 1)])",
+          "expected": 7
+        },
+        {
+          "expr": "receptive_field([(3, 1), (3, 2), (3, 1), (3, 2), (3, 1)])",
+          "expected": 21
+        },
+        {
+          "expr": "receptive_field([(7, 2), (3, 2), (3, 1), (3, 1)])",
+          "expected": 27
+        },
+        {
+          "expr": "receptive_field([])",
+          "expected": 1
+        },
+        {
+          "expr": "receptive_field([(2, 2), (2, 2), (2, 2)])",
+          "expected": 8
+        },
+        {
+          "expr": "receptive_field([(1, 1), (5, 1)])",
+          "expected": 5
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Each layer adds (k − 1) times the current jump, the distance in input pixels between adjacent units of that layer; strides multiply the jump. Three 3 × 3 stride-1 convolutions see 7 × 7, and a stride early in the stack makes every later kernel cover more of the input."
+    },
+    {
+      "id": "ai-p2-cnn-04",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A 32 × 32 input goes through a 5 × 5 convolution with stride 1 and no padding. What is the output height?",
+      "match": "number",
+      "accept": [
+        28
+      ],
+      "tol": 0,
+      "explain": "32 − 5 + 1 = 28. 'Valid' convolution loses k − 1 pixels per axis; padding (k − 1)/2 = 2 would keep 32."
+    },
+    {
+      "id": "ai-p2-cnn-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A 224 × 224 image goes through a 7 × 7 convolution with stride 2 and padding 3 (the ResNet stem). What is the output height?",
+      "match": "number",
+      "accept": [
+        112
+      ],
+      "tol": 0,
+      "explain": "floor((224 + 6 − 7) / 2) + 1 = floor(223 / 2) + 1 = 112. Padding (k − 1)/2 with stride 2 halves the size, rounding up for odd inputs."
+    },
+    {
+      "id": "ai-p2-cnn-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A 7 × 7 feature map goes through a 3 × 3 convolution with stride 2 and padding 1. What is the output height?",
+      "match": "number",
+      "accept": [
+        4
+      ],
+      "tol": 0,
+      "explain": "floor((7 + 2 − 3) / 2) + 1 = 3 + 1 = 4, that is ceil(7 / 2). Expecting exactly half (3.5) is the usual slip."
+    },
+    {
+      "id": "ai-p2-cnn-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "How many learnable parameters does `nn.Conv2d(64, 128, kernel_size=3)` have (bias on, the default)?",
+      "match": "number",
+      "accept": [
+        73856
+      ],
+      "tol": 0,
+      "explain": "Weight shape (128, 64, 3, 3) = 73 728 values, plus one bias per output channel: 73 856. The count does not depend on the image size; that is weight sharing."
+    },
+    {
+      "id": "ai-p2-cnn-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A depthwise-separable block replaces a 3 × 3 convolution from 64 to 128 channels: `nn.Conv2d(64, 64, 3, groups=64)` followed by `nn.Conv2d(64, 128, 1)`, both with bias. How many parameters does the block have?",
+      "match": "number",
+      "accept": [
+        8960
+      ],
+      "tol": 0,
+      "explain": "Depthwise: one 3 × 3 filter per channel, weight (64, 1, 3, 3) = 576, plus 64 biases = 640. Pointwise: 64 · 128 + 128 = 8 320. Total 8 960, about 8 times fewer than the 73 856 of the full convolution."
+    },
+    {
+      "id": "ai-p2-cnn-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Three stacked 3 × 3 convolutions (C channels in and out, stride 1, no bias) versus one 7 × 7 convolution (C to C). Which is right?",
+      "options": [
+        "Same 7 × 7 receptive field; 27C² parameters versus 49C²; and two extra non-linearities in between",
+        "The stack has a 9 × 9 receptive field and 27C² parameters",
+        "Same receptive field and the same number of parameters",
+        "The stack has a 7 × 7 receptive field but more parameters, 81C²"
+      ],
+      "answer": 0,
+      "explain": "The receptive field grows by 2 per 3 × 3 layer: 3, 5, 7. Each layer has 9C² weights, so 27C² against 49C². This argument from the VGG paper is why small kernels stacked deep replaced large ones."
+    },
+    {
+      "id": "ai-p2-cnn-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the output shape?\n\n```python\nconv = torch.nn.Conv2d(3, 16, kernel_size=3, stride=2, padding=1)\nconv(torch.randn(8, 3, 32, 32)).shape\n```",
+      "options": [
+        "torch.Size([8, 16, 16, 16])",
+        "torch.Size([8, 16, 15, 15])",
+        "torch.Size([8, 16, 32, 32])",
+        "torch.Size([8, 3, 16, 16])"
+      ],
+      "answer": 0,
+      "explain": "Batch stays 8, channels become out_channels = 16, and each spatial side is floor((32 + 2 − 3) / 2) + 1 = 16."
+    },
+    {
+      "id": "ai-p2-cnn-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the output shape?\n\n```python\npool = torch.nn.MaxPool2d(2)\npool(torch.randn(8, 16, 15, 15)).shape\n```",
+      "options": [
+        "torch.Size([8, 16, 7, 7])",
+        "torch.Size([8, 16, 8, 8])",
+        "torch.Size([8, 8, 7, 7])",
+        "It raises an error because 15 is odd"
+      ],
+      "answer": 0,
+      "explain": "The stride defaults to the kernel size, and `ceil_mode=False` by default, so floor((15 − 2) / 2) + 1 = 7. The last row and column are dropped. With `ceil_mode=True` it would be 8."
+    },
+    {
+      "id": "ai-p2-cnn-12",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which property does a convolution layer have by itself, and which comes from pooling?",
+      "options": [
+        "Convolution is translation-equivariant (shifting the input shifts the feature map); pooling adds a small amount of translation invariance",
+        "Convolution is translation-invariant; pooling makes it equivariant",
+        "Convolution is rotation-equivariant; pooling adds scale invariance",
+        "Both are fully translation-invariant"
+      ],
+      "answer": 0,
+      "explain": "The same filter is applied at every position, so a shifted input gives a shifted output (up to border effects and stride). Taking the maximum over a window makes the output unchanged by shifts smaller than the window. Global pooling at the end makes the classifier's input invariant to position."
+    },
+    {
+      "id": "ai-p2-cnn-13",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "A 3 × 3 convolution maps 64 channels to 64 channels and produces a 56 × 56 output map (batch 1). How many multiply-accumulate operations does it perform, in millions? Give 1 decimal.",
+      "match": "number",
+      "accept": [
+        115.605504
+      ],
+      "tol": 0.1,
+      "explain": "Each output value needs C_in · k · k = 576 MACs, and there are 56 · 56 · 64 = 200 704 output values: about 115.6 million. Parameters are only 36 864 (no bias): convolutions are compute-heavy and parameter-light, the reverse of fully connected layers."
+    },
+    {
+      "id": "ai-p2-cnn-14",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`torch.nn.functional.conv2d` computes a cross-correlation (the kernel is not flipped). Why does this not matter for learning?",
+      "options": [
+        "The kernels are learned, so the network simply learns the flipped kernel; the set of functions it can represent is the same",
+        "Cross-correlation and convolution give identical outputs for every kernel",
+        "PyTorch flips the kernel during the backward pass to compensate",
+        "It does matter: pretrained weights cannot be used in other frameworks"
+      ],
+      "answer": 0,
+      "explain": "Convolution with k equals cross-correlation with k rotated 180 degrees. For a fixed kernel such as a Sobel filter the outputs differ in sign or orientation; for learned weights the difference is a relabelling of parameters."
+    },
+    {
+      "id": "ai-p2-cnn-15",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Five layers, all 3 × 3, with strides 1, 2, 1, 2, 1 (in that order, no dilation). What is the receptive field of one unit of the last layer, in input pixels per side?",
+      "match": "number",
+      "accept": [
+        21
+      ],
+      "tol": 0,
+      "explain": "Track the jump j (input pixels between adjacent units) and add (k − 1)·j per layer: 1 + 2·1 = 3; + 2·1 = 5 (jump becomes 2); + 2·2 = 9; + 2·2 = 13 (jump 4); + 2·4 = 21. Ignoring the strides gives 11."
+    },
+    {
+      "id": "ai-p2-cnn-16",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the shape of `F.unfold(x, kernel_size=3)` for `x` of shape (1, 3, 5, 5)?",
+      "options": [
+        "torch.Size([1, 27, 9])",
+        "torch.Size([1, 9, 27])",
+        "torch.Size([1, 3, 9, 9])",
+        "torch.Size([1, 27, 25])"
+      ],
+      "answer": 0,
+      "explain": "Each column is one flattened patch of C · kH · kW = 3 · 9 = 27 values, and there are L = 3 · 3 = 9 patch positions (5 − 3 + 1 per axis). A convolution is then the (C_out, 27) weight matrix times this (27, 9) matrix, reshaped to (C_out, 3, 3)."
+    },
+    {
+      "id": "ai-p2-cnn-17",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain how a 2-D convolution can be computed as a single matrix multiplication with im2col: the shapes involved for input (N, C_in, H, W), weight (C_out, C_in, kH, kW) and output size H_out × W_out, how the output is recovered, and the cost of doing it this way.",
+      "model_answer": "im2col copies every receptive-field patch of the (padded) input into a column. For each of the L = H_out · W_out output positions, the patch has C_in · kH · kW values, so the unfolded input has shape (N, C_in·kH·kW, L), the layout of F.unfold. The weight is reshaped to (C_out, C_in·kH·kW), one flattened filter per row. Then output = W_flat @ cols gives (N, C_out, L), plus the bias broadcast over L, and a reshape to (N, C_out, H_out, W_out) recovers the feature map, with H_out = floor((H + 2p − kH)/s) + 1 and similarly for W. The benefit is that the whole convolution becomes one large, dense matrix multiply, which BLAS libraries and GPUs run near peak speed, instead of many small loops. The cost is memory: each input value is copied into up to kH · kW columns (for stride 1), so the unfolded tensor is about kH·kW times larger than the input, for example 9 times for a 3 × 3 kernel. The backward pass is the same idea in reverse: the gradient with respect to the columns is W_flatᵀ @ dOut, and col2im adds overlapping contributions back into the input gradient.",
+      "rubric": [
+        "The unfolded input has shape (N, C_in·kH·kW, H_out·W_out), one column per output position",
+        "The weight is reshaped to (C_out, C_in·kH·kW) and multiplied with the columns",
+        "The result (N, C_out, L) plus bias is reshaped to (N, C_out, H_out, W_out), with the floor formula for sizes",
+        "The gain is one large dense matmul that hardware runs efficiently",
+        "The cost is memory duplication of about kH·kW times the input",
+        "Mentions the backward pass (col2im summing overlaps) or the link to F.unfold"
+      ],
+      "explain": "Convolution is a matrix multiply in disguise: im2col trades memory for the ability to use the fastest kernel available."
+    }
+  ]
+}

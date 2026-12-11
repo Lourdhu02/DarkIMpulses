@@ -1,0 +1,363 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 1: Foundations, fast review",
+  "order": 1,
+  "title": "Select, filter, sort and NULL",
+  "est_hours": 4,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-sel-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Table `t(x int)` holds the rows `1`, `NULL`, `NULL`. What does `SELECT count(*) FROM t WHERE x = NULL;` return?",
+      "options": [
+        "`0`",
+        "`2`",
+        "`3`",
+        "An error: `NULL` cannot be compared"
+      ],
+      "answer": 0,
+      "explain": "Any comparison with `NULL` yields `NULL` (unknown), and `WHERE` keeps only rows where the condition is true. Use `x IS NULL`."
+    },
+    {
+      "id": "pg-sel-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "```sql\n-- t(a): 1, 2, 3\n-- s(b): 1, NULL\nSELECT count(*) FROM t WHERE a NOT IN (SELECT b FROM s);\n```\nWhat number does this return?",
+      "match": "number",
+      "accept": [
+        0
+      ],
+      "explain": "`a NOT IN (1, NULL)` means `a <> 1 AND a <> NULL`. The second part is unknown for every row, so no row qualifies. `NOT EXISTS` returns 2 here."
+    },
+    {
+      "id": "pg-sel-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`scores(name, score)` has some `NULL` scores. In PostgreSQL, where do the `NULL` rows appear in `ORDER BY score DESC`?",
+      "options": [
+        "First",
+        "Last",
+        "In random positions",
+        "They are left out"
+      ],
+      "answer": 0,
+      "explain": "PostgreSQL treats `NULL` as larger than every value: last in ascending order, first in descending order. Write `ORDER BY score DESC NULLS LAST` to change it."
+    },
+    {
+      "id": "pg-sel-04",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does `SELECT coalesce(NULL, NULL, 3, 4);` return?",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "`coalesce` returns its first non-null argument."
+    },
+    {
+      "id": "pg-sel-05",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`SELECT DISTINCT city, country FROM addresses;` removes duplicates of what?",
+      "options": [
+        "Of the whole `(city, country)` pair",
+        "Of `city` only",
+        "Of `country` only",
+        "Of the first column, then of the second separately"
+      ],
+      "answer": 0,
+      "explain": "`DISTINCT` applies to the entire selected row. PostgreSQL's `DISTINCT ON (expr)` is the tool for one row per value of a chosen expression."
+    },
+    {
+      "id": "pg-sel-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A page of results is fetched with `SELECT * FROM films LIMIT 10 OFFSET 20;` and no `ORDER BY`. What is wrong?",
+      "options": [
+        "Row order is not guaranteed, so pages can overlap or skip rows between calls",
+        "`OFFSET` must come before `LIMIT`",
+        "`LIMIT` without `ORDER BY` is a syntax error",
+        "Nothing: rows come back in insertion order"
+      ],
+      "answer": 0,
+      "explain": "Without `ORDER BY` the order depends on the plan and on physical layout, which can change (for example after updates or with synchronized seq scans). Always paginate over a unique ordering."
+    },
+    {
+      "id": "pg-sel-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does `SELECT price * qty AS total FROM items WHERE total > 100;` fail, while `... ORDER BY total` works?",
+      "options": [
+        "`WHERE` is evaluated before the `SELECT` list, so the alias does not exist yet; `ORDER BY` runs after it",
+        "Aliases can never be referenced anywhere",
+        "`total` is a reserved word",
+        "Arithmetic is not allowed in `WHERE`"
+      ],
+      "answer": 0,
+      "explain": "The logical order is `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `SELECT`, `ORDER BY`, `LIMIT`. Repeat the expression in `WHERE` or wrap the query in a subquery."
+    },
+    {
+      "id": "pg-sel-08",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is the value of `NULL = NULL` in SQL? One word.",
+      "match": "exact",
+      "accept": [
+        "NULL",
+        "unknown"
+      ],
+      "explain": "Comparing two unknowns gives unknown, shown as `NULL`. `NULL IS NOT DISTINCT FROM NULL` is the null-safe equality and gives `true`."
+    },
+    {
+      "id": "pg-sel-09",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "`t(x)` holds `3`, `7` and `NULL`. How many rows does this return?\n\n```sql\nSELECT * FROM t WHERE x > 5 OR NOT (x > 5);\n```",
+      "match": "number",
+      "accept": [
+        2
+      ],
+      "explain": "For the `NULL` row both `x > 5` and `NOT (x > 5)` are unknown, and `unknown OR unknown` is unknown. A predicate and its negation do not cover all rows when `NULL`s are present."
+    },
+    {
+      "id": "pg-sel-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which condition is true for every row where `a` and `b` hold the same value, **including** when both are `NULL`?",
+      "options": [
+        "`a IS NOT DISTINCT FROM b`",
+        "`a = b`",
+        "`a = b OR a IS NULL`",
+        "`coalesce(a, b) = coalesce(b, a)`"
+      ],
+      "answer": 0,
+      "explain": "`IS [NOT] DISTINCT FROM` treats `NULL` as a comparable value. The last option is also true when only one side is `NULL`."
+    },
+    {
+      "id": "pg-sel-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "In PostgreSQL, which expression is true?",
+      "options": [
+        "`'Paris' ILIKE 'p%'`",
+        "`'Paris' LIKE 'p%'`",
+        "`'Paris' LIKE 'P_'`",
+        "`'Paris' = 'paris'`"
+      ],
+      "answer": 0,
+      "explain": "`LIKE` is case-sensitive, `ILIKE` (a PostgreSQL extension) is not. `_` matches exactly one character and `%` any run, so `'P_'` matches only two-letter strings."
+    },
+    {
+      "id": "pg-sel-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`created_at` is a `timestamp`. Which filter returns every row from January 2026, including the evening of the 31st?",
+      "options": [
+        "`created_at >= '2026-01-01' AND created_at < '2026-02-01'`",
+        "`created_at BETWEEN '2026-01-01' AND '2026-01-31'`",
+        "`created_at::date BETWEEN '2026-01-01' AND '2026-01-30'`",
+        "`created_at > '2025-12-31' AND created_at <= '2026-01-31'`"
+      ],
+      "answer": 0,
+      "explain": "`'2026-01-31'` means midnight at the start of the 31st, so `BETWEEN` (inclusive) and `<=` lose almost the whole last day. A half-open range is exact and can use an index on `created_at`."
+    },
+    {
+      "id": "pg-sel-13",
+      "type": "code",
+      "difficulty": 1,
+      "prompt": "Return the `name` of every customer whose `city` is exactly `'Paris'` or who has no city at all, ordered by `name`.\n\n```sql\nCREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\nINSERT INTO customers VALUES\n  (1, 'Ana',   'Paris',  NULL,       'ana@x.io'),\n  (2, 'Bo',    NULL,     '555-0102', NULL),\n  (3, 'Chen',  'Lyon',   NULL,       NULL),\n  (4, 'Dara',  'Paris',  '555-0104', 'dara@x.io'),\n  (5, 'Eli',   'paris',  NULL,       'eli@x.io');\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT name FROM customers WHERE city = 'Paris' OR city IS NULL ORDER BY name\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\\nINSERT INTO customers VALUES\\n  (1, 'Ana',   'Paris',  NULL,       'ana@x.io'),\\n  (2, 'Bo',    NULL,     '555-0102', NULL),\\n  (3, 'Chen',  'Lyon',   NULL,       NULL),\\n  (4, 'Dara',  'Paris',  '555-0104', 'dara@x.io'),\\n  (5, 'Eli',   'paris',  NULL,       'eli@x.io');\\n\", 'nulls': \"CREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\\nINSERT INTO customers VALUES (1, 'Zed', NULL, NULL, NULL), (2, 'Amy', NULL, NULL, 'amy@x.io');\\n\", 'none': \"CREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\\nINSERT INTO customers VALUES (1, 'Kai', 'Rome', '1', '2');\\n\", 'empty': 'CREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "Ana"
+            ],
+            [
+              "Bo"
+            ],
+            [
+              "Dara"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'nulls')",
+          "expected": [
+            [
+              "Amy"
+            ],
+            [
+              "Zed"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'none')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`city = 'Paris'` alone drops the `NULL` rows, so they need their own `IS NULL` test. The comparison is case-sensitive, so `'paris'` is not included."
+    },
+    {
+      "id": "pg-sel-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return `name` and `price` of the three most expensive products that are **not** discontinued. Break price ties by `name` ascending.\n\n```sql\nCREATE TABLE products (id int PRIMARY KEY, name text, price int, discontinued boolean);\nINSERT INTO products VALUES\n  (1, 'lamp',  40, FALSE),\n  (2, 'desk', 250, FALSE),\n  (3, 'chair', 120, TRUE),\n  (4, 'shelf', 120, FALSE),\n  (5, 'rug',   120, FALSE),\n  (6, 'sofa',  900, TRUE);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT name, price FROM products WHERE NOT discontinued ORDER BY price DESC, name LIMIT 3\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE products (id int PRIMARY KEY, name text, price int, discontinued boolean);\\nINSERT INTO products VALUES\\n  (1, 'lamp',  40, FALSE),\\n  (2, 'desk', 250, FALSE),\\n  (3, 'chair', 120, TRUE),\\n  (4, 'shelf', 120, FALSE),\\n  (5, 'rug',   120, FALSE),\\n  (6, 'sofa',  900, TRUE);\\n\", 'few': \"CREATE TABLE products (id int PRIMARY KEY, name text, price int, discontinued boolean);\\nINSERT INTO products VALUES (1, 'pen', 2, FALSE), (2, 'ink', 5, TRUE);\\n\", 'ties': \"CREATE TABLE products (id int PRIMARY KEY, name text, price int, discontinued boolean);\\nINSERT INTO products VALUES (1, 'd', 10, FALSE), (2, 'c', 10, FALSE), (3, 'b', 10, FALSE), (4, 'a', 10, FALSE);\\n\", 'empty': 'CREATE TABLE products (id int PRIMARY KEY, name text, price int, discontinued boolean);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "desk",
+              250
+            ],
+            [
+              "rug",
+              120
+            ],
+            [
+              "shelf",
+              120
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'few')",
+          "expected": [
+            [
+              "pen",
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'ties')",
+          "expected": [
+            [
+              "a",
+              10
+            ],
+            [
+              "b",
+              10
+            ],
+            [
+              "c",
+              10
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Filter first, then sort by the main key with a tie-breaker so `LIMIT` cuts at a deterministic place."
+    },
+    {
+      "id": "pg-sel-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "For each customer return `id`, `name` and `contact`: the phone if there is one, otherwise the email, otherwise the text `'none'`. Order by `id`.\n\n```sql\nCREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\nINSERT INTO customers VALUES\n  (1, 'Ana',   'Paris',  NULL,       'ana@x.io'),\n  (2, 'Bo',    NULL,     '555-0102', NULL),\n  (3, 'Chen',  'Lyon',   NULL,       NULL),\n  (4, 'Dara',  'Paris',  '555-0104', 'dara@x.io'),\n  (5, 'Eli',   'paris',  NULL,       'eli@x.io');\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT id, name, coalesce(phone, email, 'none') AS contact FROM customers ORDER BY id\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\\nINSERT INTO customers VALUES\\n  (1, 'Ana',   'Paris',  NULL,       'ana@x.io'),\\n  (2, 'Bo',    NULL,     '555-0102', NULL),\\n  (3, 'Chen',  'Lyon',   NULL,       NULL),\\n  (4, 'Dara',  'Paris',  '555-0104', 'dara@x.io'),\\n  (5, 'Eli',   'paris',  NULL,       'eli@x.io');\\n\", 'nulls': \"CREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\\nINSERT INTO customers VALUES (1, 'Zed', NULL, NULL, NULL), (2, 'Amy', NULL, NULL, 'amy@x.io');\\n\", 'none': \"CREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\\nINSERT INTO customers VALUES (1, 'Kai', 'Rome', '1', '2');\\n\", 'empty': 'CREATE TABLE customers (id int PRIMARY KEY, name text, city text, phone text, email text);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              1,
+              "Ana",
+              "ana@x.io"
+            ],
+            [
+              2,
+              "Bo",
+              "555-0102"
+            ],
+            [
+              3,
+              "Chen",
+              "none"
+            ],
+            [
+              4,
+              "Dara",
+              "555-0104"
+            ],
+            [
+              5,
+              "Eli",
+              "eli@x.io"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'nulls')",
+          "expected": [
+            [
+              1,
+              "Zed",
+              "none"
+            ],
+            [
+              2,
+              "Amy",
+              "amy@x.io"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'none')",
+          "expected": [
+            [
+              1,
+              "Kai",
+              "1"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`coalesce` takes any number of arguments and returns the first that is not `NULL`, which expresses a fallback chain in one call."
+    },
+    {
+      "id": "pg-sel-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "\"Find customers who never placed an order\" was written as `WHERE id NOT IN (SELECT customer_id FROM orders)` and returns no rows, although such customers exist. Explain why and give a correct query.",
+      "model_answer": "`orders.customer_id` contains at least one `NULL`. `x NOT IN (list)` expands to `x <> v1 AND x <> v2 AND ...`; a comparison with `NULL` is unknown, so the whole condition is never true and every row is filtered out. Use `NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)`, which only asks whether a matching row exists and ignores `NULL`s, or an anti-join `LEFT JOIN orders o ON o.customer_id = c.id WHERE o.customer_id IS NULL`. `NOT EXISTS` is also planned as an efficient anti-join.",
+      "rubric": [
+        "The subquery returns at least one `NULL`",
+        "`NOT IN` expands to `<>` comparisons joined by `AND`",
+        "Comparison with `NULL` is unknown, so no row passes",
+        "Fix: `NOT EXISTS` with a correlated subquery",
+        "Alternative: `LEFT JOIN ... WHERE right.key IS NULL`"
+      ],
+      "explain": "Default to `NOT EXISTS` for anti-joins."
+    }
+  ]
+}

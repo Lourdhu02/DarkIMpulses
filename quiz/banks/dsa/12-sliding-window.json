@@ -1,0 +1,421 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 12,
+ "title": "Sliding window",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-sw-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "You want the longest stretch of a list whose sum is at most `k`, using a window that grows\non the right and shrinks from the left while the sum is above `k`. This is only correct under\none condition. Which?",
+   "options": [
+    "Every value is non-negative",
+    "The list is sorted",
+    "The list has no duplicates",
+    "`k` is positive"
+   ],
+   "answer": 0,
+   "explain": "Shrinking is safe only if removing items can never raise the sum, and adding items can never lower it. With negative values a window that is too big now may become valid after adding more items, so the left edge cannot be moved past positions for good. Sortedness and duplicates do not matter."
+  },
+  {
+   "id": "dsa-sw-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A variable-size window over `n` items has an outer loop that moves the right edge and an inner\n`while` loop that moves the left edge. Each edge only moves forward. What is the total time,\nassuming O(1) work per move? Answer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Each edge moves at most n times in total over the whole run, so the inner loop runs at most n times altogether, not n times per outer step. 2n moves is O(n)."
+  },
+  {
+   "id": "dsa-sw-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "To find the best total over any `k` consecutive items of a list of `n` items, a program calls\n`sum(nums[i:i + k])` for every start `i`. What is its time? Answer in Big-O notation using `n`\nand `k`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*(n\\s*[\\*·×]?\\s*k|k\\s*[\\*·×]?\\s*n)\\s*\\)",
+    "O\\(\\s*\\(\\s*n\\s*-\\s*k\\s*(\\+\\s*1\\s*)?\\)\\s*[\\*·×]?\\s*k\\s*\\)"
+   ],
+   "explain": "There are n - k + 1 windows and each slice and sum costs O(k): O(n·k). Keeping a running total, adding the item that enters and subtracting the one that leaves, makes each step O(1) and the whole scan O(n)."
+  },
+  {
+   "id": "dsa-sw-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This should return the length of the longest stretch with no repeated character.\n\n```python\ndef longest(s):\n    last = {}\n    left = best = 0\n    for right, c in enumerate(s):\n        if c in last:\n            left = last[c] + 1\n        last[c] = right\n        best = max(best, right - left + 1)\n    return best\n```\n\nWhat does `longest(\"abba\")` return, and what is the bug?",
+   "options": [
+    "3: `left` can jump backwards to an old position; it should be `left = max(left, last[c] + 1)`",
+    "2: the function is correct",
+    "4: `last` is never cleared when the window shrinks",
+    "1: `best` is computed before `last[c]` is updated"
+   ],
+   "answer": 0,
+   "explain": "At the final 'a', `last['a']` is 0, so `left` is set to 1, behind its current value 2. The window 'bba' is then counted as length 3. A stale entry in `last` that lies before `left` must be ignored, which `max(left, last[c] + 1)` does."
+  },
+  {
+   "id": "dsa-sw-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "All values are positive integers. You need the length of the shortest stretch whose sum is at\nleast `target`. Which approach gives O(n) time?",
+   "options": [
+    "A window that grows on the right and, while the sum is at least `target`, records the length and shrinks from the left",
+    "Two pointers starting at both ends, moving the one at the smaller value",
+    "Sorting the list and taking the largest values until the sum reaches `target`",
+    "A dict from prefix sum to index, looking up `prefix - target`"
+   ],
+   "answer": 0,
+   "explain": "With positive values, growing the window only increases the sum and shrinking only decreases it, so each edge moves forward at most n times. Sorting breaks contiguity; the prefix-sum dict finds sums exactly equal to a value, not at least it; end-to-end pointers do not describe a contiguous stretch."
+  },
+  {
+   "id": "dsa-sw-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Count the stretches of a list whose sum is exactly `k`. The list may contain negative numbers.\nWhich approach is correct and O(n)?",
+   "options": [
+    "Running prefix sum with a dict counting how often each prefix sum has been seen",
+    "A variable window that shrinks while the sum is above `k`",
+    "A fixed window of size `k`",
+    "Sort the list, then two pointers"
+   ],
+   "answer": 0,
+   "explain": "Negative numbers break the window: a sum above k can come back down by adding items, so no left position can be discarded. A stretch (i, j] sums to k exactly when prefix[j] - prefix[i] = k, so counting earlier prefix sums equal to prefix[j] - k gives the answer in one pass."
+  },
+  {
+   "id": "dsa-sw-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "For the maximum of every window of size `k`, an O(n) method keeps a deque. What does the deque\nhold just after processing position `i`?",
+   "options": [
+    "Indices inside the current window whose values decrease from front to back; the front is the maximum",
+    "The `k` most recent values in arrival order",
+    "Indices whose values increase from front to back; the back is the maximum",
+    "All indices seen so far, sorted by value"
+   ],
+   "answer": 0,
+   "explain": "Before pushing i, indices at the back with values not greater than nums[i] are popped: they can never be a maximum again while i is in the window. Indices that fell out of the window are popped from the front. Each index is pushed and popped at most once."
+  },
+  {
+   "id": "dsa-sw-08",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "To find every place where some rearrangement of a 5-letter word appears in a text of length `n`\n(lowercase letters only), you slide a window of length 5 and keep a 26-slot count array for the\nwindow, comparing it with the word's array after each step. What is the time?",
+   "options": [
+    "O(n), since each step is a constant 26-slot comparison plus two count updates",
+    "O(n log n), since the counts must be sorted",
+    "O(n²), since every window is compared with every other window",
+    "O(26ⁿ)"
+   ],
+   "answer": 0,
+   "explain": "The window size is fixed by the word. Moving it changes two counts, and comparing two 26-slot arrays is constant work, so the scan is O(26·n) = O(n). Tracking how many of the 26 slots currently match removes even that constant."
+  },
+  {
+   "id": "dsa-sw-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef f(a, k):\n    s = sum(a[:k])\n    best = s\n    for i in range(k, len(a)):\n        s += a[i] - a[i - k]\n        best = max(best, s)\n    return best\n\nprint(f([2, -1, 3, 5, -4, 1], 3))\n```\n\nWhat is printed?",
+   "options": [
+    "7",
+    "10",
+    "2",
+    "9"
+   ],
+   "answer": 0,
+   "explain": "The windows of size 3 sum to 4, 7, 4 and 2; the best is 7. Item a[i - k] is exactly the one that leaves when a[i] enters. Subtracting a[i - k + 1] instead (an off-by-one) would print 10, and 9 is the best sum over stretches of any length."
+  },
+  {
+   "id": "dsa-sw-10",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "A shop logs its takings for each day in a list. Write `best_run(takings, k)`: the largest total\nover any `k` consecutive days. If `k` is less than 1 or larger than the number of days, return\n`None`. The list can hold 200 000 days and `k` can be large, so do not re-add each window.\n\nExample: `best_run([3, 1, 4, 1, 5], 2)` is `6`.",
+   "starter": "def best_run(takings, k):\n    pass\n",
+   "solution": "def best_run(takings, k):\n    if k < 1 or k > len(takings):\n        return None\n    s = sum(takings[:k])\n    best = s\n    for i in range(k, len(takings)):\n        s += takings[i] - takings[i - k]\n        if s > best:\n            best = s\n    return best\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "best_run([3, 1, 4, 1, 5], 2)",
+     "expected": 6
+    },
+    {
+     "expr": "best_run([3, 1, 4, 1, 5], 5)",
+     "expected": 14
+    },
+    {
+     "expr": "best_run([3, 1, 4], 4)",
+     "expected": null
+    },
+    {
+     "expr": "best_run([], 1)",
+     "expected": null
+    },
+    {
+     "expr": "best_run([5, 6], 0)",
+     "expected": null
+    },
+    {
+     "expr": "best_run([-3, -1, -2], 1)",
+     "expected": -1
+    },
+    {
+     "expr": "best_run([-1, 4, -2, 4, -9], 3)",
+     "expected": 6
+    },
+    {
+     "expr": "best_run(list(range(200000)), 100000)",
+     "expected": 14999950000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep a running total: add the day entering the window and subtract the day leaving it. Each step is O(1), so the scan is O(n) whatever k is. Starting `best` at 0 instead of the first window would be wrong for all-negative takings."
+  },
+  {
+   "id": "dsa-sw-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A playlist is a list of song ids. Write `longest_fresh(songs)`: the length of the longest run of\nconsecutive songs in which no id appears twice. Works for lists and strings. The playlist can\nhold 200 000 songs.\n\nExample: `longest_fresh([4, 7, 4, 2, 9, 7])` is `4` (`[7, 4, 2, 9]` or `[4, 2, 9, 7]`).",
+   "starter": "def longest_fresh(songs):\n    pass\n",
+   "solution": "def longest_fresh(songs):\n    last = {}\n    left = best = 0\n    for right, x in enumerate(songs):\n        if x in last and last[x] >= left:\n            left = last[x] + 1\n        last[x] = right\n        best = max(best, right - left + 1)\n    return best\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "longest_fresh([4, 7, 4, 2, 9, 7])",
+     "expected": 4
+    },
+    {
+     "expr": "longest_fresh([])",
+     "expected": 0
+    },
+    {
+     "expr": "longest_fresh([1])",
+     "expected": 1
+    },
+    {
+     "expr": "longest_fresh([5, 5, 5])",
+     "expected": 1
+    },
+    {
+     "expr": "longest_fresh('abba')",
+     "expected": 2
+    },
+    {
+     "expr": "longest_fresh('tmmzuxt')",
+     "expected": 5
+    },
+    {
+     "expr": "longest_fresh([1, 2, 3, 4])",
+     "expected": 4
+    },
+    {
+     "expr": "longest_fresh(list(range(100000)) * 2)",
+     "expected": 100000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Store the last position of each id. When the new song was last seen inside the window, move the left edge just past that position; an older position outside the window must be ignored, or the left edge would move backwards. Each step is O(1)."
+  },
+  {
+   "id": "dsa-sw-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A water tank must collect at least `target` litres. `flows` lists the positive litres arriving\neach minute. Write `shortest_fill(flows, target)`: the fewest consecutive minutes whose total is\nat least `target`, or `0` if no run reaches it. The list can hold 200 000 entries.\n\nExample: `shortest_fill([2, 3, 1, 2, 4, 3], 7)` is `2` (4 + 3).",
+   "starter": "def shortest_fill(flows, target):\n    pass\n",
+   "solution": "def shortest_fill(flows, target):\n    best = 0\n    s = left = 0\n    for right, x in enumerate(flows):\n        s += x\n        while s >= target:\n            size = right - left + 1\n            if best == 0 or size < best:\n                best = size\n            s -= flows[left]\n            left += 1\n    return best\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "shortest_fill([2, 3, 1, 2, 4, 3], 7)",
+     "expected": 2
+    },
+    {
+     "expr": "shortest_fill([1, 1, 1], 10)",
+     "expected": 0
+    },
+    {
+     "expr": "shortest_fill([], 3)",
+     "expected": 0
+    },
+    {
+     "expr": "shortest_fill([9], 5)",
+     "expected": 1
+    },
+    {
+     "expr": "shortest_fill([1, 4, 4], 4)",
+     "expected": 1
+    },
+    {
+     "expr": "shortest_fill([1, 2, 3, 4, 5], 15)",
+     "expected": 5
+    },
+    {
+     "expr": "shortest_fill([1] * 200000, 150000)",
+     "expected": 150000
+    },
+    {
+     "expr": "shortest_fill([1] * 199999 + [10**6], 10**6)",
+     "expected": 1
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Grow the window until it reaches the target, then shrink it from the left as long as it still does, recording the size each time. Because flows are positive, a window that has reached the target cannot be improved by growing, and one that is short cannot be fixed by shrinking. O(n)."
+  },
+  {
+   "id": "dsa-sw-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `scrambled_starts(text, word)`: a sorted list of every index `i` where `text[i:i + len(word)]`\nis a rearrangement of `word` (same letters, same counts). An empty `word` gives `[]`. The text can\nhold 200 000 characters and the word 1 000.\n\nExample: `scrambled_starts(\"cbaebabacd\", \"abc\")` is `[0, 6]`.",
+   "starter": "def scrambled_starts(text, word):\n    pass\n",
+   "solution": "def scrambled_starts(text, word):\n    m = len(word)\n    if m == 0 or m > len(text):\n        return []\n    need = {}\n    for c in word:\n        need[c] = need.get(c, 0) + 1\n    have = {}\n    for c in text[:m]:\n        have[c] = have.get(c, 0) + 1\n    out = [0] if have == need else []\n    for i in range(m, len(text)):\n        c = text[i]\n        have[c] = have.get(c, 0) + 1\n        old = text[i - m]\n        have[old] -= 1\n        if have[old] == 0:\n            del have[old]\n        if have == need:\n            out.append(i - m + 1)\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "scrambled_starts('cbaebabacd', 'abc')",
+     "expected": [
+      0,
+      6
+     ]
+    },
+    {
+     "expr": "scrambled_starts('abab', 'ab')",
+     "expected": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "scrambled_starts('aaaa', 'aa')",
+     "expected": [
+      0,
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "scrambled_starts('ab', 'abc')",
+     "expected": []
+    },
+    {
+     "expr": "scrambled_starts('abc', '')",
+     "expected": []
+    },
+    {
+     "expr": "scrambled_starts('', 'a')",
+     "expected": []
+    },
+    {
+     "expr": "scrambled_starts('xyz', 'zyx')",
+     "expected": [
+      0
+     ]
+    },
+    {
+     "expr": "len(scrambled_starts('ab' * 100000, 'ab' * 500))",
+     "expected": 199001
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The window has the word's length. Moving it adds one character and removes one, so the counts are updated in O(1); deleting zero counts keeps the dict comparison honest. Re-counting every window from scratch would be O(n·m)."
+  },
+  {
+   "id": "dsa-sw-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `window_peaks(nums, k)`: a list with the maximum of every window of `k` consecutive items,\nin order. Return `[]` if `k` is less than 1 or larger than the list. The list can hold 200 000\nitems and `k` can be 100 000, so `max` of each window is too slow.\n\nExample: `window_peaks([1, 3, -1, -3, 5, 3, 6, 7], 3)` is `[3, 3, 5, 5, 6, 7]`.",
+   "starter": "def window_peaks(nums, k):\n    pass\n",
+   "solution": "from collections import deque\n\ndef window_peaks(nums, k):\n    if k < 1 or k > len(nums):\n        return []\n    dq = deque()\n    out = []\n    for i, x in enumerate(nums):\n        while dq and nums[dq[-1]] <= x:\n            dq.pop()\n        dq.append(i)\n        if dq[0] <= i - k:\n            dq.popleft()\n        if i >= k - 1:\n            out.append(nums[dq[0]])\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "window_peaks([1, 3, -1, -3, 5, 3, 6, 7], 3)",
+     "expected": [
+      3,
+      3,
+      5,
+      5,
+      6,
+      7
+     ]
+    },
+    {
+     "expr": "window_peaks([4, 2], 1)",
+     "expected": [
+      4,
+      2
+     ]
+    },
+    {
+     "expr": "window_peaks([4, 2, 12, 3], 4)",
+     "expected": [
+      12
+     ]
+    },
+    {
+     "expr": "window_peaks([1, 2], 3)",
+     "expected": []
+    },
+    {
+     "expr": "window_peaks([], 1)",
+     "expected": []
+    },
+    {
+     "expr": "window_peaks([7, 7, 7], 2)",
+     "expected": [
+      7,
+      7
+     ]
+    },
+    {
+     "expr": "window_peaks([9, 8, 7, 6, 5], 2)",
+     "expected": [
+      9,
+      8,
+      7,
+      6
+     ]
+    },
+    {
+     "expr": "sum(window_peaks(list(range(200000, 0, -1)), 100000))",
+     "expected": 15000150000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep indices in a deque with decreasing values. A new item pops every smaller-or-equal item from the back, since those can never be a maximum while the new one is in the window; the front is dropped once it leaves the window. Every index enters and leaves once: O(n)."
+  },
+  {
+   "id": "dsa-sw-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "A variable-size window solution has a `while` loop nested inside a `for` loop, yet it is O(n),\nnot O(n²). Explain why, and say what property of the problem makes shrinking from the left safe.",
+   "model_answer": "The for loop moves the right edge n times. The inner while loop moves the left edge, and the left edge only ever moves forward and never passes the right edge, so over the whole run it moves at most n times in total. Total work is at most 2n edge moves, O(n), when each move costs O(1) (a counter or dict update). This is amortised counting: some outer steps do a lot of inner work, but the total is bounded. Shrinking is safe because validity is monotone: if a window is invalid, every larger window with the same left edge is also invalid (or, for minimum-length problems, once a window is valid, growing it cannot make it shorter), so the discarded left positions can never start a better answer.",
+   "rubric": [
+    "The right edge moves n times in total",
+    "The left edge only moves forward, so it also moves at most n times in total, not per outer step",
+    "Total work is about 2n O(1) moves: O(n) by amortised counting",
+    "Shrinking needs a monotone condition, e.g. non-negative values, so discarded left positions can never give a better answer"
+   ],
+   "explain": "The nested loops look quadratic, but the cost is counted per edge move, and each edge crosses the list once."
+  },
+  {
+   "id": "dsa-sw-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain why \"shrink while the sum is above `k`\" fails for \"longest stretch with sum at most\n`k`\" when the list contains negative numbers. Give a small counterexample and describe a method\nthat does work.",
+   "model_answer": "The window method assumes that once a window starting at `left` is too big, every longer window starting there is too big as well, so `left` can be discarded for good. Negative numbers break this: adding an item can lower the sum. Example: nums = [5, -10, 1], k = 0. At right = 0 the sum 5 is above k, so the window drops index 0. But the whole list sums to -4, which is at most 0, so the answer is 3, and the window method can never return it once index 0 was discarded. A working method uses prefix sums: a stretch (i, j] is valid when prefix[j] - prefix[i] <= k, i.e. prefix[i] >= prefix[j] - k. To make it longest we want the smallest i with that property; keeping the running maximum of prefix sums (which is non-decreasing) lets us binary search the first i, giving O(n log n). A monotonic structure can even give O(n).",
+   "rubric": [
+    "The window relies on monotonicity: a sum above k cannot come down by adding items",
+    "Negative values break that, so discarding the left position can lose the answer",
+    "A concrete counterexample where the true answer is missed",
+    "Prefix sums turn the condition into prefix[j] - prefix[i] <= k",
+    "Finding the earliest valid i with a running prefix maximum and binary search (or a monotonic structure) gives O(n log n) or better"
+   ],
+   "explain": "Sliding windows are a consequence of monotonicity, not a general tool for contiguous stretches. When monotonicity fails, prefix sums usually take over."
+  }
+ ]
+}

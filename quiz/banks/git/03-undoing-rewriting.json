@@ -1,0 +1,227 @@
+{
+ "track": "git",
+ "phase": "Phase 2 · Changing history",
+ "order": 3,
+ "title": "Undoing and rewriting: amend, reset, revert, rebase -i, cherry-pick",
+ "est_hours": 5,
+ "plan_ref": "git/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 25,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "git-un-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does `git reset --soft HEAD~1` change?",
+   "options": [
+    "Only the branch pointer: it moves back one commit, and the index and working tree keep the undone commit's changes, staged",
+    "The branch pointer and the index: the changes are kept in the files but unstaged",
+    "The branch pointer, the index and the working tree: the changes are deleted",
+    "Nothing in the repository: it adds a new commit that undoes the last one"
+   ],
+   "answer": 0,
+   "explain": "`--soft` moves the branch (through HEAD) and stops. The index still matches the old tip, so everything from the undone commit shows as staged."
+  },
+  {
+   "id": "git-un-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\necho a > a.txt; git add .; git commit -qm A\necho b > b.txt; git add .; git commit -qm B\ngit reset -q HEAD~1\ngit status --short\n```\n\nWhat does the last command print?",
+   "options": [
+    "`?? b.txt`",
+    "`A  b.txt`",
+    "` M b.txt`",
+    "Nothing"
+   ],
+   "answer": 0,
+   "explain": "The default mode is `--mixed`: the branch and the index go back to A, the files stay. In A's snapshot `b.txt` does not exist, so the file on disk is now untracked, not staged."
+  },
+  {
+   "id": "git-un-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Commit B changed the tracked file `f.txt`. Since then you created `notes.txt` and never added it.\n\n```bash\ngit reset --hard HEAD~1\n```\n\nWhat is the state of the two files?",
+   "options": [
+    "`f.txt` is back to its content before B; `notes.txt` is still there, untracked",
+    "`f.txt` is back to its content before B; `notes.txt` is deleted",
+    "`f.txt` keeps B's content as an unstaged change; `notes.txt` is still there",
+    "Both files are unchanged; only the branch pointer moved"
+   ],
+   "answer": 0,
+   "explain": "`--hard` makes the index and the tracked files match the target commit. Untracked files are not part of any snapshot involved, so reset leaves them alone."
+  },
+  {
+   "id": "git-un-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "History is A, then B (the tip).\n\n```bash\ngit commit --amend -m \"B, reworded\"\n```\n\nWhat does the history look like now?",
+   "options": [
+    "Two commits: A and a new commit with a different hash that replaces B; the old B is reachable only through the reflog",
+    "Two commits: A and B, with the same hash for B and a new message",
+    "Three commits: A, B, and a new commit holding the new message",
+    "Two commits: A and B, plus an annotation object attached to B"
+   ],
+   "answer": 0,
+   "explain": "Commits are immutable, and the message is part of what is hashed. `--amend` writes a new commit with the same parent as the old tip and moves the branch to it."
+  },
+  {
+   "id": "git-un-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\necho a > a.txt; git add .; git commit -qm A\necho b > b.txt; git add .; git commit -qm B\necho c > c.txt; git add .; git commit -qm C\ngit revert --no-edit HEAD~1\ngit log --format=%s\n```\n\nWhat does the last command print, newest first?",
+   "options": [
+    "`Revert \"B\"`, `C`, `B`, `A`",
+    "`C`, `A`",
+    "`Revert \"B\"`, `C`, `A`",
+    "`C`, `Revert \"B\"`, `B`, `A`"
+   ],
+   "answer": 0,
+   "explain": "`revert` does not remove anything. It adds a new commit on top whose patch is the inverse of B, so B stays in the history and `b.txt` is gone from the newest snapshot."
+  },
+  {
+   "id": "git-un-06",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A bad commit is already on the shared `main` branch and teammates have pulled it. Which is the safe way to undo it?",
+   "options": [
+    "`git revert <commit>` and a normal push",
+    "`git reset --hard <commit>~1` and `git push --force`",
+    "`git commit --amend` and `git push --force`",
+    "`git rebase -i` to drop the commit, then `git push --force`"
+   ],
+   "answer": 0,
+   "explain": "Revert adds a commit, so the push is a plain fast-forward and nobody's history is rewritten. The other three replace commits that others already have, which forces everyone to repair their clones."
+  },
+  {
+   "id": "git-un-07",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In a `git rebase -i` todo list, what is the difference between `squash` and `fixup`?",
+   "options": [
+    "Both fold the commit into the one above it; `squash` lets you combine the messages, `fixup` discards this commit's message",
+    "`squash` folds into the commit above, `fixup` folds into the commit below",
+    "`squash` keeps both commits but hides one from the log; `fixup` deletes the commit and its changes",
+    "`squash` works on any commit, `fixup` only on the newest one"
+   ],
+   "answer": 0,
+   "explain": "Both melt the commit's changes into the previous line's commit. They differ only in what happens to the message."
+  },
+  {
+   "id": "git-un-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`release/1.0` points at commit `v1.0`. `main` continues from there with three commits, oldest first: `add feature X` (adds `feature-x.txt`), `fix: off-by-one` (edits `calc.txt`), `add feature Y` (adds `feature-y.txt`).\n\n```bash\ngit switch release/1.0\ngit cherry-pick main~1\n```\n\nWhat is on `release/1.0` now?",
+   "options": [
+    "One new commit with the `calc.txt` fix and its own new hash; neither feature file is present",
+    "The same commit object as `main~1`, shared by both branches",
+    "Two new commits: `add feature X` and the fix, because the fix depends on its parent",
+    "All three commits from `main`, as a fast-forward"
+   ],
+   "answer": 0,
+   "explain": "Cherry-pick applies the change one commit introduced (its diff against its parent) on top of the current branch. The result has a different parent, so it is a new commit with a new hash, and nothing else from `main` comes along."
+  },
+  {
+   "id": "git-un-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "`feature` has commits C and D on top of B. `main` has moved on from B to F.\n\n```bash\ngit switch feature\ngit rebase main\n```\n\nThe rebase finishes without conflicts. Which statement is true?",
+   "options": [
+    "`feature` now points at new commits C' and D' on top of F; the original C and D still exist and can be found through the reflog",
+    "C and D were moved: the same two commit objects now have F as their ancestor",
+    "`main` now points at D', because rebasing merges the work into `main`",
+    "`feature` has a merge commit with parents D and F"
+   ],
+   "answer": 0,
+   "explain": "A commit's hash covers its parent, so a commit cannot be moved, only copied. Rebase replays each change as a new commit and repoints the branch. `main` is not touched, and the old commits stay in the object database until garbage collection prunes them."
+  },
+  {
+   "id": "git-un-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "The last commit, `misc changes`, both fixed `calc.txt` and added `export.txt`. It has not been pushed. Which sequence replaces it with two commits, one per file, with the same final content?",
+   "options": [
+    "`git reset HEAD~1`, then `git add calc.txt` and commit, then `git add export.txt` and commit",
+    "`git reset --hard HEAD~1`, then `git add calc.txt` and commit, then `git add export.txt` and commit",
+    "`git revert HEAD`, then `git add calc.txt` and commit, then `git add export.txt` and commit",
+    "`git commit --amend` twice, naming one file each time"
+   ],
+   "answer": 0,
+   "explain": "A mixed reset moves the branch and the index back but leaves both changes in the working tree, ready to be staged in smaller pieces. `--hard` would delete the work, and `revert` would add an undo commit, not remove the original."
+  },
+  {
+   "id": "git-un-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Write the command that undoes the last commit but keeps all of its changes **staged**.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?reset\\s+--soft\\s+(HEAD|@)(~1?|\\^)"
+   ],
+   "explain": "`git reset --soft HEAD~1` moves only the branch pointer. The index and working tree are untouched."
+  },
+  {
+   "id": "git-un-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Write the command that opens the todo list for rewriting the last 3 commits of the current branch.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?rebase\\s+(-i|--interactive)\\s+(HEAD|@)(~3|\\^\\^\\^)"
+   ],
+   "explain": "`git rebase -i HEAD~3`: the argument is the commit to rebase onto, so the three commits after `HEAD~3` appear in the list, oldest first."
+  },
+  {
+   "id": "git-un-13",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Write the command that copies commit `abc1234` onto the current branch and appends a `(cherry picked from commit ...)` line to the message.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?cherry-pick\\s+-x\\s+abc1234",
+    "(git\\s+)?cherry-pick\\s+abc1234\\s+-x"
+   ],
+   "explain": "`git cherry-pick -x abc1234`. `-x` records the original hash in the new message, which keeps a backported fix traceable."
+  },
+  {
+   "id": "git-un-14",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A rebase stopped on a conflict and you want to give up and put the branch back exactly as it was before the rebase started. Write the command.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?rebase\\s+--abort"
+   ],
+   "explain": "`git rebase --abort` restores the branch, index and working tree to the state before the rebase."
+  },
+  {
+   "id": "git-un-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "For `git reset --soft HEAD~1`, `git reset --mixed HEAD~1` and `git reset --hard HEAD~1`, say which of these three each one changes: the branch pointer, the index, the working tree. Then say where the undone commit's changes end up in each case.",
+   "model_answer": "All three move the current branch (and HEAD with it) back one commit. `--soft` stops there: the index and working tree are untouched, so the undone commit's changes are still staged. `--mixed`, the default, also resets the index to the target commit: the changes remain in the files but are unstaged, and files the undone commit added show as untracked. `--hard` also overwrites the tracked files in the working tree: the changes are gone from all three places, together with any other uncommitted work on tracked files. The commit itself is not deleted by any mode; it stays reachable through the reflog. Only uncommitted work destroyed by `--hard` cannot be brought back that way.",
+   "rubric": [
+    "All three modes move the branch pointer",
+    "`--soft`: index and working tree untouched, changes stay staged",
+    "`--mixed`: index reset too, changes stay in the files but unstaged",
+    "`--hard`: index and working tree reset, changes and other uncommitted edits to tracked files are discarded",
+    "The undone commit still exists and can be found in the reflog"
+   ],
+   "explain": "Think of reset as three steps done in order: move the branch, then reset the index, then reset the files. The mode says after which step it stops."
+  },
+  {
+   "id": "git-un-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "`commit --amend`, `rebase` and `reset` are described as rewriting history. Explain what that means, when it is fine, when it hurts other people, and what to use instead on a shared branch.",
+   "model_answer": "A commit's hash depends on its content, message and parent, so a commit can never be edited in place. Amend, rebase and reset make the branch point at different commits: new copies with new hashes, or an older commit. On commits that exist only in your clone this is harmless and useful for cleaning up before sharing. Once the commits are pushed and others have based work on them, the remote and their clones still hold the old commits. Your branch has diverged from the remote, so pushing needs a force, and everyone else must then repair their branches or risks bringing the old commits back in. On a shared branch, undo with `git revert`, which adds a new commit carrying the inverse change and leaves existing history untouched, so a normal push works.",
+   "rubric": [
+    "Commits are immutable; rewriting means replacing them with new commits (new hashes) or moving the branch off them",
+    "Safe on commits that have not been pushed or on a branch only you use",
+    "After pushing, others hold the old commits: you need a force push and they must repair their clones",
+    "On shared branches use `git revert`, which adds a commit and rewrites nothing"
+   ],
+   "explain": "The rule of thumb: rewrite freely before you push, add commits after."
+  }
+ ]
+}

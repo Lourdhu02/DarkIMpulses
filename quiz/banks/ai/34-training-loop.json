@@ -1,0 +1,400 @@
+{
+ "track": "ai",
+ "phase": "Phase 3 · Transformers and LLMs from scratch",
+ "order": 34,
+ "title": "Training loop: loss, clipping, checkpoints, data",
+ "est_hours": 8,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p3-train-01",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A freshly initialised LM with V = 50,257 outputs a nearly uniform distribution. What cross-entropy loss (nats) should the first step report? Give 2 decimals.",
+   "match": "number",
+   "accept": [
+    10.8249051197
+   ],
+   "tol": 0.01,
+   "explain": "Uniform over V gives loss ln V = ln 50,257 = 10.82. A first loss far above this means the initial logits are too large."
+  },
+  {
+   "id": "ai-p3-train-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "The mean validation loss is 2.0 nats per token. What is the perplexity? Give 2 decimals.",
+   "match": "number",
+   "accept": [
+    7.3890560989
+   ],
+   "tol": 0.01,
+   "explain": "Perplexity is exp(mean loss) = e^2 = 7.39."
+  },
+  {
+   "id": "ai-p3-train-03",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `perplexity(logprobs, mask=None)`. `logprobs` are natural-log probabilities of the target tokens; `mask`, if given, has 1 for positions that count and 0 for ignored ones. Return exp of the mean negative log-probability over counted positions.",
+   "starter": "def perplexity(logprobs, mask=None):\n    pass\n",
+   "solution": "import math\n\n\ndef perplexity(logprobs, mask=None):\n    if mask is None:\n        mask = [1] * len(logprobs)\n    n = sum(mask)\n    s = sum(-lp for lp, m in zip(logprobs, mask) if m)\n    return math.exp(s / n)\n",
+   "setup": "import math\n",
+   "tests": [
+    {
+     "expr": "perplexity([math.log(0.5), math.log(0.5)])",
+     "expected": 2.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "perplexity([math.log(0.25)] * 4)",
+     "expected": 4.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "perplexity([math.log(0.5), math.log(0.125)])",
+     "expected": 4.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "perplexity([math.log(0.5), math.log(1e-9)], [1, 0])",
+     "expected": 2.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "perplexity([0.0, 0.0, 0.0])",
+     "expected": 1.0,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Perplexity is the exponential of the mean, not the mean of per-token perplexities. The masked case checks that ignored positions leave both the sum and the count."
+  },
+  {
+   "id": "ai-p3-train-04",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `log_softmax(z)` for a list of floats that never overflows, even for values like 1e4.",
+   "starter": "import math\n\n\ndef log_softmax(z):\n    s = sum(math.exp(v) for v in z)\n    return [v - math.log(s) for v in z]\n",
+   "solution": "import math\n\n\ndef log_softmax(z):\n    m = max(z)\n    lse = m + math.log(sum(math.exp(v - m) for v in z))\n    return [v - lse for v in z]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "log_softmax([0.0, 0.0])",
+     "expected": [
+      -0.6931471805599453,
+      -0.6931471805599453
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "log_softmax([1e4, 0.0])",
+     "expected": [
+      0.0,
+      -10000.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "log_softmax([1e4, 1e4, 1e4])",
+     "expected": [
+      -1.0986122886679368,
+      -1.0986122886679368,
+      -1.0986122886679368
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "log_softmax([-1e4, 0.0])",
+     "expected": [
+      -10000.0,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "log_softmax([1.0, 2.0, 3.0])",
+     "expected": [
+      -2.4076059644443806,
+      -1.4076059644443806,
+      -0.4076059644443806
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Subtracting the maximum makes the largest exponent exp(0) = 1, so the sum is at least 1 and at most len(z). The starter overflows at 1e4."
+  },
+  {
+   "id": "ai-p3-train-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Cross-entropy with `ignore_index=-100` and `reduction='mean'`. A batch has 1,000 positions, 400 of them labelled -100. What is the loss divided by?",
+   "options": [
+    "1,000",
+    "600",
+    "400",
+    "The batch size"
+   ],
+   "answer": 1,
+   "explain": "The mean is over non-ignored positions. Dividing by all positions shrinks the loss in proportion to the padding and makes it depend on how the batch was padded."
+  },
+  {
+   "id": "ai-p3-train-06",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `clip_global(grads, max_norm, eps=1e-6)`. `grads` is a list of gradient vectors (lists of floats). Compute the global L2 norm over all of them; if it exceeds `max_norm`, scale every gradient by `max_norm / (norm + eps)`. Return `(clipped_grads, norm_before)`.",
+   "starter": "def clip_global(grads, max_norm, eps=1e-6):\n    pass\n",
+   "solution": "import math\n\n\ndef clip_global(grads, max_norm, eps=1e-6):\n    norm = math.sqrt(sum(v * v for g in grads for v in g))\n    if norm > max_norm:\n        c = max_norm / (norm + eps)\n        grads = [[v * c for v in g] for g in grads]\n    else:\n        grads = [list(g) for g in grads]\n    return grads, norm\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "clip_global([[3.0], [4.0]], 1.0, 0.0)",
+     "expected": [
+      [
+       [
+        0.6000000000000001
+       ],
+       [
+        0.8
+       ]
+      ],
+      5.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "clip_global([[3.0], [4.0]], 10.0)",
+     "expected": [
+      [
+       [
+        3.0
+       ],
+       [
+        4.0
+       ]
+      ],
+      5.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "clip_global([[0.0, 0.0]], 1.0)",
+     "expected": [
+      [
+       [
+        0.0,
+        0.0
+       ]
+      ],
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "clip_global([[6.0, 8.0], []], 5.0, 0.0)",
+     "expected": [
+      [
+       [
+        3.0,
+        4.0
+       ],
+       []
+      ],
+      10.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "clip_global([[1.0, 1.0], [1.0, 1.0]], 2.0)",
+     "expected": [
+      [
+       [
+        1.0,
+        1.0
+       ],
+       [
+        1.0,
+        1.0
+       ]
+      ],
+      2.0
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The norm is global over every parameter, not per tensor, so clipping keeps the direction of the full update. Gradients at or below the threshold are unchanged."
+  },
+  {
+   "id": "ai-p3-train-07",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `lr_at(t, lr_max, lr_min, warmup, cycle)`: linear warmup `t / warmup * lr_max` for `t < warmup`; for `warmup <= t <= cycle`, cosine decay `lr_min + 0.5 * (1 + cos(pi * (t - warmup) / (cycle - warmup))) * (lr_max - lr_min)`; after `cycle`, `lr_min`.",
+   "starter": "def lr_at(t, lr_max, lr_min, warmup, cycle):\n    pass\n",
+   "solution": "import math\n\n\ndef lr_at(t, lr_max, lr_min, warmup, cycle):\n    if t < warmup:\n        return t / warmup * lr_max\n    if t <= cycle:\n        f = (t - warmup) / (cycle - warmup)\n        return lr_min + 0.5 * (1 + math.cos(math.pi * f)) * (lr_max - lr_min)\n    return lr_min\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "lr_at(0, 1.0, 0.1, 10, 110)",
+     "expected": 0.0,
+     "tol": 1e-12
+    },
+    {
+     "expr": "lr_at(5, 1.0, 0.1, 10, 110)",
+     "expected": 0.5,
+     "tol": 1e-12
+    },
+    {
+     "expr": "lr_at(10, 1.0, 0.1, 10, 110)",
+     "expected": 1.0,
+     "tol": 1e-12
+    },
+    {
+     "expr": "lr_at(60, 1.0, 0.1, 10, 110)",
+     "expected": 0.55,
+     "tol": 1e-12
+    },
+    {
+     "expr": "lr_at(110, 1.0, 0.1, 10, 110)",
+     "expected": 0.1,
+     "tol": 1e-12
+    },
+    {
+     "expr": "lr_at(500, 1.0, 0.1, 10, 110)",
+     "expected": 0.1,
+     "tol": 1e-12
+    },
+    {
+     "expr": "lr_at(0, 3e-4, 3e-5, 0, 100)",
+     "expected": 0.0003,
+     "tol": 1e-12
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Check the boundaries: warmup ends at exactly lr_max, the midpoint of the cosine is the average of max and min, and the schedule is flat after the cycle. With `warmup = 0` the first branch is never taken, so no division by zero."
+  },
+  {
+   "id": "ai-p3-train-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A run is resumed from a checkpoint that holds model weights and the iteration number, but not the AdamW state. What typically happens?",
+   "options": [
+    "Nothing: AdamW state is recomputed exactly from the weights",
+    "The moment estimates restart at zero, bias correction treats the step as early training, and the loss spikes",
+    "The learning rate schedule restarts from warmup",
+    "Training becomes deterministic"
+   ],
+   "answer": 1,
+   "explain": "AdamW keeps first and second moments per parameter. Without them the effective update size is wrong for many steps. A resumable checkpoint holds model, optimizer state, step, the data-sampling RNG state and the config."
+  },
+  {
+   "id": "ai-p3-train-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A memmapped token file stores 5 billion tokens as `uint16`. How many GB (10^9 bytes) is the file?",
+   "match": "number",
+   "accept": [
+    10
+   ],
+   "tol": 0,
+   "explain": "Two bytes per token: 10 GB. `uint16` works while the vocabulary is below 65,536; above that the file needs `uint32`, doubling its size."
+  },
+  {
+   "id": "ai-p3-train-10",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "`get_batch` draws windows of `context_length + 1` consecutive tokens (inputs plus shifted targets) from a dataset of 50 tokens with `context_length = 8`. How many distinct valid start positions are there?",
+   "match": "number",
+   "accept": [
+    42
+   ],
+   "tol": 0,
+   "explain": "A start s is valid when s + 8 is still an index, so s runs from 0 to 41: 42 positions. An off-by-one here makes the last window unreachable or reads past the end."
+  },
+  {
+   "id": "ai-p3-train-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "With gradient accumulation over 4 micro-batches, each `loss.backward()` call uses the micro-batch mean loss. What must be done so the update equals one step on the full batch?",
+   "options": [
+    "Nothing; gradients are averaged automatically",
+    "Divide each micro-batch loss by 4 before `backward()` (or the summed gradient by 4 before the step)",
+    "Multiply the learning rate by 4",
+    "Call `optimizer.zero_grad()` after each micro-batch"
+   ],
+   "answer": 1,
+   "explain": "`backward()` adds into `.grad`. Four unscaled calls give the sum of four means, 4 times the full-batch mean gradient. With Adam the scale mostly cancels, but clipping thresholds and weight decay interplay do not."
+  },
+  {
+   "id": "ai-p3-train-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why is a memmapped token array preferred to loading the whole tokenized corpus into memory?",
+   "options": [
+    "It compresses the tokens",
+    "Only the pages touched by sampled windows are read, so memory use stays small however large the file is",
+    "It makes reads faster than RAM",
+    "It shuffles the data automatically"
+   ],
+   "answer": 1,
+   "explain": "The operating system pages in only what is accessed. A 1 GB or 100 GB token file costs the same resident memory for random-window sampling."
+  },
+  {
+   "id": "ai-p3-train-13",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Loss becomes NaN at step 12,000. Which is the best first diagnostic action?",
+   "options": [
+    "Lower the learning rate and restart from step 0",
+    "Reload the last good checkpoint, rerun to the failure with gradient-norm and per-layer activation logging, and inspect the batch at the failing step",
+    "Switch the optimizer to SGD",
+    "Remove gradient clipping"
+   ],
+   "answer": 1,
+   "explain": "A NaN is usually preceded by a growing gradient norm or an extreme activation; logging the steps before it, and checking whether one batch triggers it, separates a data problem from an optimisation one. Restarting blindly loses the evidence."
+  },
+  {
+   "id": "ai-p3-train-14",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "A model reaches 0.90 nats per token on text whose tokenizer produces on average 4.0 bytes per token. What is that in bits per byte? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.3246063842
+   ],
+   "tol": 0.001,
+   "explain": "Bits per byte = (nats per token) / (bytes per token) / ln 2 = 0.9 / 4 / 0.6931 = 0.325. It allows comparison between models with different tokenizers, which perplexity per token does not."
+  },
+  {
+   "id": "ai-p3-train-15",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Where must `optimizer.zero_grad()` be called in a plain training step (no accumulation)?",
+   "options": [
+    "After `optimizer.step()` only on even steps",
+    "Before `loss.backward()` of each step (or right after the previous step)",
+    "Between `backward()` and `step()`",
+    "Never; PyTorch clears gradients automatically"
+   ],
+   "answer": 1,
+   "explain": "Calling it between `backward()` and `step()` wipes the gradients before they are used; never calling it accumulates gradients across steps."
+  },
+  {
+   "id": "ai-p3-train-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Your training loss goes down nicely but the validation loss goes up from early on. List the possible causes, from bugs to genuine overfitting, and how you would tell them apart.",
+   "model_answer": "First suspect bugs. The validation set may be built differently (different tokenizer, missing BOS/EOS, a different split of special tokens), or the validation loss may be computed in train mode (dropout on) or with a different reduction or ignore_index. Leakage of a future token into the input (wrong shift or a causal mask bug) makes train loss fall far too low while validation, if computed with a correct path, does not. Data issues: duplicated training data or a tiny training set the model memorises, or train and validation from different distributions. Then genuine overfitting: many epochs over a small set, a too-large model, or no regularisation. To separate them: evaluate the validation code on a training batch (it must match the train loss), check the causal mask by perturbing future tokens, compare the train loss level with the entropy expected for the data, count epochs, and check for duplicates between and within splits.",
+   "rubric": [
+    "Evaluation-path bugs: different preprocessing, train mode, different reduction or masking",
+    "Leakage of future tokens (shift or mask bug) giving implausibly low train loss",
+    "Data causes: memorisable small or duplicated train set, distribution shift between splits",
+    "Genuine overfitting from many epochs or too large a model",
+    "A concrete check: run the validation code on a training batch and perturb future tokens"
+   ],
+   "explain": "Most early divergence between train and validation in a from-scratch LM is a bug, not overfitting; the checks are cheap."
+  }
+ ]
+}

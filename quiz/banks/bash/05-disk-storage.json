@@ -1,0 +1,231 @@
+{
+  "track": "bash",
+  "phase": "Week 3 · Disks and networks",
+  "order": 5,
+  "title": "Disk & storage",
+  "est_hours": 3,
+  "plan_ref": "bash/05-disk-storage.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-05-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "In which order do the storage layers sit, from hardware to your files?",
+      "options": [
+        "Partition, block device, mount point, filesystem",
+        "Filesystem, partition, block device, mount point",
+        "Block device, partition, filesystem, mount point",
+        "Mount point, filesystem, block device, partition"
+      ],
+      "answer": 2,
+      "explain": "A disk (block device) is sliced into partitions, a filesystem is written into a partition, and a mount attaches it to a directory."
+    },
+    {
+      "id": "bash-05-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Writes fail with \"No space left on device\", but `df -h` shows 40% used. What do you check next?",
+      "options": [
+        "`df -i`: the filesystem may be out of inodes",
+        "`free -h`: the machine may be out of memory",
+        "`lsblk`: the disk may be unplugged",
+        "`swapon --show`: swap may be full"
+      ],
+      "answer": 0,
+      "explain": "Bytes and inodes are separate limits. Millions of tiny files can use every inode while bytes are free."
+    },
+    {
+      "id": "bash-05-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You `rm` a 20 GB log file, but `df -h` shows no space freed. What is the most likely reason?",
+      "options": [
+        "`rm` moves files to a trash folder first",
+        "The filesystem must be unmounted before space is released",
+        "A process still has the file open; the space returns when it closes the file or exits",
+        "`df` only updates after a reboot"
+      ],
+      "answer": 2,
+      "explain": "Deleted-but-open files keep their blocks. Find them with `sudo lsof -nP +L1` and restart the process."
+    },
+    {
+      "id": "bash-05-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What do the last two commands report for the size?\n\n```bash\ntruncate -s 2G sparse.img\nls -lh sparse.img\ndu -h sparse.img\n```",
+      "options": [
+        "Both show 2.0G",
+        "`ls` shows 2.0G, `du` shows 0",
+        "Both show 0",
+        "`ls` shows 0, `du` shows 2.0G"
+      ],
+      "answer": 1,
+      "explain": "`truncate` makes a sparse file: a large apparent size with no blocks allocated. `ls -l` shows the apparent size, `du` the blocks used."
+    },
+    {
+      "id": "bash-05-05",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type a command that shows which filesystem the path `~/lab` lives on.",
+      "match": "regex",
+      "accept": [
+        "findmnt\\s+(-T|--target)[= ]?\\s*~/lab/?",
+        "df(\\s+-[hTi]+)*\\s+~/lab/?"
+      ],
+      "explain": "`findmnt -T ~/lab` prints the mount that holds the path. `df -h ~/lab` also answers it."
+    },
+    {
+      "id": "bash-05-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that prints one human-readable total for the directory `data`.",
+      "match": "regex",
+      "accept": [
+        "du\\s+(-sh|-hs|-s\\s+-h|-h\\s+-s)\\s+data/?"
+      ],
+      "explain": "`du -sh data`: `-s` gives one summary line, `-h` human units."
+    },
+    {
+      "id": "bash-05-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why should a line in `/etc/fstab` name the disk as `UUID=...` and not as `/dev/sdb`?",
+      "options": [
+        "UUID entries are mounted faster",
+        "`/dev/sdb` only works for USB disks",
+        "The kernel cannot mount by device name at boot",
+        "Device names can change between boots; the UUID stays with the filesystem"
+      ],
+      "answer": 3,
+      "explain": "Use the UUID from `blkid`. The kernel may hand out `sdb` to a different disk on the next boot."
+    },
+    {
+      "id": "bash-05-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does the `nofail` option in an `/etc/fstab` line do?",
+      "options": [
+        "The filesystem is mounted read-only after an error",
+        "The mount is retried forever until it works",
+        "The machine still boots if that disk is missing",
+        "Write errors on that disk are ignored"
+      ],
+      "answer": 2,
+      "explain": "Without `nofail` a missing non-root disk can stop the boot. Check edits with `sudo findmnt --verify` and `sudo mount -a`."
+    },
+    {
+      "id": "bash-05-09",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`/data` already holds 30 GB of files on the root disk. You then mount a new empty disk on `/data`. What happens to the old files?",
+      "options": [
+        "They are hidden until you unmount, and they still use space on the root disk",
+        "They are moved onto the new disk",
+        "They are deleted",
+        "The mount fails because the directory is not empty"
+      ],
+      "answer": 0,
+      "explain": "Mounting over a non-empty directory hides its content. That is one reason `df` and `du` can disagree."
+    },
+    {
+      "id": "bash-05-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`dd if=/dev/zero of=a.bin bs=1M count=200` takes far longer than `fallocate -l 200M b.bin`. Why?",
+      "options": [
+        "`dd` compresses the data first",
+        "`fallocate` only reserves the blocks; `dd` actually writes 200 MiB of data",
+        "`fallocate` creates a sparse file that uses no blocks",
+        "`dd` writes each block twice for safety"
+      ],
+      "answer": 1,
+      "explain": "`fallocate` reserves real blocks without writing them. A sparse file with no blocks is what `truncate -s` makes."
+    },
+    {
+      "id": "bash-05-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which `du` flag keeps it on one filesystem, so it does not walk into other mounts? Type the flag.",
+      "match": "exact",
+      "accept": [
+        "-x",
+        "du -x",
+        "--one-file-system"
+      ],
+      "explain": "`du -x` stays on the filesystem it started on."
+    },
+    {
+      "id": "bash-05-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A service keeps writing to a huge `app.log`, and you cannot restart it. How do you free the space now?",
+      "options": [
+        "`rm app.log`, then `touch app.log`",
+        "Truncate the file in place: `: > app.log` or `truncate -s 0 app.log`",
+        "`mv app.log app.log.old`",
+        "`chmod 000 app.log`"
+      ],
+      "answer": 1,
+      "explain": "The service holds the file open, so `rm` or `mv` free nothing until it exits. Truncating empties the same file it is writing to."
+    },
+    {
+      "id": "bash-05-13",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "After editing `/etc/fstab`, what is `sudo mount -a` used for?",
+      "options": [
+        "It unmounts all filesystems",
+        "It lists all mounts",
+        "It formats every disk listed in fstab",
+        "It mounts everything listed in fstab that is not mounted yet, which tests your edit before a reboot"
+      ],
+      "answer": 3,
+      "explain": "A bad fstab line can stop a server from booting, so test with `findmnt --verify` and `mount -a` first."
+    },
+    {
+      "id": "bash-05-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which `dd` operand makes it print how much it has copied while it runs? Type it.",
+      "match": "exact",
+      "accept": [
+        "status=progress",
+        "dd status=progress"
+      ],
+      "explain": "`status=progress` shows a running byte count and speed."
+    },
+    {
+      "id": "bash-05-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A cloud GPU server has a new, empty data disk `/dev/nvme1n1`. Describe the steps to mount it permanently on `/data`, and the safety checks along the way.",
+      "model_answer": "Look at `lsblk -f` first, and check twice that `nvme1n1` really is the empty disk, because `mkfs` wipes whatever device you name. Create the filesystem with `sudo mkfs.ext4 -L data /dev/nvme1n1`. Create the mount point with `sudo mkdir -p /data`. Add a line to `/etc/fstab` that names the filesystem by `UUID=` (from `blkid`), with type ext4 and options such as `defaults,noatime,nofail`, so a renamed or missing disk cannot stop the boot. Then test without rebooting: `sudo findmnt --verify`, `sudo mount -a`, and `df -h /data`.",
+      "rubric": [
+        "Identify the device with `lsblk -f` and double-check, because `mkfs` erases it",
+        "Create the filesystem with `mkfs.ext4`",
+        "Create the mount point directory",
+        "Add an fstab line using `UUID=` from `blkid`",
+        "Use `nofail` so a missing disk does not block booting",
+        "Test with `findmnt --verify` and `mount -a` before any reboot"
+      ],
+      "explain": "lsblk, mkfs, mkdir, fstab by UUID, verify, mount -a."
+    },
+    {
+      "id": "bash-05-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "On WSL, why should datasets and virtual environments live under `~` and not under `/mnt/c`, and what should you know about how the Linux disk grows?",
+      "model_answer": "`/mnt/c` is the Windows drive reached through a 9p file-sharing bridge, which is many times slower than the Linux filesystem for small-file work such as datasets, venvs and git repos. Keep those in the Linux home and copy results to `/mnt/c` only at the end. The Linux files themselves live in a virtual disk, `ext4.vhdx`, on the Windows drive. It grows as you add data but does not shrink by itself after deletes; on recent WSL `wsl --manage Ubuntu --set-sparse true` lets it give space back.",
+      "rubric": [
+        "`/mnt/c` goes through a 9p bridge and is much slower for small-file I/O",
+        "Keep datasets, venvs and repos in the Linux home; copy results out at the end",
+        "Linux files live in the virtual disk `ext4.vhdx`",
+        "That file grows but does not shrink by itself after deletes"
+      ],
+      "explain": "Work in `~`; the vhdx only grows unless set sparse."
+    }
+  ]
+}

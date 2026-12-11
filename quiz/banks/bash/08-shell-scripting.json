@@ -1,0 +1,242 @@
+{
+  "track": "bash",
+  "phase": "Week 4 · Packages and scripting",
+  "order": 8,
+  "title": "Shell scripting",
+  "est_hours": 3,
+  "plan_ref": "bash/08-shell-scripting.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-08-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`f=\"my run.log\"`. What does `rm $f` try to remove?",
+      "options": [
+        "The file `my run.log`",
+        "Two files, `my` and `run.log`",
+        "Nothing; bash refuses unquoted variables",
+        "The literal file `$f`"
+      ],
+      "answer": 1,
+      "explain": "An unquoted expansion is split on spaces and globbed. `rm \"$f\"` passes one word."
+    },
+    {
+      "id": "bash-08-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\np=/data/runs/exp-7/model.final.ckpt\nf=${p##*/}\necho \"${f%.*}\"\n```",
+      "options": [
+        "`model`",
+        "`model.final.ckpt`",
+        "`model.final`",
+        "`/data/runs/exp-7`"
+      ],
+      "answer": 2,
+      "explain": "`${p##*/}` strips the longest `*/` from the front, giving `model.final.ckpt`. `${f%.*}` strips the shortest `.*` from the end: `model.final`. `%%` would give `model`."
+    },
+    {
+      "id": "bash-08-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `bash inc.sh; echo \"exit $?\"` print?\n\n```bash\n#!/usr/bin/env bash\nset -e\nn=0\n(( n++ ))\necho after\n```",
+      "options": [
+        "`after`, then `exit 0`",
+        "Only `exit 1`",
+        "`after`, then `exit 1`",
+        "Only `exit 0`"
+      ],
+      "answer": 1,
+      "explain": "`(( n++ ))` evaluates to the old value 0, which is status 1, so `set -e` stops the script. Use `n=$(( n + 1 ))`."
+    },
+    {
+      "id": "bash-08-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\nn=0\nseq 5 | while read -r x; do n=$x; done\necho \"$n\"\n```",
+      "options": [
+        "`5`",
+        "`1`",
+        "An empty line",
+        "`0`"
+      ],
+      "answer": 3,
+      "explain": "The loop after a pipe runs in a subshell; its `n` is lost. Feed it with `done < <(seq 5)` to keep the value."
+    },
+    {
+      "id": "bash-08-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A script is run as `./count.sh a \"b c\" d`. How many times does each loop run?\n\n```bash\nfor x in $@; do ...; done\nfor x in \"$@\"; do ...; done\n```",
+      "options": [
+        "4, then 3",
+        "3, then 3",
+        "3, then 4",
+        "1, then 3"
+      ],
+      "answer": 0,
+      "explain": "Unquoted `$@` is word-split, so `b c` becomes two words. `\"$@\"` keeps every argument as one word."
+    },
+    {
+      "id": "bash-08-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What do the two calls print?\n\n```bash\nt1() { local out=$(false); echo $?; }\nt2() { local out; out=$(false); echo $?; }\nt1; t2\n```",
+      "options": [
+        "`1`, then `1`",
+        "`0`, then `0`",
+        "`0`, then `1`",
+        "`1`, then `0`"
+      ],
+      "answer": 2,
+      "explain": "In `local out=$(cmd)` the status is that of `local`, which succeeded. Declare first, assign on the next line, and the command's status survives."
+    },
+    {
+      "id": "bash-08-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\nset -o pipefail\nfalse | true; echo $?\n```",
+      "options": [
+        "`0`",
+        "`1`",
+        "`141`",
+        "`127`"
+      ],
+      "answer": 1,
+      "explain": "With `pipefail` a pipeline fails if any part fails. Without it the status would be that of the last command, `0`."
+    },
+    {
+      "id": "bash-08-08",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "With `RUN=r1` set, what does this print?\n\n```bash\ncat <<'EOF'\nrun: $RUN\nEOF\n```",
+      "options": [
+        "`run: r1`",
+        "`run: `",
+        "`run: $RUN`",
+        "An error: unquoted variable"
+      ],
+      "answer": 2,
+      "explain": "Quoting the delimiter (`'EOF'`) turns expansion off inside the here-doc. A bare `EOF` would print `run: r1`."
+    },
+    {
+      "id": "bash-08-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A shell prints `$?` after running a command name that does not exist. Which number does it print?",
+      "match": "number",
+      "accept": [127],
+      "tol": 0,
+      "explain": "127 is command not found, 126 found but not executable, 128+N killed by signal N."
+    },
+    {
+      "id": "bash-08-10",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the single `set` line that turns on exit-on-error, unset-variable errors and pipefail.",
+      "match": "regex",
+      "accept": [
+        "set\\s+-(?=[a-z]*e)(?=[a-z]*u)[eu]{2}o\\s+pipefail",
+        "set\\s+-e\\s+-u\\s+-o\\s+pipefail",
+        "set\\s+-u\\s+-e\\s+-o\\s+pipefail",
+        "set\\s+-o\\s+errexit\\s+-o\\s+nounset\\s+-o\\s+pipefail"
+      ],
+      "explain": "`set -euo pipefail`: `-e` exit on failure, `-u` unset variables are errors, `-o pipefail` any failing part fails the pipeline."
+    },
+    {
+      "id": "bash-08-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the parameter expansion that gives the value of `out`, or `./out` when `out` is unset or empty.",
+      "match": "regex",
+      "accept": [
+        "\"?\\$\\{out:-\\./out\\}\"?",
+        "\"?\\$\\{out:-out\\}\"?"
+      ],
+      "explain": "`${out:-./out}`. `:=` would also assign the default, `:?` would exit with a message."
+    },
+    {
+      "id": "bash-08-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `while` loop header that reads a file line by line keeping leading spaces and backslashes, into the variable `line`.",
+      "match": "regex",
+      "accept": [
+        "while\\s+IFS=\\s+read\\s+-r\\s+line(\\s*;\\s*do)?",
+        "while\\s+IFS=''\\s+read\\s+-r\\s+line(\\s*;\\s*do)?",
+        "while\\s+IFS=\"\"\\s+read\\s+-r\\s+line(\\s*;\\s*do)?"
+      ],
+      "explain": "`while IFS= read -r line; do ... done < file`. `IFS=` keeps leading spaces, `-r` keeps backslashes."
+    },
+    {
+      "id": "bash-08-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `strip_ext(name)` that returns what bash gives for `${name%.*}`: remove the shortest suffix that starts with a dot. With no dot, return the name unchanged.\n\n`strip_ext('archive.tar.gz')` is `'archive.tar'`, `strip_ext('.bashrc')` is `''`.",
+      "starter": "def strip_ext(name):\n    return name.split('.')[0]\n",
+      "solution": "def strip_ext(name):\n    i = name.rfind('.')\n    return name if i < 0 else name[:i]\n",
+      "setup": "",
+      "tests": [
+        {"expr": "strip_ext('archive.tar.gz')", "expected": "archive.tar"},
+        {"expr": "strip_ext('model.ckpt')", "expected": "model"},
+        {"expr": "strip_ext('noext')", "expected": "noext"},
+        {"expr": "strip_ext('.bashrc')", "expected": ""},
+        {"expr": "strip_ext('')", "expected": ""}
+      ],
+      "time_limit_s": 5,
+      "explain": "`%` removes the shortest match from the end, so only the last `.something` goes. `%%` would remove the longest, as in `split('.')[0]`."
+    },
+    {
+      "id": "bash-08-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `describe_status(code)` for a shell exit code. Return `'success'` for 0, `'not executable'` for 126, `'not found'` for 127, `'signal N'` for codes above 128 (N is code minus 128), and `'failure'` for anything else.",
+      "starter": "def describe_status(code):\n    return 'success' if code == 0 else 'failure'\n",
+      "solution": "def describe_status(code):\n    if code == 0:\n        return 'success'\n    if code == 126:\n        return 'not executable'\n    if code == 127:\n        return 'not found'\n    if code > 128:\n        return f'signal {code - 128}'\n    return 'failure'\n",
+      "setup": "",
+      "tests": [
+        {"expr": "describe_status(0)", "expected": "success"},
+        {"expr": "describe_status(1)", "expected": "failure"},
+        {"expr": "describe_status(127)", "expected": "not found"},
+        {"expr": "describe_status(126)", "expected": "not executable"},
+        {"expr": "describe_status(130)", "expected": "signal 2"},
+        {"expr": "describe_status(137)", "expected": "signal 9"},
+        {"expr": "describe_status(141)", "expected": "signal 13"}
+      ],
+      "time_limit_s": 5,
+      "explain": "128+N means killed by signal N: 130 is Ctrl-C (SIGINT), 137 SIGKILL, 141 SIGPIPE."
+    },
+    {
+      "id": "bash-08-15",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Under `set -e`, which failing command does NOT stop the script?",
+      "options": [
+        "`cp a b` on its own line",
+        "`grep -q x f && echo found`, when grep finds nothing",
+        "`out=$(false)` on its own line",
+        "`false` as the last line of a function called on its own line"
+      ],
+      "answer": 1,
+      "explain": "`set -e` does not fire for a command on the left of `&&` or `||`, inside an `if` condition, or after `!`. Do not rely on it alone."
+    },
+    {
+      "id": "bash-08-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "List what makes a bash script safe to run unattended and to run twice. Give the concrete line or habit for each point.",
+      "model_answer": "Start with `#!/usr/bin/env bash` and `set -euo pipefail` so failures, unset variables and broken pipelines stop the script. Quote every expansion (`\"$f\"`, `\"$@\"`) so names with spaces and globs survive. Clean up with `trap 'rm -rf \"$tmp\"' EXIT` around a `mktemp -d` folder, which runs on errors and Ctrl-C too. Check inputs: a usage message, `getopts`, `${1:?}` or `(( $# > 0 ))`, and `command -v` for required tools. Make steps idempotent: `mkdir -p`, test before creating. Log to stderr so stdout stays data. Run `shellcheck`.",
+      "rubric": [
+        "`set -euo pipefail` and what each part does",
+        "Quote every expansion, `\"$@\"` for arguments",
+        "`mktemp -d` plus `trap ... EXIT` for cleanup",
+        "Validate arguments and required commands, with a usage message",
+        "Idempotent steps such as `mkdir -p`",
+        "`shellcheck` before trusting it"
+      ],
+      "explain": "Fail loudly, quote everything, clean up always, and make each step safe to repeat."
+    }
+  ]
+}

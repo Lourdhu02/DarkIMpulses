@@ -1,0 +1,441 @@
+{
+  "track": "ai",
+  "phase": "Phase 0 · Maths and tools",
+  "order": 5,
+  "title": "NumPy fluency: broadcasting, vectorisation, stable softmax",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p0-np-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the shape of `a + b`?\n\n```python\na = np.ones((3, 1))\nb = np.ones(4)\n```",
+      "options": [
+        "(3, 1)",
+        "(4, 3)",
+        "It raises ValueError",
+        "(3, 4)"
+      ],
+      "answer": 3,
+      "explain": "Shapes are aligned from the right: (3, 1) against (4,) is read as (3, 1) against (1, 4). Each size-1 axis stretches, giving (3, 4)."
+    },
+    {
+      "id": "ai-p0-np-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What happens?\n\n```python\na = np.ones((2, 3))\nb = np.ones(2)\nc = a + b\n```",
+      "options": [
+        "ValueError: the shapes cannot be broadcast together",
+        "c has shape (2, 3): b is added to each column",
+        "c has shape (2, 3): b is padded with a zero",
+        "c has shape (2, 2, 3)"
+      ],
+      "answer": 0,
+      "explain": "Aligned from the right, the last axes are 3 and 2: neither is 1 and they differ, so broadcasting fails. To add one value per row, give b a trailing axis: `b[:, None]` has shape (2, 1)."
+    },
+    {
+      "id": "ai-p0-np-03",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is `x.sum(axis=1, keepdims=True).shape` for `x = np.ones((5, 4))`? Answer as a tuple.",
+      "match": "regex",
+      "accept": [
+        "\\(?\\s*5\\s*,\\s*1\\s*,?\\s*\\)?"
+      ],
+      "explain": "Summing over axis 1 removes the 4; `keepdims=True` leaves it as a size-1 axis, so the result (5, 1) broadcasts back against x. Without keepdims the shape is (5,)."
+    },
+    {
+      "id": "ai-p0-np-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "The intent is to divide each row by its own sum. What does this print?\n\n```python\nx = np.array([[1., 1.], [2., 6.]])\nprint(x / x.sum(axis=1))\n```",
+      "options": [
+        "[[0.5  0.5 ]\n [0.25 0.75]]",
+        "It raises ValueError: shapes (2, 2) and (2,) do not broadcast",
+        "[[0.5   0.125]\n [1.    0.75 ]]",
+        "[[0.333 0.143]\n [0.667 0.857]]"
+      ],
+      "answer": 2,
+      "explain": "`x.sum(axis=1)` is `[2, 8]` with shape (2,), which broadcasts as a row: column 0 is divided by 2 and column 1 by 8. No error is raised because the matrix is square. `keepdims=True` gives shape (2, 1) and the intended per-row division."
+    },
+    {
+      "id": "ai-p0-np-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`a` has shape (8, 1, 6, 1) and `b` has shape (7, 1, 5). What is the shape of `a * b`? Answer as a tuple.",
+      "match": "regex",
+      "accept": [
+        "\\(?\\s*8\\s*,\\s*7\\s*,\\s*6\\s*,\\s*5\\s*,?\\s*\\)?"
+      ],
+      "explain": "b is treated as (1, 7, 1, 5). Axis by axis: 8 vs 1 → 8, 1 vs 7 → 7, 6 vs 1 → 6, 1 vs 5 → 5."
+    },
+    {
+      "id": "ai-p0-np-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`X` has shape (100, 3) (points) and `C` has shape (4, 3) (centres). What is the shape of `X[:, None, :] - C[None, :, :]`? Answer as a tuple.",
+      "match": "regex",
+      "accept": [
+        "\\(?\\s*100\\s*,\\s*4\\s*,\\s*3\\s*,?\\s*\\)?"
+      ],
+      "explain": "(100, 1, 3) against (1, 4, 3) broadcasts to (100, 4, 3): every point minus every centre. Squaring and summing over the last axis gives the (100, 4) distance matrix with no Python loop."
+    },
+    {
+      "id": "ai-p0-np-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the shape of `a @ b`?\n\n```python\na = np.ones((2, 3, 4))\nb = np.ones((4, 5))\n```",
+      "options": [
+        "(2, 3, 4, 5)",
+        "(2, 3, 5)",
+        "(3, 5)",
+        "It raises ValueError"
+      ],
+      "answer": 1,
+      "explain": "`@` treats the last two axes as matrices and broadcasts the rest: a stack of two (3, 4) matrices times one (4, 5) matrix gives a stack of two (3, 5) matrices."
+    },
+    {
+      "id": "ai-p0-np-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\na = np.arange(5)\nb = a[1:3]\nb[0] = 99\nc = a[[3, 4]]\nc[0] = -1\nprint(a)\n```",
+      "options": [
+        "[ 0 99  2  3  4]",
+        "[0 1 2 3 4]",
+        "[ 0 99  2 -1  4]",
+        "[ 0  1  2 -1  4]"
+      ],
+      "answer": 0,
+      "explain": "A basic slice is a view onto the same memory, so writing to `b` changes `a`. Indexing with a list (fancy indexing) makes a copy, so writing to `c` does not."
+    },
+    {
+      "id": "ai-p0-np-09",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\na = np.array([1, 2, 3])\na[0] = 2.9\nprint(a)\n```",
+      "options": [
+        "[2 2 3]",
+        "[2.9 2.  3. ]",
+        "[3 2 3]",
+        "It raises TypeError"
+      ],
+      "answer": 0,
+      "explain": "The array was created with an integer dtype and assignment never changes it: 2.9 is truncated toward zero to 2. Silent truncation like this is a classic bug when a float update is written into an integer array."
+    },
+    {
+      "id": "ai-p0-np-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print (ignoring warnings)?\n\n```python\nx = np.array([1000., 1000.])\nprint(np.exp(x) / np.exp(x).sum())\n```",
+      "options": [
+        "[0.5 0.5]",
+        "[inf inf]",
+        "[0. 0.]",
+        "[nan nan]"
+      ],
+      "answer": 3,
+      "explain": "exp(1000) overflows float64 to inf, and inf / inf is nan. The true answer is [0.5, 0.5]; subtracting the maximum first gives exp(0) / 2 exactly."
+    },
+    {
+      "id": "ai-p0-np-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the largest integer `n` for which `np.exp(np.float64(n))` is finite?",
+      "match": "number",
+      "accept": [
+        709
+      ],
+      "tol": 0,
+      "explain": "The largest float64 is about 1.797e308 and ln of that is about 709.78, so exp(709) is finite and exp(710) is inf. In float32 the limit is about 88.7."
+    },
+    {
+      "id": "ai-p0-np-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print (ignoring warnings)?\n\n```python\nx = np.array([0., -1000.])\np = np.exp(x - x.max())\np = p / p.sum()\nprint(np.log(p))\n```",
+      "options": [
+        "[    0. -1000.]",
+        "[  0. -inf]",
+        "[nan nan]",
+        "[0. 0.]"
+      ],
+      "answer": 1,
+      "explain": "The softmax itself is stable, but exp(−1000) underflows to exactly 0 and log(0) is −inf. The correct log-probability −1000 is lost. Log-softmax must be computed as x − logsumexp(x), never as log(softmax(x))."
+    },
+    {
+      "id": "ai-p0-np-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`logsumexp(x)` is computed as `m + log(sum(exp(x - m)))` with `m = max(x)`. Why can this neither overflow nor return `-inf` for finite `x`?",
+      "options": [
+        "Subtracting m makes every exponent positive, so the sum cannot underflow",
+        "The log and the exp cancel exactly in floating point",
+        "exp is evaluated in extended precision when its argument is shifted",
+        "Every exponent is ≤ 0 so no term overflows, and the largest term is exp(0) = 1 so the sum is at least 1 and its log is at least 0"
+      ],
+      "answer": 3,
+      "explain": "After the shift the arguments lie in (−∞, 0]. Terms far below the maximum may underflow to 0, but they contribute nothing at float precision anyway, and the term for the maximum is exactly 1, so the log's argument is in [1, n]."
+    },
+    {
+      "id": "ai-p0-np-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `softmax(xs)` for a list of floats. It must return probabilities that sum to 1 and must not overflow for values of magnitude 10 000.",
+      "starter": "def softmax(xs):\n    pass\n",
+      "solution": "import math\n\ndef softmax(xs):\n    m = max(xs)\n    e = [math.exp(x - m) for x in xs]\n    s = sum(e)\n    return [v / s for v in e]\n",
+      "setup": "import math\n",
+      "tests": [
+        {
+          "expr": "softmax([1.0, 2.0, 3.0])",
+          "expected": [
+            0.09003057317038046,
+            0.24472847105479764,
+            0.6652409557748218
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax([0.0, 0.0])",
+          "expected": [
+            0.5,
+            0.5
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax([10000.0, 0.0, -10000.0])",
+          "expected": [
+            1.0,
+            0.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax([10000.0, 10001.0, 9999.0])",
+          "expected": [
+            0.24472847105479764,
+            0.6652409557748218,
+            0.09003057317038046
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax([-10000.0, -10000.0, -10000.0, -10000.0])",
+          "expected": [
+            0.25,
+            0.25,
+            0.25,
+            0.25
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax([7.5])",
+          "expected": [
+            1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "softmax([0.0, math.log(3.0)])",
+          "expected": [
+            0.25,
+            0.75
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Subtract the maximum before exponentiating. Softmax is unchanged by adding a constant to every input, so the result is identical in exact arithmetic, and the largest exponent becomes 0."
+    },
+    {
+      "id": "ai-p0-np-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `logsumexp(xs)` = log(Σ exp(xᵢ)) for a non-empty list of floats, stable for values of magnitude 10 000. If every entry is `-math.inf`, return `-math.inf`.",
+      "starter": "def logsumexp(xs):\n    pass\n",
+      "solution": "import math\n\ndef logsumexp(xs):\n    m = max(xs)\n    if m == -math.inf:\n        return -math.inf\n    return m + math.log(sum(math.exp(x - m) for x in xs))\n",
+      "setup": "import math\n",
+      "tests": [
+        {
+          "expr": "logsumexp([0.0, 0.0])",
+          "expected": 0.6931471805599453,
+          "tol": 1e-06
+        },
+        {
+          "expr": "logsumexp([1.0, 2.0, 3.0])",
+          "expected": 3.4076059644443806,
+          "tol": 1e-06
+        },
+        {
+          "expr": "logsumexp([10000.0, 10000.0])",
+          "expected": 10000.69314718056,
+          "tol": 1e-06
+        },
+        {
+          "expr": "logsumexp([-10000.0, -10001.0])",
+          "expected": -9999.68673831248,
+          "tol": 1e-06
+        },
+        {
+          "expr": "logsumexp([5.0])",
+          "expected": 5.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "logsumexp([-math.inf, 0.0])",
+          "expected": 0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "logsumexp([-math.inf, -math.inf]) == -math.inf",
+          "expected": true
+        },
+        {
+          "expr": "logsumexp([10000.0, 0.0, -10000.0])",
+          "expected": 10000.0,
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Factor out exp(max): log Σ exp(xᵢ) = m + log Σ exp(xᵢ − m). The all-`-inf` case needs a guard, because `-inf − (-inf)` is nan."
+    },
+    {
+      "id": "ai-p0-np-16",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `cross_entropy(logits, targets)`: `logits` is a list of N rows of C floats, `targets` a list of N class indices. Return the mean cross-entropy in nats. It must stay finite for logits of magnitude 10 000. Raise `ValueError` for a target outside `[0, C)`.",
+      "starter": "def cross_entropy(logits, targets):\n    pass\n",
+      "solution": "import math\n\ndef cross_entropy(logits, targets):\n    total = 0.0\n    for row, t in zip(logits, targets):\n        if not 0 <= t < len(row):\n            raise ValueError(\"target out of range\")\n        m = max(row)\n        lse = m + math.log(sum(math.exp(v - m) for v in row))\n        total += lse - row[t]\n    return total / len(logits)\n",
+      "setup": "def bad_target():\n    try:\n        cross_entropy([[1.0, 2.0]], [2])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "cross_entropy([[1.0, 2.0, 3.0]], [2])",
+          "expected": 0.4076059644443806,
+          "tol": 1e-06
+        },
+        {
+          "expr": "cross_entropy([[0.0, 0.0, 0.0, 0.0]], [1])",
+          "expected": 1.3862943611198906,
+          "tol": 1e-06
+        },
+        {
+          "expr": "cross_entropy([[1.0, 2.0, 3.0], [1.0, 2.0, 3.0]], [0, 2])",
+          "expected": 1.4076059644443806,
+          "tol": 1e-06
+        },
+        {
+          "expr": "cross_entropy([[10000.0, 0.0, -10000.0]], [2])",
+          "expected": 20000.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "cross_entropy([[10000.0, 0.0, -10000.0]], [0])",
+          "expected": 0.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "cross_entropy([[-10000.0, -10000.0]], [0])",
+          "expected": 0.6931471805601177,
+          "tol": 1e-06
+        },
+        {
+          "expr": "cross_entropy([[2.0, 0.5], [0.1, 0.3], [-1.0, 4.0]], [0, 1, 0])",
+          "expected": 1.9354224986178208,
+          "tol": 1e-06
+        },
+        {
+          "expr": "bad_target()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Per row the loss is logsumexp(row) − row[target], the negative log-softmax of the true class, computed without ever forming a probability. Going through softmax and then log returns inf for the fourth test, where the true class has probability exp(−20000)."
+    },
+    {
+      "id": "ai-p0-np-17",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `broadcast_shape(a, b)`: given two shapes as tuples of ints, return the shape NumPy broadcasting produces as a tuple, or raise `ValueError` if they are incompatible.",
+      "starter": "def broadcast_shape(a, b):\n    pass\n",
+      "solution": "def broadcast_shape(a, b):\n    n = max(len(a), len(b))\n    a = (1,) * (n - len(a)) + tuple(a)\n    b = (1,) * (n - len(b)) + tuple(b)\n    out = []\n    for x, y in zip(a, b):\n        if x == y or y == 1:\n            out.append(x)\n        elif x == 1:\n            out.append(y)\n        else:\n            raise ValueError(\"shapes do not broadcast\")\n    return tuple(out)\n",
+      "setup": "def fails(a, b):\n    try:\n        broadcast_shape(a, b)\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "broadcast_shape((3, 1), (4,))",
+          "expected": [
+            3,
+            4
+          ]
+        },
+        {
+          "expr": "broadcast_shape((8, 1, 6, 1), (7, 1, 5))",
+          "expected": [
+            8,
+            7,
+            6,
+            5
+          ]
+        },
+        {
+          "expr": "broadcast_shape((), (2, 3))",
+          "expected": [
+            2,
+            3
+          ]
+        },
+        {
+          "expr": "broadcast_shape((5, 4), (5, 4))",
+          "expected": [
+            5,
+            4
+          ]
+        },
+        {
+          "expr": "broadcast_shape((2, 1), (1, 3))",
+          "expected": [
+            2,
+            3
+          ]
+        },
+        {
+          "expr": "broadcast_shape((0, 1), (1, 3))",
+          "expected": [
+            0,
+            3
+          ]
+        },
+        {
+          "expr": "fails((2, 3), (2,))",
+          "expected": true
+        },
+        {
+          "expr": "fails((3, 4), (4, 3))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Pad the shorter shape with leading 1s, then compare axis by axis from the right: equal sizes pass through, a 1 stretches to the other size, anything else is an error."
+    },
+    {
+      "id": "ai-p0-np-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain why a naive softmax overflows, why subtracting the maximum logit fixes it without changing the result, and why log-softmax should be computed directly instead of as log(softmax(x)).",
+      "model_answer": "Naive softmax computes exp(xᵢ) / Σ exp(xⱼ). In float64, exp overflows to inf for arguments above about 709.78 (about 88.7 in float32), so a single large logit produces inf / inf = nan. Softmax is invariant to adding a constant c to every logit: exp(xᵢ + c) / Σ exp(xⱼ + c) = exp(c) exp(xᵢ) / (exp(c) Σ exp(xⱼ)), and exp(c) cancels. Choosing c = −max(x) makes every exponent ≤ 0, so no term can overflow, and the largest term is exp(0) = 1, so the denominator is at least 1 and division by zero is impossible. Very negative shifted logits may underflow to 0, which is the correctly rounded answer for a probability. For the log, that underflow is fatal: log(0) = −inf, although the true log-probability is a finite number such as −1000, and −inf then poisons the loss and its gradient. Computing log-softmax as xᵢ − logsumexp(x), with logsumexp(x) = m + log Σ exp(xⱼ − m), never takes the log of a number below 1, so the result is finite for any finite logits. This is why libraries offer cross-entropy on logits rather than on probabilities.",
+      "rubric": [
+        "exp overflows above about 709 in float64 (about 88 in float32), giving inf / inf = nan",
+        "Softmax is shift-invariant: a common factor exp(c) cancels between numerator and denominator",
+        "With c = −max, all exponents are ≤ 0 and the largest term is exactly 1, so no overflow and no zero denominator",
+        "Underflow to 0 is harmless for a probability but log(0) = −inf loses a finite log-probability",
+        "log-softmax = x − logsumexp(x) with the max factored out stays finite; so the loss should take logits"
+      ],
+      "explain": "The fix rests on one identity, shift invariance, used twice: once to bound the exponents, and once to move the large part of the answer outside the log."
+    }
+  ]
+}

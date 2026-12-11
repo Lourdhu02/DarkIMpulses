@@ -1,0 +1,423 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 18,
+ "title": "Heap / priority queue, top-k",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-hq-01",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A binary heap is stored in a list with the root at index 0. What is the index of the parent of the item at index 8?",
+   "match": "number",
+   "accept": [
+    3
+   ],
+   "explain": "The parent of index i is (i - 1) // 2, so (8 - 1) // 2 = 3. Its children are at 2i + 1 and 2i + 2: indexes 7 and 8."
+  },
+  {
+   "id": "dsa-hq-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the time of `heapq.heappush` on a heap of `n` items? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*log\\s*2?\\s*\\(?\\s*n\\s*\\)?\\s*\\)"
+   ],
+   "explain": "The new item is placed at the end and sifted up along one root path, whose length is about log2 n."
+  },
+  {
+   "id": "dsa-hq-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the time of `heapq.heapify` on a list of `n` items? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Building bottom-up costs O(n) in total, because most nodes are near the bottom and sift down only a short way. It is cheaper than n pushes, which cost O(n log n)."
+  },
+  {
+   "id": "dsa-hq-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "All `n` items are pushed onto a heap and then popped one by one to get them in sorted order. What is the total time? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\*?\\s*log\\s*\\(?\\s*n\\s*\\)?\\s*\\)"
+   ],
+   "explain": "n pops at O(log n) each dominate; this is heap sort."
+  },
+  {
+   "id": "dsa-hq-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Numbers arrive one at a time, `n` in total, and you must end with the `k` largest (k is much smaller than n) using little memory. Which structure and cost are right?",
+   "options": [
+    "A min-heap capped at k items; O(n log k) time, O(k) space",
+    "A max-heap capped at k items; O(n log k) time, O(k) space",
+    "A max-heap of all items; O(k) time, O(n) space",
+    "A sorted list of all items; O(n) time, O(n) space"
+   ],
+   "answer": 0,
+   "explain": "Keep the k best so far. The one you may need to throw out is the smallest of them, so it must be at the root: a min-heap. A max-heap capped at k would expose the largest kept item, which is never the one to evict."
+  },
+  {
+   "id": "dsa-hq-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\nimport heapq\nh = []\nfor x in [3, 9, 4]:\n    heapq.heappush(h, -x)\nprint(heapq.heappop(h))\n```\n\nWhat is printed?",
+   "options": [
+    "-9",
+    "9",
+    "3",
+    "-3"
+   ],
+   "answer": 0,
+   "explain": "Negating turns the min-heap into a max-heap, but the stored values are the negatives. The pop returns -9; the caller must negate again to get 9."
+  },
+  {
+   "id": "dsa-hq-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\nimport heapq\ntasks = []\nheapq.heappush(tasks, (2, {\"name\": \"write\"}))\nheapq.heappush(tasks, (1, {\"name\": \"read\"}))\nheapq.heappush(tasks, (1, {\"name\": \"plan\"}))\n```\n\nWhat happens, and what is the usual fix?",
+   "options": [
+    "The third push raises `TypeError` because two dicts are compared when the priorities tie; push `(priority, counter, item)` instead",
+    "It works; ties are returned in insertion order automatically",
+    "The first push raises `TypeError` because dicts cannot be stored in a heap",
+    "It works, but the pop order of the two priority-1 tasks is random"
+   ],
+   "answer": 0,
+   "explain": "Tuples compare element by element. When the priorities are equal, Python moves on to compare the dicts, and dicts do not support `<`. A unique increasing counter as the second field settles every tie before the item is reached, and also makes ties come out in insertion order."
+  },
+  {
+   "id": "dsa-hq-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Jobs with deadlines keep arriving while a worker repeatedly takes the job with the earliest deadline. Which approach fits?",
+   "options": [
+    "A min-heap keyed on the deadline: push on arrival, pop to take the next job",
+    "Sort the jobs once at the start",
+    "A FIFO queue",
+    "Binary search over the deadlines"
+   ],
+   "answer": 0,
+   "explain": "The set changes between requests for the minimum. A heap gives O(log n) insert and O(log n) remove-min. Sorting once cannot account for later arrivals, and re-sorting each time costs far more."
+  },
+  {
+   "id": "dsa-hq-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "`h` is a valid min-heap list of distinct numbers with at least two items. Where is the largest number?",
+   "options": [
+    "Somewhere among the leaves, but not necessarily at `h[-1]`",
+    "Always at `h[-1]`",
+    "Always at `h[1]` or `h[2]`",
+    "At `h[len(h) // 2]`"
+   ],
+   "answer": 0,
+   "explain": "The heap rule only orders each parent against its children. The largest item cannot have a child (a child would have to be larger), so it is a leaf, but any leaf will do. For example `[1, 5, 2]` is a valid heap whose largest item is at index 1, a leaf."
+  },
+  {
+   "id": "dsa-hq-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A running median is kept with two heaps: `low` (a max-heap of the smaller half) and `high`\n(a min-heap of the larger half). Which pair of conditions must hold after every insert so\nthat the median can be read from the heap tops?",
+   "options": [
+    "Every item in `low` is <= every item in `high`, and the sizes differ by at most one",
+    "Both heaps always have exactly the same size",
+    "`low` holds the odd-positioned items and `high` the even-positioned ones",
+    "The top of `low` is greater than the top of `high`"
+   ],
+   "answer": 0,
+   "explain": "With the halves ordered and balanced, the middle item (or the two middle items) sits at the tops. Sizes cannot always be equal because the count may be odd."
+  },
+  {
+   "id": "dsa-hq-11",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `top_scores(scores, k)` returning the `k` largest values of `scores` in descending\norder. If there are fewer than `k` values, return them all. `k >= 0`. Duplicates are kept.",
+   "starter": "def top_scores(scores, k):\n    pass\n",
+   "solution": "def top_scores(scores, k):\n    import heapq\n    heap = []\n    for s in scores:\n        if len(heap) < k:\n            heapq.heappush(heap, s)\n        elif k and s > heap[0]:\n            heapq.heapreplace(heap, s)\n    return sorted(heap, reverse=True)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "top_scores([5, 1, 9, 3], 2)",
+     "expected": [
+      9,
+      5
+     ]
+    },
+    {
+     "expr": "top_scores([], 3)",
+     "expected": []
+    },
+    {
+     "expr": "top_scores([4], 1)",
+     "expected": [
+      4
+     ]
+    },
+    {
+     "expr": "top_scores([2, 2, 1], 2)",
+     "expected": [
+      2,
+      2
+     ]
+    },
+    {
+     "expr": "top_scores([-1, -5, -3], 2)",
+     "expected": [
+      -1,
+      -3
+     ]
+    },
+    {
+     "expr": "top_scores([1, 2], 5)",
+     "expected": [
+      2,
+      1
+     ]
+    },
+    {
+     "expr": "top_scores([7, 8], 0)",
+     "expected": []
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A min-heap of at most k items holds the best seen so far; its root is the weakest of them and is replaced whenever a larger score arrives."
+  },
+  {
+   "id": "dsa-hq-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`lists` is a list of lists, each already sorted ascending. Write `merge_sorted(lists)`\nreturning one sorted list with every item. Use a heap that holds at most one entry per\ninput list.",
+   "starter": "def merge_sorted(lists):\n    pass\n",
+   "solution": "def merge_sorted(lists):\n    import heapq\n    heap = [(lst[0], i, 0) for i, lst in enumerate(lists) if lst]\n    heapq.heapify(heap)\n    out = []\n    while heap:\n        val, i, j = heapq.heappop(heap)\n        out.append(val)\n        if j + 1 < len(lists[i]):\n            heapq.heappush(heap, (lists[i][j + 1], i, j + 1))\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "merge_sorted([[1, 4], [2, 3], [0]])",
+     "expected": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    {
+     "expr": "merge_sorted([])",
+     "expected": []
+    },
+    {
+     "expr": "merge_sorted([[], []])",
+     "expected": []
+    },
+    {
+     "expr": "merge_sorted([[1, 1], [1]])",
+     "expected": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "expr": "merge_sorted([[-2, 5], [-3]])",
+     "expected": [
+      -3,
+      -2,
+      5
+     ]
+    },
+    {
+     "expr": "merge_sorted([[7]])",
+     "expected": [
+      7
+     ]
+    },
+    {
+     "expr": "merge_sorted([list(range(i, 30000, 3)) for i in range(3)]) == list(range(30000))",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The heap holds the next unused item of each list, tagged with where it came from. Pop the smallest, then push that list's following item. With k lists and N items this is O(N log k)."
+  },
+  {
+   "id": "dsa-hq-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Files of sizes `sizes` must be combined into one. Each step combines two files and costs\nthe sum of their sizes; the result is a new file of that size. Write `combine_cost(sizes)`\nreturning the smallest possible total cost (0 for fewer than two files).\n\nThere can be 100,000 files.",
+   "starter": "def combine_cost(sizes):\n    pass\n",
+   "solution": "def combine_cost(sizes):\n    import heapq\n    heap = list(sizes)\n    heapq.heapify(heap)\n    total = 0\n    while len(heap) > 1:\n        s = heapq.heappop(heap) + heapq.heappop(heap)\n        total += s\n        heapq.heappush(heap, s)\n    return total\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "combine_cost([4, 3, 2, 6])",
+     "expected": 29
+    },
+    {
+     "expr": "combine_cost([])",
+     "expected": 0
+    },
+    {
+     "expr": "combine_cost([7])",
+     "expected": 0
+    },
+    {
+     "expr": "combine_cost([1, 1])",
+     "expected": 2
+    },
+    {
+     "expr": "combine_cost([5, 5, 5])",
+     "expected": 25
+    },
+    {
+     "expr": "combine_cost(list(range(1, 100001)))",
+     "expected": 81782502640
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "Always combine the two smallest files: a file's size is paid once for every combine it takes part in, so small files should be combined early. A heap gives the two smallest in O(log n); scanning or re-sorting each step is too slow for the last test."
+  },
+  {
+   "id": "dsa-hq-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `running_median(stream)` returning a list whose item `i` is the median of\n`stream[0..i]`. When the count is even, use the lower of the two middle values, so every\nresult is an item of the stream.\n\nAim for O(log n) per item using two heaps.",
+   "starter": "def running_median(stream):\n    pass\n",
+   "solution": "def running_median(stream):\n    import heapq\n    low, high = [], []\n    out = []\n    for x in stream:\n        heapq.heappush(low, -x)\n        heapq.heappush(high, -heapq.heappop(low))\n        if len(high) > len(low):\n            heapq.heappush(low, -heapq.heappop(high))\n        out.append(-low[0])\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "running_median([5, 2, 8, 1])",
+     "expected": [
+      5,
+      2,
+      5,
+      2
+     ]
+    },
+    {
+     "expr": "running_median([])",
+     "expected": []
+    },
+    {
+     "expr": "running_median([3])",
+     "expected": [
+      3
+     ]
+    },
+    {
+     "expr": "running_median([1, 1, 1])",
+     "expected": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "expr": "running_median([-1, -2, -3])",
+     "expected": [
+      -1,
+      -2,
+      -2
+     ]
+    },
+    {
+     "expr": "running_median([1, 2, 3, 4, 5])",
+     "expected": [
+      1,
+      1,
+      2,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "sum(running_median([(i * 7919) % 100003 for i in range(60000)]))",
+     "expected": 2998472032
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`low` is a max-heap (by negation) of the smaller half and `high` a min-heap of the larger half. Passing each new item through `low` into `high` keeps the halves ordered; moving one back when `high` is longer keeps `low` the same size or one larger, so the lower median is the top of `low`."
+  },
+  {
+   "id": "dsa-hq-15",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "`a` and `b` are lists sorted ascending. Write `smallest_pair_sums(a, b, k)` returning the\n`k` smallest values of `a[i] + b[j]` over all index pairs, in ascending order (fewer if\nthere are fewer than `k` pairs). Different pairs with the same sum each count.\n\nThe lists can hold thousands of items, so do not build every pair.",
+   "starter": "def smallest_pair_sums(a, b, k):\n    pass\n",
+   "solution": "def smallest_pair_sums(a, b, k):\n    import heapq\n    if not a or not b:\n        return []\n    heap = [(a[i] + b[0], i, 0) for i in range(min(len(a), k))]\n    heapq.heapify(heap)\n    out = []\n    while heap and len(out) < k:\n        s, i, j = heapq.heappop(heap)\n        out.append(s)\n        if j + 1 < len(b):\n            heapq.heappush(heap, (a[i] + b[j + 1], i, j + 1))\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "smallest_pair_sums([1, 7, 11], [2, 4, 6], 3)",
+     "expected": [
+      3,
+      5,
+      7
+     ]
+    },
+    {
+     "expr": "smallest_pair_sums([1, 1, 2], [1, 2, 3], 2)",
+     "expected": [
+      2,
+      2
+     ]
+    },
+    {
+     "expr": "smallest_pair_sums([], [1], 3)",
+     "expected": []
+    },
+    {
+     "expr": "smallest_pair_sums([1], [1], 5)",
+     "expected": [
+      2
+     ]
+    },
+    {
+     "expr": "smallest_pair_sums([-5, 0], [-1, 1], 4)",
+     "expected": [
+      -6,
+      -4,
+      -1,
+      1
+     ]
+    },
+    {
+     "expr": "smallest_pair_sums([1, 2], [3], 0)",
+     "expected": []
+    },
+    {
+     "expr": "sum(smallest_pair_sums(list(range(6000)), list(range(6000)), 1000))",
+     "expected": 28820
+    }
+   ],
+   "time_limit_s": 3,
+   "explain": "For a fixed `i`, the sums `a[i] + b[0], a[i] + b[1], ...` are ascending, so this is a merge of sorted rows. The heap holds the next unused pair of each row; only about k pops and pushes are needed."
+  },
+  {
+   "id": "dsa-hq-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "To find the `k` largest of `n` numbers, a common method keeps a min-heap of at most `k`\nitems: push while the heap has fewer than `k` items; afterwards, replace the root only\nwhen the new number is larger than the root.\n\nExplain why the heap holds exactly the `k` largest numbers at the end, and give the time\nand space cost.",
+   "model_answer": "Invariant: after processing any prefix of the input, the heap holds the k largest numbers of that prefix (or all of them if fewer than k have been seen). The root of the min-heap is the smallest of those, that is, the current k-th largest. When a new number arrives and is not larger than the root, at least k numbers already seen are at least as large, so it cannot belong to the k largest and is skipped. If it is larger than the root, it belongs to the top k, and the root is now only the (k+1)-th largest, so it is the right one to drop. Either way the invariant still holds, and after the last number the heap is the answer. Each number costs at most one O(log k) heap operation, so the time is O(n log k), and the heap never grows past k items, so the space is O(k).",
+   "rubric": [
+    "States the invariant: the heap holds the k largest numbers seen so far",
+    "The root is the smallest kept item, i.e. the current k-th largest",
+    "A number not larger than the root cannot be in the top k, so skipping it is safe",
+    "A larger number pushes the root out, and the root is the correct item to drop",
+    "Time O(n log k)",
+    "Space O(k)"
+   ],
+   "explain": "A min-heap exposes the weakest of the current winners, which is the only item a newcomer needs to beat."
+  }
+ ]
+}

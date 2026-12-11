@@ -1,0 +1,295 @@
+{
+ "track": "system-design",
+ "phase": "Phase 1 · Building blocks",
+ "order": 3,
+ "title": "Storage engines and indexes",
+ "est_hours": 6,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-sto-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A metrics store ingests millions of small writes per second and reads mostly recent data. Which\nstorage engine family fits the write path best, and why?",
+   "options": [
+    "LSM tree: writes go to memory and a sequential log, and are flushed to sorted files in the background",
+    "B-tree: every write updates the page in place, which is the cheapest write",
+    "A hash index on disk with no log, because hashing is O(1)",
+    "An append-only file with no index, read by full scans"
+   ],
+   "answer": 0,
+   "explain": "LSM trees turn random writes into sequential ones (commit log + memtable, then sorted SSTables), which suits write-heavy loads. The cost moves to reads (several files to check) and to background compaction. B-trees favour reads and in-place updates."
+  },
+  {
+   "id": "sd-sto-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A table has an index on `(customer_id, created_at)`. Which query can **not** use it efficiently?",
+   "options": [
+    "`WHERE created_at > now() - interval '1 day'`",
+    "`WHERE customer_id = 42 ORDER BY created_at DESC LIMIT 20`",
+    "`WHERE customer_id = 42 AND created_at > '2026-01-01'`",
+    "`WHERE customer_id = 42`"
+   ],
+   "answer": 0,
+   "explain": "A composite index is sorted by the first column, then the second within it. Without a condition on `customer_id`, rows with recent `created_at` are scattered through the whole index. The leftmost prefix rule decides which queries an index can serve."
+  },
+  {
+   "id": "sd-sto-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "LSM-based stores keep a Bloom filter for each sorted file. What does it buy on a point read?",
+   "options": [
+    "It answers \"definitely not in this file\" without touching the file, so most files are skipped",
+    "It returns the value directly from memory",
+    "It guarantees the key is in the file when it says yes",
+    "It keeps the files sorted"
+   ],
+   "answer": 0,
+   "explain": "A Bloom filter has no false negatives: \"no\" is certain, so that file is skipped. \"Maybe\" can be wrong, which only costs an extra read. This cuts the read amplification of checking many files."
+  },
+  {
+   "id": "sd-sto-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A Bloom filter uses 10 bits per stored key and 7 hash functions. Using the approximation\n`p = (1 - e^(-k·n/m))^k`, what is the false-positive rate in percent? Answer to two decimal places.",
+   "match": "number",
+   "accept": [
+    0.82
+   ],
+   "tol": 0.02,
+   "explain": "k·n/m = 7 / 10 = 0.7; 1 - e^-0.7 ≈ 0.5034; raised to the 7th power ≈ 0.00819, about 0.82%. Roughly 1% for 10 bits per key is worth remembering."
+  },
+  {
+   "id": "sd-sto-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "For a Bloom filter with `m/n = 10` bits per key, the number of hash functions that minimises false\npositives is `(m/n) · ln 2`. What whole number of hash functions would you use?",
+   "match": "number",
+   "accept": [
+    7
+   ],
+   "tol": 0,
+   "explain": "10 × 0.693 ≈ 6.93, so 7. Fewer hashes leave too many zero bits unused; more hashes fill the filter too fast."
+  },
+  {
+   "id": "sd-sto-06",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A crawler keeps a Bloom filter of 1 billion seen URLs at 10 bits per URL. How much memory is that,\nin GB (10^9 bytes)?",
+   "match": "number",
+   "accept": [
+    1.25
+   ],
+   "tol": 0.01,
+   "explain": "10^9 × 10 bits = 10^10 bits = 1.25 × 10^9 bytes = 1.25 GB. Storing the URLs themselves (around 100 bytes each) would take about 100 GB."
+  },
+  {
+   "id": "sd-sto-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What makes an index \"covering\" for a query?",
+   "options": [
+    "It contains every column the query needs, so the table itself is not read",
+    "It covers every row of the table",
+    "It is defined on every column of the table",
+    "It is the primary key"
+   ],
+   "answer": 0,
+   "explain": "If the index holds all selected and filtered columns (for example via `INCLUDE`), the database can answer from the index alone. It costs extra space and slower writes."
+  },
+  {
+   "id": "sd-sto-08",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Which store fits a payments ledger that needs multi-row transactions, constraints and ad-hoc\naudit queries?",
+   "options": [
+    "A relational database such as PostgreSQL",
+    "A key-value cache with a TTL",
+    "A wide-column store with last-write-wins",
+    "Blob storage with one file per entry"
+   ],
+   "answer": 0,
+   "explain": "Money movement needs atomic multi-row writes, constraints and joins for audits. A relational database gives all three; the data volume of most ledgers is modest."
+  },
+  {
+   "id": "sd-sto-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which statement about write amplification is true?",
+   "options": [
+    "LSM compaction rewrites data several times as files are merged, so bytes written to disk exceed bytes written by the application",
+    "B-trees never write more than the application writes",
+    "Write amplification only exists on spinning disks",
+    "Adding indexes reduces write amplification"
+   ],
+   "answer": 0,
+   "explain": "Every merge rewrites data into new files, and each level of an LSM tree can rewrite it again. B-trees amplify too: a small change rewrites a whole page, plus the write-ahead log. Each extra index is another structure to update."
+  },
+  {
+   "id": "sd-sto-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does an inverted index for full-text search map?",
+   "options": [
+    "Each term to the list of documents (and positions) that contain it",
+    "Each document to the list of its terms",
+    "Each document to its embedding vector",
+    "Each term to its synonyms"
+   ],
+   "answer": 0,
+   "explain": "\"Inverted\" because it flips document → terms into term → documents (a posting list). A query intersects or scores posting lists instead of scanning documents."
+  },
+  {
+   "id": "sd-sto-11",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A sharded database needs a secondary index on `email`. Which statement is correct?",
+   "options": [
+    "A local index per shard makes writes cheap but a lookup by email must query every shard; a global index partitioned by email makes the lookup one shard but a write may touch two shards",
+    "A local index makes lookups by email touch one shard",
+    "A global index makes writes cheaper than a local one",
+    "Secondary indexes cannot exist on sharded data"
+   ],
+   "answer": 0,
+   "explain": "Local (document-partitioned) indexes live with the rows, so writes stay on one shard and reads scatter-gather. Global (term-partitioned) indexes are themselves sharded by the indexed value: reads are targeted, writes update another shard, usually asynchronously."
+  },
+  {
+   "id": "sd-sto-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Users upload profile photos of up to 5 MB. Where do the bytes and the metadata go?",
+   "options": [
+    "Bytes in object storage behind a CDN; owner, size, key and URL in the database",
+    "Bytes and metadata as a BLOB column in the main database",
+    "Bytes in the cache with no TTL",
+    "Bytes split into rows of a wide-column store"
+   ],
+   "answer": 0,
+   "explain": "Object storage is cheap, durable and built for large immutable objects, and a CDN serves them close to users. The database keeps small, queryable metadata. Large blobs in the main database bloat backups and replication."
+  },
+  {
+   "id": "sd-sto-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `bloom_fp(m_bits, n_items, k_hashes)`: the approximate false-positive rate\n`(1 - e^(-k·n/m))^k` of a Bloom filter. With no items stored it is `0.0`.\n\nExample: `bloom_fp(10_000, 1_000, 7)` is about `0.00819`.",
+   "starter": "def bloom_fp(m_bits, n_items, k_hashes):\n    pass\n",
+   "solution": "import math\n\ndef bloom_fp(m_bits, n_items, k_hashes):\n    return (1 - math.exp(-k_hashes * n_items / m_bits)) ** k_hashes\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "bloom_fp(10_000, 1_000, 7)",
+     "expected": 0.008193722065862417,
+     "tol": 1e-06
+    },
+    {
+     "expr": "bloom_fp(10_000, 0, 7)",
+     "expected": 0.0,
+     "tol": 1e-12
+    },
+    {
+     "expr": "bloom_fp(1_000, 1_000, 1)",
+     "expected": 0.6321205588285577,
+     "tol": 1e-06
+    },
+    {
+     "expr": "bloom_fp(9_600_000, 1_000_000, 7)",
+     "expected": 0.009965154527860823,
+     "tol": 1e-06
+    },
+    {
+     "expr": "bloom_fp(20_000, 1_000, 14)",
+     "expected": 6.713708129260065e-05,
+     "tol": 1e-08
+    },
+    {
+     "expr": "bloom_fp(10_000, 1_000, 2) > bloom_fp(10_000, 1_000, 7)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "After inserting n items with k hashes into m bits, each bit is still zero with probability about e^(-kn/m). A false positive needs all k probed bits set. Doubling the bits per key with k scaled to match drops the rate from about 0.8% to about 0.007%."
+  },
+  {
+   "id": "sd-sto-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `size_bloom(n_items, target_fp)` returning `(m_bits, k_hashes)`: the bits needed,\n`m = ceil(-n · ln(p) / (ln 2)^2)`, and the hash count `k = max(1, round(m / n · ln 2))`.\n\nExample: `size_bloom(1_000_000, 0.01)` is `(9585059, 7)`.",
+   "starter": "def size_bloom(n_items, target_fp):\n    pass\n",
+   "solution": "import math\n\ndef size_bloom(n_items, target_fp):\n    m = math.ceil(-n_items * math.log(target_fp) / math.log(2) ** 2)\n    k = max(1, round(m / n_items * math.log(2)))\n    return (m, k)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "size_bloom(1_000_000, 0.01)",
+     "expected": [
+      9585059,
+      7
+     ]
+    },
+    {
+     "expr": "size_bloom(1_000_000, 0.001)",
+     "expected": [
+      14377588,
+      10
+     ]
+    },
+    {
+     "expr": "size_bloom(1_000, 0.5)",
+     "expected": [
+      1443,
+      1
+     ]
+    },
+    {
+     "expr": "size_bloom(10**9, 0.01)",
+     "expected": [
+      9585058378,
+      7
+     ]
+    },
+    {
+     "expr": "size_bloom(100, 0.0001)",
+     "expected": [
+      1918,
+      13
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "About 9.6 bits per key give 1% and each tenfold cut in the rate costs about 4.8 more bits per key, independent of the key size. That is why Bloom filters stay small even for billions of long URLs."
+  },
+  {
+   "id": "sd-sto-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Compare a B-tree and an LSM tree as storage engines: how each handles a write and a point read,\nwhere each spends extra work, and which workloads suit each.",
+   "model_answer": "B-tree: data lives in fixed-size pages in a sorted tree; a write finds the leaf page and updates it in place (plus a write-ahead log entry), possibly splitting pages. A point read walks a few levels, often cached, so reads are predictable. Costs: random writes, page-sized writes for small changes, fragmentation. LSM: a write appends to a commit log and goes into an in-memory sorted table; when full it is flushed as an immutable sorted file, and background compaction merges files. A point read checks the memtable then files from newest to oldest, using Bloom filters to skip most. Costs: read amplification across files, compaction I/O and its latency spikes, space for obsolete versions until compacted. B-trees suit read-heavy, transactional workloads with range queries (PostgreSQL, MySQL); LSMs suit write-heavy ingest such as time series, logs and wide-column or KV stores (RocksDB, Cassandra).",
+   "rubric": [
+    "B-tree write: in-place page update plus WAL; read: a few levels, predictable",
+    "LSM write: log + memtable, flushed to immutable sorted files, merged by compaction",
+    "LSM read: memtable then files newest first, Bloom filters to skip",
+    "Where the extra work goes: page writes and fragmentation vs compaction and read amplification",
+    "Workload fit: read-heavy/transactional for B-tree, write-heavy ingest for LSM"
+   ],
+   "explain": "Neither is better in general; each moves cost to a different place. Say which cost your workload can afford."
+  },
+  {
+   "id": "sd-sto-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "An `orders` table has 500 million rows and takes 2,000 inserts per second. Its two main queries\nare \"a customer's 20 most recent orders\" and \"all orders in status `pending` older than 10\nminutes\" (a few hundred rows). Propose indexes and justify each, including their cost.",
+   "model_answer": "For the customer query: a composite B-tree index on (customer_id, created_at DESC), possibly INCLUDE the few columns the list page shows, so the query is an index range scan of 20 entries, or even index-only. For the pending query: most orders are not pending, so a partial index on (created_at) WHERE status = 'pending' stays tiny and is cheap to maintain; a full index on status would be large and low-selectivity. Cost: each index is another structure updated on every insert and status change, more WAL and replication traffic, and more storage; at 2,000 inserts/s two indexes are fine, but avoid indexing columns no query uses. Verify with EXPLAIN on realistic data, and watch that the status update moves rows out of the partial index (an update per order).",
+   "rubric": [
+    "Composite (customer_id, created_at) in that order, matching filter then sort",
+    "Optionally covering (INCLUDE) so the list query avoids the table",
+    "Partial index for pending orders instead of a full low-selectivity status index",
+    "Write cost: every index slows inserts and updates and adds WAL/replication and storage",
+    "Validates with EXPLAIN / realistic data"
+   ],
+   "explain": "Indexes follow queries: equality columns first, then the sort or range column, and a partial index when the query only ever touches a small, filtered subset."
+  }
+ ]
+}

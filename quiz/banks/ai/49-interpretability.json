@@ -1,0 +1,300 @@
+{
+ "track": "ai",
+ "phase": "Phase 7 · Frontier electives",
+ "order": 49,
+ "title": "Mechanistic interpretability",
+ "est_hours": 12,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p7-interp-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In the residual-stream view of a transformer (Elhage et al. 2021, *A Mathematical Framework for Transformer Circuits*), how do layers interact?",
+   "options": [
+    "Each layer replaces the previous layer's output",
+    "Each attention head and MLP reads from the residual stream with a linear map and adds its output back into it, so the stream is a shared communication channel",
+    "Layers communicate only through attention weights",
+    "Only the last layer writes to the stream"
+   ],
+   "answer": 1,
+   "explain": "Because every component's output is added, the final logits decompose into a sum of contributions from each component and path, which is what makes direct attribution possible."
+  },
+  {
+   "id": "ai-p7-interp-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "For one attention head, what are the QK and OV circuits?",
+   "options": [
+    "The query and key biases",
+    "W_Q^T W_K decides where the head attends (a bilinear form on residual vectors); W_O W_V decides what is moved from the attended position and how it is written",
+    "Two separate attention heads",
+    "The two halves of the MLP"
+   ],
+   "answer": 1,
+   "explain": "Splitting a head into 'where to look' and 'what to copy' lets each be studied as a low-rank matrix in residual-stream space."
+  },
+  {
+   "id": "ai-p7-interp-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A head has d_model = 768 and d_head = 64. What is the maximum rank of its OV matrix W_O W_V (768 x 768)?",
+   "match": "number",
+   "accept": [
+    64
+   ],
+   "tol": 0,
+   "explain": "Both factors pass through the 64-dimensional head space, so the product has rank at most 64. Heads are low-rank maps inside a much larger stream."
+  },
+  {
+   "id": "ai-p7-interp-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How does an induction head complete the pattern [A][B] … [A] → [B]?",
+   "options": [
+    "It memorises bigram statistics from training",
+    "A previous-token head writes 'the token before me was A' into each position; the induction head's query at the second A matches keys carrying that information (K-composition) and copies B through its OV circuit",
+    "It attends to the first token of the sequence",
+    "It uses the MLP to look up B"
+   ],
+   "answer": 1,
+   "explain": "It needs two heads in different layers, which is why attention-only models with one layer cannot form it. The mechanism generalises to any repeated sequence, seen or unseen in training."
+  },
+  {
+   "id": "ai-p7-interp-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What did Olsson et al. 2022 (*In-context Learning and Induction Heads*) observe during training?",
+   "options": [
+    "Induction heads form gradually throughout training",
+    "Induction heads form in a short phase change, visible as a bump in the training loss, at the same time as a sharp improvement in in-context learning",
+    "Induction heads only appear in models above 10B parameters",
+    "In-context learning appears before any attention heads form"
+   ],
+   "answer": 1,
+   "explain": "They measure in-context learning as the loss on late tokens minus early tokens of a context, and show it changes abruptly at the same point; the paper argues induction heads may be the mechanism behind most in-context learning."
+  },
+  {
+   "id": "ai-p7-interp-06",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `induction_predict(tokens)`: idealised induction-head behaviour. Find the most recent earlier occurrence of the last token and return the token that followed it; return `None` if there is none.",
+   "starter": "def induction_predict(tokens):\n    pass\n",
+   "solution": "def induction_predict(tokens):\n    if not tokens:\n        return None\n    last = tokens[-1]\n    for i in range(len(tokens) - 2, -1, -1):\n        if tokens[i] == last:\n            return tokens[i + 1]\n    return None\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "induction_predict(['A', 'B', 'C', 'A'])",
+     "expected": "B"
+    },
+    {
+     "expr": "induction_predict(['A', 'B', 'A', 'C', 'A'])",
+     "expected": "C"
+    },
+    {
+     "expr": "induction_predict(['X', 'Y'])",
+     "expected": null
+    },
+    {
+     "expr": "induction_predict(['Q'])",
+     "expected": null
+    },
+    {
+     "expr": "induction_predict([1, 2, 1, 2, 1])",
+     "expected": 2
+    },
+    {
+     "expr": "induction_predict([])",
+     "expected": null
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The most recent match wins, as with attention that is sharpest on the latest key. Measuring a real head against this rule on repeated random sequences is the standard induction-head test."
+  },
+  {
+   "id": "ai-p7-interp-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "According to *Toy Models of Superposition* (Elhage et al. 2022), when does a model store more features than it has dimensions?",
+   "options": [
+    "Never; each feature needs its own dimension",
+    "When features are sparse (rarely active together), so the interference from packing them non-orthogonally rarely costs much",
+    "Only in the embedding layer",
+    "Only when features are equally important and dense"
+   ],
+   "answer": 1,
+   "explain": "Sparsity makes superposition cheap. The result is polysemantic neurons: one neuron participates in several unrelated features, which is why neurons are a poor unit of analysis."
+  },
+  {
+   "id": "ai-p7-interp-08",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A sparse autoencoder used for dictionary learning on model activations has which structure?",
+   "options": [
+    "A deep convolutional network",
+    "A wide ReLU encoder to many more latents than the activation dimension, a linear decoder, and a loss of reconstruction error plus an L1 penalty on the latents",
+    "A transformer trained on the same text",
+    "A linear probe for one concept"
+   ],
+   "answer": 1,
+   "explain": "The L1 term makes few latents active per input, so each latent tends to align with one feature (Bricken et al. 2023, *Towards Monosemanticity*)."
+  },
+  {
+   "id": "ai-p7-interp-09",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `sae_loss(x, W_enc, b_enc, W_dec, b_dec, l1)` for one activation vector: `f = ReLU(W_enc x + b_enc)` (W_enc has one row per latent), `x_hat = W_dec f + b_dec` (W_dec has one row per input dimension), loss = mean squared reconstruction error over dimensions + `l1 * sum(|f|)`. Return `(loss, f)`.",
+   "starter": "def sae_loss(x, W_enc, b_enc, W_dec, b_dec, l1):\n    pass\n",
+   "solution": "def sae_loss(x, W_enc, b_enc, W_dec, b_dec, l1):\n    f = [max(0.0, sum(w * v for w, v in zip(row, x)) + b) for row, b in zip(W_enc, b_enc)]\n    x_hat = [sum(w * a for w, a in zip(row, f)) + b for row, b in zip(W_dec, b_dec)]\n    mse = sum((a - b) ** 2 for a, b in zip(x, x_hat)) / len(x)\n    return mse + l1 * sum(abs(a) for a in f), f\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "sae_loss([1.0, 0.0], [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]], [0.0, 0.0, 0.0], [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [0.0, 0.0], 0.0)",
+     "expected": [
+      0.0,
+      [
+       1.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "sae_loss([1.0, 0.0], [[1.0, 0.0], [0.0, 1.0], [-1.0, 0.0]], [0.0, 0.0, 0.0], [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], [0.0, 0.0], 0.1)",
+     "expected": [
+      0.1,
+      [
+       1.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "sae_loss([2.0, 2.0], [[0.5, 0.5]], [-1.0], [[1.0], [1.0]], [0.0, 0.0], 0.5)",
+     "expected": [
+      1.5,
+      [
+       1.0
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "sae_loss([0.0, 0.0], [[1.0, 1.0]], [-0.5], [[1.0], [1.0]], [0.1, 0.1], 1.0)",
+     "expected": [
+      0.010000000000000002,
+      [
+       0.0
+      ]
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The ReLU zeroes negative pre-activations, so inactive latents cost no L1. The trade-off between the two terms is set by l1: too small gives dense, uninterpretable codes; too large gives poor reconstruction."
+  },
+  {
+   "id": "ai-p7-interp-10",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Activation patching: the clean run's logit difference is 4.0, the corrupted run's is -1.0, and patching one head's clean output into the corrupted run gives 2.5. What fraction of the difference does the patch recover?",
+   "match": "number",
+   "accept": [
+    0.7
+   ],
+   "tol": 1e-09,
+   "explain": "(2.5 + 1.0) / (4.0 + 1.0) = 0.7. Normalising by the clean-corrupted gap makes patching results comparable across components and prompts."
+  },
+  {
+   "id": "ai-p7-interp-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does activation patching test that a correlational probe does not?",
+   "options": [
+    "Whether a concept is linearly decodable",
+    "Whether a specific activation causally affects the output: replacing it with its value from another input changes the behaviour",
+    "Whether the model has converged",
+    "The gradient of the loss"
+   ],
+   "answer": 1,
+   "explain": "A probe can decode information the model never uses. Patching intervenes, so it shows what the computation depends on, under the chosen clean and corrupted inputs."
+  },
+  {
+   "id": "ai-p7-interp-12",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What is the logit lens?",
+   "options": [
+    "A visualisation of attention patterns",
+    "Applying the final norm and unembedding to an intermediate residual-stream state to see which tokens it already predicts",
+    "A regularisation method",
+    "A way to prune heads"
+   ],
+   "answer": 1,
+   "explain": "Because the residual stream is shared, intermediate states can be read with the output head. It works better in some models than others, since early layers need not use the final basis."
+  },
+  {
+   "id": "ai-p7-interp-13",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "You compute a head's direct logit attribution for the correct token by dotting its output with the token's unembedding direction. What does this miss?",
+   "options": [
+    "Nothing; it is the head's full effect",
+    "Indirect effects through later layers that read the head's output, and the nonlinearity of the final norm, which is usually frozen at its observed scale",
+    "The softmax over the vocabulary only",
+    "The embedding"
+   ],
+   "answer": 1,
+   "explain": "Direct attribution measures only the path straight to the logits. A head whose main job is to feed a later head (like a previous-token head) can have a small direct effect but a large total one."
+  },
+  {
+   "id": "ai-p7-interp-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Bricken et al. 2023 trained sparse autoencoders of several sizes on the same activations. What happened to features as the dictionary grew?",
+   "options": [
+    "The same features repeated",
+    "Features split: a broad feature in a small dictionary became several more specific features in a larger one",
+    "All features became dead",
+    "Reconstruction got worse"
+   ],
+   "answer": 1,
+   "explain": "Feature splitting suggests the 'true' number of features is not well defined; dictionary size sets the granularity you see."
+  },
+  {
+   "id": "ai-p7-interp-15",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A linear probe decodes 'is this sentence in French' from layer 6 with 99 percent accuracy. What can you conclude?",
+   "options": [
+    "The model uses this feature at layer 6",
+    "The information is linearly available at layer 6; whether the model uses it needs an intervention such as ablation or patching",
+    "Layer 6 is a French-detection layer",
+    "The probe has overfitted"
+   ],
+   "answer": 1,
+   "explain": "Decodability is necessary but not sufficient for use. Probes can also pick up correlated features, so control tasks and interventions are needed."
+  },
+  {
+   "id": "ai-p7-interp-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Describe how you would find and verify an induction head in a small transformer you trained.",
+   "model_answer": "Build inputs of random tokens repeated twice, [x1 … xn x1 … xn], so the second half can only be predicted by copying. First check behaviour: loss on the second half falls far below the first. Then compute, for every head, an induction score: average attention from position t in the second copy to position t - n + 1 (the token after the earlier occurrence of the current token). Heads with high scores are candidates. Also find previous-token heads in earlier layers (attention to t - 1). Verify causally: ablate (zero- or mean-ablate) the candidate head and check that second-half loss rises; patch its output from a clean repeated sequence into a corrupted one and measure the recovered logit difference; check the OV circuit copies (its eigenvalues are mostly positive, mapping tokens to themselves) and that its keys depend on the previous-token head (K-composition) by ablating that head. Finally track the induction score over training checkpoints and see whether it appears in the phase change with the in-context learning score.",
+   "rubric": [
+    "Repeated random-token sequences as the test input",
+    "Induction score from attention to the token after the earlier occurrence",
+    "Identify the previous-token head it composes with",
+    "Causal checks: ablation and patching, not attention patterns alone",
+    "Copying OV circuit and timing of formation over training"
+   ],
+   "explain": "Attention patterns suggest; interventions confirm."
+  }
+ ]
+}

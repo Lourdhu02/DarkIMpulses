@@ -1,0 +1,396 @@
+{
+  "track": "ai",
+  "phase": "Phase 2 · Deep learning core",
+  "order": 17,
+  "title": "Attention and the transformer block",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p2-attn-01",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `attention(Q, K, V, mask=None)` for scaled dot-product attention on plain lists: `Q` is Tq × d, `K` is Tk × d, `V` is Tk × dv. Scores are `q·k / sqrt(d)`; where `mask[i][j]` is `False` the score is excluded (treated as −∞); softmax over keys; return the Tq × dv output. Every row of the mask keeps at least one key. Keep the softmax stable.",
+      "starter": "def attention(Q, K, V, mask=None):\n    pass\n",
+      "solution": "import math\n\ndef attention(Q, K, V, mask=None):\n    d = len(Q[0])\n    out = []\n    for i, q in enumerate(Q):\n        s = [sum(a * b for a, b in zip(q, k)) / math.sqrt(d) for k in K]\n        if mask is not None:\n            s = [v if mask[i][j] else -math.inf for j, v in enumerate(s)]\n        m = max(s)\n        e = [math.exp(v - m) for v in s]\n        z = sum(e)\n        w = [v / z for v in e]\n        out.append([sum(w[j] * V[j][c] for j in range(len(V))) for c in range(len(V[0]))])\n    return out\n",
+      "setup": "Q2 = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]\nK2 = [[1.0, 0.0], [0.0, 1.0], [-1.0, 1.0]]\nV2 = [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]\nCAUSAL3 = [[True, False, False], [True, True, False], [True, True, True]]\n",
+      "tests": [
+        {
+          "expr": "attention([[1.0, 0.0]], [[1.0, 0.0], [0.0, 1.0]], [[1.0, 2.0], [3.0, 4.0]])",
+          "expected": [
+            [
+              1.6604769013466862,
+              2.6604769013466862
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "attention(Q2, K2, V2)",
+          "expected": [
+            [
+              2.128107799656032,
+              3.128107799656032
+            ],
+            [
+              3.4066725560787154,
+              4.406672556078716
+            ],
+            [
+              2.5933274439212846,
+              3.5933274439212846
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "attention(Q2, K2, V2, CAUSAL3)",
+          "expected": [
+            [
+              1.0,
+              2.0
+            ],
+            [
+              2.3395230986533138,
+              3.3395230986533138
+            ],
+            [
+              2.5933274439212846,
+              3.5933274439212846
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "attention([[100.0, 100.0]], [[100.0, 0.0], [0.0, 100.0], [100.0, 100.0]], V2)",
+          "expected": [
+            [
+              5.0,
+              6.0
+            ]
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "attention([[1.0, 2.0], [3.0, 4.0]], [[5.0, 6.0]], [[7.0, 8.0, 9.0]])",
+          "expected": [
+            [
+              7.0,
+              8.0,
+              9.0
+            ],
+            [
+              7.0,
+              8.0,
+              9.0
+            ]
+          ],
+          "tol": 1e-12
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Each output row is a convex combination of the value rows, weighted by softmax(q Kᵀ / sqrt(d)). Masked scores become −∞ so their exponentials are exactly 0 and the remaining weights still sum to 1. Subtracting the row maximum keeps scores of size 10⁴ from overflowing. With a single key, the output is that key's value whatever the query. These values match `torch.nn.functional.scaled_dot_product_attention`."
+    },
+    {
+      "id": "ai-p2-attn-02",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `mha(X, Wq, Wk, Wv, Wo, n_heads, causal=False)`: multi-head self-attention without biases on plain lists. `X` is T × d; each weight is d × d and applied as `X @ W`. Head h uses columns `h·d/n_heads` to `(h+1)·d/n_heads − 1` of Q, K and V, with scale `1/sqrt(d/n_heads)`; with `causal=True` position i may attend only to j ≤ i. Concatenate the heads in order and multiply by `Wo`. Raise `ValueError` if d is not divisible by `n_heads`.",
+      "starter": "def mha(X, Wq, Wk, Wv, Wo, n_heads, causal=False):\n    pass\n",
+      "solution": "import math\n\ndef mha(X, Wq, Wk, Wv, Wo, n_heads, causal=False):\n    T, d = len(X), len(X[0])\n    if d % n_heads:\n        raise ValueError(\"d_model must be divisible by n_heads\")\n    dh = d // n_heads\n\n    def proj(A, W):\n        return [[sum(a[k] * W[k][j] for k in range(len(a))) for j in range(len(W[0]))] for a in A]\n\n    Q, K, V = proj(X, Wq), proj(X, Wk), proj(X, Wv)\n    concat = [[0.0] * d for _ in range(T)]\n    for h in range(n_heads):\n        lo = h * dh\n        for i in range(T):\n            s = []\n            for j in range(T):\n                if causal and j > i:\n                    s.append(-math.inf)\n                else:\n                    s.append(sum(Q[i][lo + c] * K[j][lo + c] for c in range(dh)) / math.sqrt(dh))\n            m = max(s)\n            e = [math.exp(v - m) for v in s]\n            z = sum(e)\n            for c in range(dh):\n                concat[i][lo + c] = sum(e[j] / z * V[j][lo + c] for j in range(T))\n    return proj(concat, Wo)\n",
+      "setup": "import random as _r\n_g = _r.Random(7)\ndef _m(n, m):\n    return [[round(_g.uniform(-1, 1), 3) for _ in range(m)] for _ in range(n)]\nX3 = _m(3, 4)\nWQ, WK, WV, WO = _m(4, 4), _m(4, 4), _m(4, 4), _m(4, 4)\nI4 = [[1.0 if i == j else 0.0 for j in range(4)] for i in range(4)]\nX1 = [[0.5, -1.0, 2.0, 0.0]]\ndef _raises():\n    try:\n        mha(X3, WQ, WK, WV, WO, 3)\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "mha(X3, WQ, WK, WV, WO, 1)",
+          "expected": [
+            [
+              0.39900568541275133,
+              -0.3931279647761263,
+              0.20337224870703458,
+              -0.271669321036352
+            ],
+            [
+              0.4098477294187941,
+              -0.3999362250626109,
+              0.2979096283713906,
+              -0.2800419935466629
+            ],
+            [
+              0.39054167266326856,
+              -0.3527933643831321,
+              0.3121731900190092,
+              -0.28412857355714344
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mha(X3, WQ, WK, WV, WO, 2)",
+          "expected": [
+            [
+              0.47641145723470774,
+              -0.3459420654724589,
+              0.213134214996513,
+              -0.2665847617473428
+            ],
+            [
+              0.3229825119243674,
+              -0.4430785866296614,
+              0.27147507938303983,
+              -0.2876100883277163
+            ],
+            [
+              0.4157428124458325,
+              -0.3511818433809662,
+              0.2797302701375756,
+              -0.26218280938752936
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mha(X3, WQ, WK, WV, WO, 2, causal=True)",
+          "expected": [
+            [
+              0.57812024,
+              -0.5400804760000001,
+              1.5853880489999999,
+              -0.391287475
+            ],
+            [
+              0.25051421704480203,
+              -0.10520700665305545,
+              0.7141551140731058,
+              -0.43029532819453015
+            ],
+            [
+              0.4157428124458325,
+              -0.3511818433809662,
+              0.2797302701375756,
+              -0.26218280938752936
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mha(X3, WQ, WK, WV, WO, 4, causal=True)[0]",
+          "expected": [
+            0.57812024,
+            -0.5400804760000001,
+            1.5853880489999999,
+            -0.391287475
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mha(X1, WQ, WK, WV, I4, 2)",
+          "expected": [
+            [
+              -1.0430000000000001,
+              1.5265,
+              -2.327,
+              1.095
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "_raises()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 10,
+      "explain": "Projections are shared; heads differ only in which slice of the projected features they use, each with its own softmax and scale 1/sqrt(d_head). Under the causal mask the first position attends only to itself, so its output is its own value vector times Wo (fourth test); with a single token the same holds without a mask (fifth test, Wo = I). Splitting by contiguous column blocks is the same as PyTorch's `view(T, n_heads, d_head)`. These values match a torch implementation using `scaled_dot_product_attention`."
+    },
+    {
+      "id": "ai-p2-attn-03",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "q and k are independent random vectors of dimension d_k = 64 whose components are independent with mean 0 and variance 1. What is the variance of q · k?",
+      "match": "number",
+      "accept": [
+        64
+      ],
+      "tol": 0,
+      "explain": "q·k is a sum of 64 independent products, each with mean 0 and variance E[q²]E[k²] = 1, so the variance is 64 and the standard deviation 8. Dividing by sqrt(64) = 8 brings the scores back to unit variance before the softmax."
+    },
+    {
+      "id": "ai-p2-attn-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "One GPT-2-style transformer block with d_model = 768: Q, K, V and output projections (each 768 × 768 with bias), an MLP 768 → 3072 → 768 with biases, and two LayerNorms with gain and bias. How many parameters does the block have?",
+      "match": "number",
+      "accept": [
+        7087872
+      ],
+      "tol": 0,
+      "explain": "Attention: 4 · (768² + 768) = 2 362 368. MLP: 768 · 3072 + 3072 + 3072 · 768 + 768 = 4 722 432. LayerNorms: 2 · 1536 = 3 072. Total 7 087 872, close to the 12·d² ≈ 7.08 M rule of thumb (4d² attention + 8d² MLP); twelve such blocks are about 85 M of GPT-2 small's 124 M, the rest being embeddings."
+    },
+    {
+      "id": "ai-p2-attn-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Q and K have shape (B, h, T, d_k). What is the shape of `Q @ K.transpose(-2, -1)`, and what does its entry [b, i, t, s] mean?",
+      "options": [
+        "(B, h, T, T): the score of query position t against key position s in head i of example b",
+        "(B, h, d_k, d_k): the covariance of the key features",
+        "(B, T, T): scores already summed over heads",
+        "(B, h, T, d_k): the attention output before the value projection"
+      ],
+      "answer": 0,
+      "explain": "The batched matmul treats the leading (B, h) dimensions as batch and multiplies (T, d_k) by (d_k, T). Each head has its own T × T score matrix, which is why naive attention needs memory proportional to B · h · T²."
+    },
+    {
+      "id": "ai-p2-attn-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A key-padding mask `pad` of shape (B, T) is `True` at padded key positions. Scores have shape (B, h, T, T) (batch, head, query, key). Which line masks the padded keys correctly?",
+      "options": [
+        "`scores = scores.masked_fill(pad[:, None, None, :], float('-inf'))`",
+        "`scores = scores.masked_fill(pad[:, None, :, None], float('-inf'))`",
+        "`scores = scores.masked_fill(pad, float('-inf'))`",
+        "`scores = scores * (~pad)[:, None, None, :]`"
+      ],
+      "answer": 0,
+      "explain": "The mask must vary along the key axis (last) and broadcast over heads and queries: (B, 1, 1, T). Putting T in the query position masks whole rows instead, the plain (B, T) mask does not broadcast against (B, h, T, T) when B ≠ h, and multiplying scores by 0 gives a score of 0, which still receives weight after the softmax."
+    },
+    {
+      "id": "ai-p2-attn-07",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Count only matrix-multiply multiply-accumulates in one transformer layer at sequence length T and width d: the score and weighted-sum products cost T²·d each, and the MLP (d → 4d → d) costs 8·T·d². For d = 768, at what T are the two attention products together equal to the MLP?",
+      "match": "number",
+      "accept": [
+        3072
+      ],
+      "tol": 0,
+      "explain": "2T²d = 8Td² gives T = 4d = 3072. Below that the MLP (and the Q, K, V, O projections, another 4Td²) dominate; above it the quadratic term does, which is when attention cost and memory become the bottleneck."
+    },
+    {
+      "id": "ai-p2-attn-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Self-attention without any positional information is applied to a sequence, and the input tokens are then permuted. What happens to the output?",
+      "options": [
+        "The output rows are permuted the same way and are otherwise unchanged: attention is permutation-equivariant",
+        "The output is unchanged: attention is permutation-invariant",
+        "The output changes unpredictably",
+        "The output is reversed"
+      ],
+      "answer": 0,
+      "explain": "Scores depend only on the content of q and k, and the softmax-weighted sum over keys does not care about their order. So the model cannot tell word order, which is why positional encodings are added (or rotations applied to q and k)."
+    },
+    {
+      "id": "ai-p2-attn-09",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which is the order of operations in a pre-LN transformer block?",
+      "options": [
+        "x = x + Attn(LN₁(x)); then x = x + MLP(LN₂(x))",
+        "x = LN₁(x + Attn(x)); then x = LN₂(x + MLP(x))",
+        "x = Attn(LN₁(x)) + MLP(LN₂(x))",
+        "x = x + MLP(Attn(LN(x)))"
+      ],
+      "answer": 0,
+      "explain": "Each sub-layer reads a normalised copy of the residual stream and adds its output back. The second option is post-LN, the original 2017 arrangement. The third is the parallel block used by some models (GPT-J, PaLM), where both branches read the same input."
+    },
+    {
+      "id": "ai-p2-attn-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Single-head attention with d = 2: the query is `[1, 0]`, keys are `[1, 0]` and `[0, 1]`, values are `[1, 2]` and `[3, 4]`. What is the first component of the output? Give 4 decimals.",
+      "match": "number",
+      "accept": [
+        1.6604769013466862
+      ],
+      "tol": 0.0001,
+      "explain": "Scores are 1/sqrt(2) ≈ 0.7071 and 0. Softmax weights: e^0.7071 / (e^0.7071 + 1) ≈ 0.6698 and 0.3302. First component 0.6698 · 1 + 0.3302 · 3 ≈ 1.6604. Forgetting the scale gives 1.5379."
+    },
+    {
+      "id": "ai-p2-attn-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Decoding one new token with a cache: the query has length 1 and there are 5 keys (4 cached plus the new one). What does this return?\n\n```python\nF.scaled_dot_product_attention(q, k, v, is_causal=True)\n# q: (1, 1, 1, 8), k and v: (1, 1, 5, 8)\n```",
+      "options": [
+        "Attention of the query over the first key only, because PyTorch aligns the causal mask to the top-left for non-square shapes, so the output equals v[..., 0, :]",
+        "Attention over all 5 keys, the intended decoding result",
+        "Attention over the last key only",
+        "A shape error, because is_causal requires a square mask"
+      ],
+      "answer": 0,
+      "explain": "The docs say that for a non-square mask `is_causal` uses an upper-left aligned causal bias, so query 0 sees key 0 only. The new token should see every earlier position, so decoding with a cache must pass `is_causal=False` (a single query may attend to all cached keys), or an explicit bottom-right aligned mask."
+    },
+    {
+      "id": "ai-p2-attn-12",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "In encoder–decoder cross-attention, where do Q, K and V come from?",
+      "options": [
+        "Q from the decoder's current states; K and V from the encoder output",
+        "Q, K and V all from the encoder output",
+        "Q from the encoder output; K and V from the decoder",
+        "Q and K from the decoder; V from the encoder"
+      ],
+      "answer": 0,
+      "explain": "Each decoder position asks a question (its query) of the source sequence, whose positions supply the keys to match against and the values to read. No causal mask is needed there: the whole source is visible."
+    },
+    {
+      "id": "ai-p2-attn-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What are the shapes of `out` and `w`?\n\n```python\nmha = torch.nn.MultiheadAttention(embed_dim=16, num_heads=4)\nx = torch.randn(2, 5, 16)   # intended as (batch, seq, embed)\nout, w = mha(x, x, x)\n```",
+      "options": [
+        "out (2, 5, 16), w (5, 2, 2): without batch_first the input was read as (seq=2, batch=5)",
+        "out (2, 5, 16), w (2, 5, 5)",
+        "out (2, 5, 16), w (2, 4, 5, 5)",
+        "It raises an error because batch_first is required"
+      ],
+      "answer": 0,
+      "explain": "`batch_first` defaults to False, so (2, 5, 16) means 2 positions for a batch of 5, and the shapes still line up silently. Attention weights are returned averaged over heads by default, with shape (batch, target length, source length) = (5, 2, 2). The bug only shows up as poor training: the model attends across the batch's sequence axis the wrong way."
+    },
+    {
+      "id": "ai-p2-attn-14",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Multi-head attention with d_model = 1024 and 16 heads. What is the scale factor applied to the scores?",
+      "match": "number",
+      "accept": [
+        0.125
+      ],
+      "tol": 1e-09,
+      "explain": "Each head has width 1024 / 16 = 64, and the scale uses the head width: 1/sqrt(64) = 0.125. Using sqrt(d_model) = 32 makes the scores 4 times too small."
+    },
+    {
+      "id": "ai-p2-attn-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Walk through one pre-LN decoder-only transformer block on an input of shape (B, T, d) with h heads: every intermediate shape, where the causal mask enters and why it is applied before the softmax, the parameter count in terms of d, and the time and memory cost in terms of T and d.",
+      "model_answer": "Input x is (B, T, d). LN₁(x) keeps the shape. Q, K, V = LN₁(x) W_q, W_k, W_v, each (B, T, d) with d × d weights; they are reshaped to (B, T, h, d_h) and transposed to (B, h, T, d_h) with d_h = d/h. Scores Q Kᵀ / sqrt(d_h) are (B, h, T, T). The causal mask sets entries with key index s > query index t to −∞ before the softmax, so after exponentiation they are exactly 0 and each row still sums to 1 over the allowed keys; zeroing weights after the softmax would leave rows that no longer sum to 1, with the future scores still inside the normaliser. The softmax over the last axis gives weights (B, h, T, T); weights times V give (B, h, T, d_h), transposed and reshaped back to (B, T, d) and multiplied by W_o. The result is added to x. Then LN₂, an MLP d → 4d → d with a non-linearity, giving (B, T, 4d) in the middle, and a second residual addition. Parameters: 4d² for the attention projections and 8d² for the MLP, so about 12d² plus biases and the 4d of the two LayerNorms. Time: projections 4Td² and MLP 8Td² per sequence, plus 2T²d for the score and weighted-sum products; the activation memory for the scores is B·h·T², quadratic in T unless a fused kernel such as FlashAttention avoids materialising it.",
+      "rubric": [
+        "Gives the Q/K/V shapes (B, h, T, d_h) and scores (B, h, T, T) with scale 1/sqrt(d_h)",
+        "Mask entries s > t set to −∞ before the softmax so masked weights are exactly 0 and rows still normalise",
+        "Describes merging heads back to (B, T, d), W_o, and the two residual additions with LN before each sub-layer",
+        "Parameter count about 12d²: 4d² attention, 8d² MLP, plus small LayerNorm and bias terms",
+        "Cost: O(T·d²) for projections and MLP, O(T²·d) for attention, O(B·h·T²) memory for the scores"
+      ],
+      "explain": "Keeping track of the (B, h, T, T) score tensor explains both the mask and the quadratic cost; everything else in the block is per-token and linear in T."
+    },
+    {
+      "id": "ai-p2-attn-16",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In a decoder-only model, why does training on a whole sequence of T tokens in one forward pass give T separate next-token predictions without cheating?",
+      "options": [
+        "The causal mask makes position t depend only on tokens 0..t, so the output at t is a legitimate prediction of token t + 1, and all T losses are computed in parallel",
+        "The targets are shifted by one, which alone prevents any leakage",
+        "Attention is computed separately for each prefix in a loop",
+        "The model sees the full sequence, but the loss ignores the future tokens"
+      ],
+      "answer": 0,
+      "explain": "Shifting targets is necessary but not sufficient: without the mask, position t would attend to token t + 1 and copy it. With the mask every layer preserves the property that position t has seen only the prefix, so one pass yields T training signals. This is the main training-efficiency advantage over an RNN."
+    }
+  ]
+}

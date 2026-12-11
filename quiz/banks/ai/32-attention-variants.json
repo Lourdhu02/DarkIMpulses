@@ -1,0 +1,403 @@
+{
+ "track": "ai",
+ "phase": "Phase 3 · Transformers and LLMs from scratch",
+ "order": 32,
+ "title": "Attention variants: MHA, MQA, GQA and masks",
+ "est_hours": 8,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p3-attn-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Why are attention scores divided by sqrt(d_k) before the softmax?",
+   "options": [
+    "The dot product of two d_k-dimensional vectors with unit-variance entries has variance d_k; without scaling the softmax saturates and gradients vanish",
+    "To make the scores sum to one before the softmax",
+    "To make attention cost independent of the head width",
+    "To keep the output norm equal to the input norm"
+   ],
+   "answer": 0,
+   "explain": "With standard deviation sqrt(d_k) the logits grow with width, the softmax approaches one-hot and its Jacobian approaches zero. Dividing by sqrt(d_k) restores unit variance (Vaswani et al. 2017, section 3.2.1)."
+  },
+  {
+   "id": "ai-p3-attn-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Multi-head self-attention with `d_model = 512`, 8 heads and no biases has four projection matrices (query, key, value, output). How many parameters is that?",
+   "match": "number",
+   "accept": [
+    1048576
+   ],
+   "tol": 0,
+   "explain": "Each projection is 512 x 512 whatever the number of heads: 4 x 262,144 = 1,048,576. Splitting into heads reshapes the same matrices."
+  },
+  {
+   "id": "ai-p3-attn-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Grouped-query attention with `d_model = 1024`, 16 query heads, 4 key/value heads and no biases. How many parameters do the four projections have in total?",
+   "match": "number",
+   "accept": [
+    2621440
+   ],
+   "tol": 0,
+   "explain": "Head width is 64. Query and output projections are 1024 x 1024 each; key and value are (4 x 64) x 1024 each: 2 x 1,048,576 + 2 x 262,144 = 2,621,440."
+  },
+  {
+   "id": "ai-p3-attn-04",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `causal_mask(T)` returning a `T x T` list of lists of booleans where entry `[i][j]` is `True` when query position `i` may attend to key position `j`.",
+   "starter": "def causal_mask(T):\n    pass\n",
+   "solution": "def causal_mask(T):\n    return [[j <= i for j in range(T)] for i in range(T)]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "causal_mask(1)",
+     "expected": [
+      [
+       true
+      ]
+     ]
+    },
+    {
+     "expr": "causal_mask(3)",
+     "expected": [
+      [
+       true,
+       false,
+       false
+      ],
+      [
+       true,
+       true,
+       false
+      ],
+      [
+       true,
+       true,
+       true
+      ]
+     ]
+    },
+    {
+     "expr": "causal_mask(0)",
+     "expected": []
+    },
+    {
+     "expr": "[sum(r) for r in causal_mask(5)]",
+     "expected": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    {
+     "expr": "causal_mask(4)[2]",
+     "expected": [
+      true,
+      true,
+      true,
+      false
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Lower triangular including the diagonal: a position sees itself and the past. Row i has i + 1 True entries, so no row is ever empty."
+  },
+  {
+   "id": "ai-p3-attn-05",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `attention(q, k, v, causal=False)` for one head on plain lists. `q` is `Tq x D`, `k` is `Tk x D`, `v` is `Tk x Dv`. Compute scaled dot-product attention (scores divided by sqrt(D)); with `causal=True` position `i` may attend only to `j <= i`. Return the `Tq x Dv` output. It must not overflow for scores in the thousands.",
+   "starter": "def attention(q, k, v, causal=False):\n    pass\n",
+   "solution": "import math\n\ndef attention(q, k, v, causal=False):\n    d = len(q[0])\n    out = []\n    for i, qi in enumerate(q):\n        scores = []\n        for j, kj in enumerate(k):\n            if causal and j > i:\n                scores.append(None)\n            else:\n                scores.append(sum(a * b for a, b in zip(qi, kj)) / math.sqrt(d))\n        m = max(s for s in scores if s is not None)\n        w = [0.0 if s is None else math.exp(s - m) for s in scores]\n        z = sum(w)\n        w = [x / z for x in w]\n        out.append([sum(w[j] * v[j][c] for j in range(len(v))) for c in range(len(v[0]))])\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "attention([[1.0, 0.0]], [[1.0, 0.0], [0.0, 1.0]], [[1.0, 2.0], [3.0, 4.0]])",
+     "expected": [
+      [
+       1.6604769013466862,
+       2.6604769013466862
+      ]
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "attention([[1.0, 1.0], [0.0, 2.0]], [[1.0, 0.0], [0.0, 1.0]], [[1.0], [5.0]], True)",
+     "expected": [
+      [
+       1.0
+      ],
+      [
+       4.217718730027828
+      ]
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "attention([[2000.0, 0.0]], [[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [0.0, 1.0]])",
+     "expected": [
+      [
+       1.0,
+       0.0
+      ]
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "attention([[0.0, 0.0], [0.0, 0.0], [0.0, 0.0]], [[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]], [[3.0], [6.0], [9.0]], True)",
+     "expected": [
+      [
+       3.0
+      ],
+      [
+       4.5
+      ],
+      [
+       6.0
+      ]
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "attention([[1.0]], [[2.0]], [[7.0, 8.0, 9.0]])",
+     "expected": [
+      [
+       7.0,
+       8.0,
+       9.0
+      ]
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "attention([[1.0, -1.0, 0.5, 2.0]], [[0.5, 0.5, 0.5, 0.5], [1.0, 0.0, -1.0, 2.0], [0.0, 0.0, 0.0, 0.0]], [[1.0, 0.0], [0.0, 1.0], [2.0, 2.0]])",
+     "expected": [
+      [
+       0.3130666605041561,
+       0.9297307189406395
+      ]
+     ],
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Subtract the row maximum before exponentiating so a score of 1414 does not overflow. With zero queries and a causal mask, row i is the running mean of the first i + 1 values."
+  },
+  {
+   "id": "ai-p3-attn-06",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `attn_params(d_model, num_heads, num_kv_heads, bias=False)` returning the parameter count of grouped-query attention: query and output projections map `d_model -> d_model`; key and value projections map `d_model -> num_kv_heads * head_dim`. With `bias=True` every projection has a bias. Raise `ValueError` if `d_model` is not divisible by `num_heads` or `num_heads` by `num_kv_heads`.",
+   "starter": "def attn_params(d_model, num_heads, num_kv_heads, bias=False):\n    pass\n",
+   "solution": "def attn_params(d_model, num_heads, num_kv_heads, bias=False):\n    if d_model % num_heads or num_heads % num_kv_heads:\n        raise ValueError(\"bad head configuration\")\n    d = d_model // num_heads\n    kv = num_kv_heads * d\n    n = d_model * d_model + 2 * kv * d_model + d_model * d_model\n    if bias:\n        n += d_model + 2 * kv + d_model\n    return n\n",
+   "setup": "def raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    return False\n",
+   "tests": [
+    {
+     "expr": "attn_params(512, 8, 8)",
+     "expected": 1048576
+    },
+    {
+     "expr": "attn_params(1024, 16, 4)",
+     "expected": 2621440
+    },
+    {
+     "expr": "attn_params(1024, 16, 1)",
+     "expected": 2228224
+    },
+    {
+     "expr": "attn_params(768, 12, 12, True)",
+     "expected": 2362368
+    },
+    {
+     "expr": "attn_params(64, 4, 2, True)",
+     "expected": 12480
+    },
+    {
+     "expr": "raises(lambda: attn_params(100, 8, 8))",
+     "expected": true
+    },
+    {
+     "expr": "raises(lambda: attn_params(64, 8, 3))",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "With `num_kv_heads == num_heads` this is ordinary multi-head attention (4 C^2); with 1 it is multi-query attention. Only the key and value projections shrink."
+  },
+  {
+   "id": "ai-p3-attn-07",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A naive implementation materialises the attention probabilities for batch 8, 12 heads, sequence length 4,096 in fp32. How many GiB (2^30 bytes) does that one tensor take?",
+   "match": "number",
+   "accept": [
+    6.0
+   ],
+   "tol": 0.01,
+   "explain": "8 x 12 x 4096^2 x 4 bytes = 96 x 2^26 bytes = 6 GiB, and autograd keeps more than one such tensor. This quadratic term is what FlashAttention avoids."
+  },
+  {
+   "id": "ai-p3-attn-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What exactly is shared in multi-query attention (Shazeer 2019)?",
+   "options": [
+    "One query head is shared by all key and value heads",
+    "All heads share one set of attention weights",
+    "The output projection is shared between layers",
+    "One key head and one value head are shared by all query heads; each query head keeps its own projection"
+   ],
+   "answer": 3,
+   "explain": "Queries stay per head, so heads can still look at different places, but they all read the same keys and values. The point is a much smaller KV cache during incremental decoding."
+  },
+  {
+   "id": "ai-p3-attn-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A model moves from multi-head attention with 32 heads to grouped-query attention with 32 query heads and 8 key/value heads, at the same head width. How does the KV cache change?",
+   "options": [
+    "It shrinks by a factor of 4, because the cache stores one K and one V per key/value head",
+    "It is unchanged, because the cache stores one entry per query head",
+    "It shrinks by a factor of 32",
+    "It shrinks by a factor of 8"
+   ],
+   "answer": 0,
+   "explain": "Cache size is 2 x layers x batch x H_kv x T x head_dim x bytes. Going from 32 to 8 key/value heads divides it by 4."
+  },
+  {
+   "id": "ai-p3-attn-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A boolean mask row is entirely `False` (the query may attend to nothing) and masked scores are set to -inf. What does a plain softmax return for that row, and can a causal mask cause it?",
+   "options": [
+    "NaN, from 0/0 after exponentiating; a causal mask cannot cause it because the diagonal is always allowed",
+    "A uniform distribution; a causal mask causes it for the first position",
+    "All zeros; a causal mask causes it for the last position",
+    "An error is raised by the softmax; a causal mask cannot cause it"
+   ],
+   "answer": 0,
+   "explain": "exp(-inf) is 0 for every entry, so the normaliser is 0 and the result is NaN, which then spreads through the network. Padding masks can produce such rows; a causal mask always lets a position see itself."
+  },
+  {
+   "id": "ai-p3-attn-11",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Decoding with a KV cache: the query is the single new token (Tq = 1) and the keys are the t cached positions plus the new one (Tk = t + 1). Which mask is correct?",
+   "options": [
+    "A lower-triangular (1, t + 1) mask aligned to the top-left, as `is_causal=True` would build",
+    "One row of t + 1 `True` values: the new token may attend to every cached position and to itself",
+    "A row that is `True` only at the last position",
+    "No valid mask exists; the cache must be recomputed"
+   ],
+   "answer": 1,
+   "explain": "The new token is the last position, so everything in the cache is its past. A triangular mask aligned to the top-left of a 1 x (t + 1) matrix would allow only key 0, which is why `is_causal=True` is not valid when query and key lengths differ."
+  },
+  {
+   "id": "ai-p3-attn-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "For a fixed model, the sequence length T is doubled. How do the matmul costs of one layer change?",
+   "options": [
+    "Everything doubles",
+    "Everything quadruples",
+    "Attention score and mixing cost quadruples; projection and feed-forward cost doubles",
+    "Attention cost doubles; feed-forward cost is unchanged"
+   ],
+   "answer": 2,
+   "explain": "Scores and the weighted sum are O(T^2 d), the linear projections and the feed-forward network are O(T d^2). Which term dominates depends on T relative to d."
+  },
+  {
+   "id": "ai-p3-attn-13",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A learner computes the softmax over all positions and only then multiplies the weights by the causal mask, without renormalising. Does a causality test (change a future token, compare earlier outputs) pass?",
+   "options": [
+    "Yes: the future weights are zeroed, so no information can flow",
+    "Yes, but only when the sequence is shorter than the head width",
+    "No, but only because the weights no longer sum to one",
+    "No: the softmax denominator of an earlier position still contains scores of future keys, so its remaining weights change"
+   ],
+   "answer": 3,
+   "explain": "Masking must happen before the softmax, by setting disallowed scores to -inf. Zeroing afterwards removes the direct path but leaves the dependence through the normaliser."
+  },
+  {
+   "id": "ai-p3-attn-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "According to Ainslie et al. 2023, how is a multi-head checkpoint converted to grouped-query attention?",
+   "options": [
+    "Mean-pool the key and value projection matrices of the heads in each group, then continue pre-training briefly",
+    "Keep the first key and value head of each group and discard the others, with no further training",
+    "Re-initialise all key and value projections and train from scratch",
+    "Average the query projections of each group and keep keys and values per head"
+   ],
+   "answer": 0,
+   "explain": "The paper finds mean-pooling works better than selecting one head or random initialisation, followed by a short uptraining phase to let the model adapt."
+  },
+  {
+   "id": "ai-p3-attn-15",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In the boolean attention-mask convention used by `scaled_dot_product_attention` in PyTorch, what does `True` at `[i][j]` mean?",
+   "options": [
+    "Key j is masked out for query i",
+    "Query i may attend to key j",
+    "The score at [i][j] is replaced by 1",
+    "Position j is padding"
+   ],
+   "answer": 1,
+   "explain": "Boolean `True` means the position takes part in attention. Mixing this up with the additive convention (where a large negative number masks) inverts the mask."
+  },
+  {
+   "id": "ai-p3-attn-16",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the per-head width for `d_model = 768` and 12 heads?",
+   "match": "number",
+   "accept": [
+    64
+   ],
+   "tol": 0,
+   "explain": "Each head works in d_model / num_heads = 64 dimensions; `d_model` must be divisible by the number of heads."
+  },
+  {
+   "id": "ai-p3-attn-17",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Derive the 1/sqrt(d_k) factor: state the assumption on q and k, compute the variance of their dot product, and explain what goes wrong in training without the factor.",
+   "model_answer": "Assume the components of q and k are independent with mean 0 and variance 1. The dot product is the sum of d_k terms q_i k_i, each with mean 0 and variance E[q_i^2] E[k_i^2] = 1, so the sum has mean 0 and variance d_k, standard deviation sqrt(d_k). Logits therefore spread in proportion to sqrt(d_k). The softmax of widely spread logits is close to one-hot, and its Jacobian diag(p) - p p^T is close to zero there, so gradients through the attention weights nearly vanish and the head cannot change where it looks. Dividing by sqrt(d_k) gives unit-variance logits at initialisation regardless of head width. It acts as a fixed temperature; the model can still learn sharper attention by growing the norms of q and k.",
+   "rubric": [
+    "Assumption: independent, zero-mean, unit-variance components",
+    "Variance of each product term is 1, so the dot product has variance d_k",
+    "Unscaled logits have standard deviation sqrt(d_k), which pushes the softmax towards one-hot",
+    "Softmax Jacobian diag(p) - p p^T vanishes when p is near one-hot, so gradients vanish",
+    "Dividing by sqrt(d_k) restores unit variance independent of width"
+   ],
+   "explain": "It is an initialisation-scale argument, the same kind as Xavier and He initialisation."
+  },
+  {
+   "id": "ai-p3-attn-18",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Compare multi-head, grouped-query and multi-query attention: parameters, KV-cache memory, decoding speed and quality. Explain why the change matters more for inference than for training.",
+   "model_answer": "All three keep H query heads and the output projection. MHA has H key/value heads, MQA one, GQA G with 1 < G < H. Key and value projection parameters scale with the number of key/value heads, a modest saving since query, output and feed-forward weights are unchanged. The KV cache stores K and V per key/value head for every layer and position, so it shrinks by H/G for GQA and by H for MQA. Incremental decoding is limited by memory bandwidth: every step re-reads the whole cache, so a smaller cache directly speeds up each step and lets more sequences or longer contexts fit. During training all positions are processed in parallel and no cache exists, so the saving is small. Quality: MQA loses some capacity and can train less stably; GQA with a moderate number of groups stays close to MHA while keeping most of MQA's speed (Ainslie et al. 2023). That is why current open models use GQA.",
+   "rubric": [
+    "Defines the three by the number of key/value heads (H, G, 1) with H query heads in all",
+    "KV cache scales with the number of key/value heads: shrinks by H/G or H",
+    "Decoding is memory-bandwidth bound, so a smaller cache gives faster steps and more concurrent sequences",
+    "Training gains little because there is no cache and work is parallel over positions",
+    "Quality: MQA degrades somewhat, GQA is close to MHA (Ainslie et al. 2023)"
+   ],
+   "explain": "The parameter saving is minor; the cache saving is the point."
+  }
+ ]
+}

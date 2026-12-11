@@ -1,0 +1,393 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 23,
+ "title": "2-D dynamic programming",
+ "est_hours": 14,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-d2-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Two DNA strings of length up to 2000 must be compared: you need the smallest number of single-letter insertions, deletions and substitutions that turns one into the other. Which approach fits?",
+   "options": [
+    "2-D dynamic programming over (prefix of the first string, prefix of the second string)",
+    "Two pointers moving inwards from both ends of each string",
+    "A sliding window over the longer string",
+    "Sorting both strings and comparing them letter by letter"
+   ],
+   "answer": 0,
+   "explain": "The answer for two prefixes depends on the answers for slightly shorter prefixes of both strings, so the state needs two indices. Sorting destroys the order that matters, and neither two pointers nor a window can undo an early choice."
+  },
+  {
+   "id": "dsa-d2-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Give the time complexity of filling the longest-common-subsequence table for strings of lengths `n` and `m`, as `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*(n\\s*[*·x×]?\\s*m|m\\s*[*·x×]?\\s*n)\\s*\\)",
+    "O\\(\\s*(len\\(a\\)\\s*[*·x×]?\\s*len\\(b\\)|len\\(b\\)\\s*[*·x×]?\\s*len\\(a\\))\\s*\\)"
+   ],
+   "explain": "The table has (n + 1)(m + 1) cells and each is filled in O(1) from three neighbours: O(n * m)."
+  },
+  {
+   "id": "dsa-d2-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A token starts in the top-left cell of a grid with 3 rows and 3 columns and may only move right or down. How many different paths lead to the bottom-right cell?",
+   "match": "number",
+   "accept": [
+    6
+   ],
+   "explain": "`paths[r][c] = paths[r-1][c] + paths[r][c-1]` with 1 along the top row and left column gives 1 1 1 / 1 2 3 / 1 3 6. Equivalently, choose which 2 of the 4 moves go down: C(4, 2) = 6."
+  },
+  {
+   "id": "dsa-d2-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In the longest-common-subsequence table, `dp[i][j]` is the answer for the first `i` characters of `a` and the first `j` characters of `b`. When `a[i-1] == b[j-1]`, what is `dp[i][j]`?",
+   "options": [
+    "`dp[i-1][j-1] + 1`",
+    "`max(dp[i-1][j], dp[i][j-1]) + 1`",
+    "`dp[i-1][j] + dp[i][j-1]`",
+    "`dp[i-1][j-1]`"
+   ],
+   "answer": 0,
+   "explain": "The matching last characters are paired and both prefixes shrink by one. Adding 1 to `max(dp[i-1][j], dp[i][j-1])` would let the same character be matched twice: for `a = \"aa\"`, `b = \"a\"` it gives 2 instead of 1."
+  },
+  {
+   "id": "dsa-d2-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What goes wrong with this table setup?\n\n```python\nrows, cols = 3, 4\ndp = [[0] * cols] * rows\ndp[0][0] = 1\n```",
+   "options": [
+    "All three rows are the same list object, so `dp[1][0]` and `dp[2][0]` are now 1 as well",
+    "Nothing: it builds a 3 by 4 table with a single 1 in the corner",
+    "It raises `TypeError` because a list cannot be multiplied by a list",
+    "It builds 4 rows of 3 columns instead of 3 rows of 4 columns"
+   ],
+   "answer": 0,
+   "explain": "`[row] * rows` repeats the reference to one inner list. Every write shows up in every row and the table silently fills with wrong values. Build it with `[[0] * cols for _ in range(rows)]`."
+  },
+  {
+   "id": "dsa-d2-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In the edit-distance table, `dp[i][j]` is the cost of turning the first `i` characters of `a` into the first `j` characters of `b`. What is the correct value of `dp[i][0]`?",
+   "options": [
+    "`i`: delete all `i` characters",
+    "`0`: nothing needs to match an empty string",
+    "`1`: one operation clears the prefix",
+    "Infinity: the transformation is impossible"
+   ],
+   "answer": 0,
+   "explain": "Turning i characters into the empty string takes i deletions. In the same way `dp[0][j] = j` insertions. Starting the borders at 0 is a common bug that makes the table accept free deletions at the front."
+  },
+  {
+   "id": "dsa-d2-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "This should count the ways to make `amount` from the coin values where **order does not matter** (1 + 2 and 2 + 1 are the same way). What does `count(3, [1, 2])` return?\n\n```python\ndef count(amount, coins):\n    dp = [1] + [0] * amount\n    for a in range(1, amount + 1):\n        for c in coins:\n            if c <= a:\n                dp[a] += dp[a - c]\n    return dp[amount]\n```",
+   "options": [
+    "3",
+    "2",
+    "4",
+    "1"
+   ],
+   "answer": 0,
+   "explain": "With amounts in the outer loop every amount considers every coin as its last coin, which counts ordered sequences: 1+1+1, 1+2 and 2+1 give 3. The correct answer is 2. Put the coins in the outer loop so each coin value is introduced once and combinations are built in a fixed coin order."
+  },
+  {
+   "id": "dsa-d2-08",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "An interval DP defines `dp[i][j]` for a segment `i..j` and computes it from `dp[i][k]` and `dp[k+1][j]` for every split point `k`. In which order must the cells be filled?",
+   "options": [
+    "By increasing segment length, so every shorter segment is ready first",
+    "Row by row with `i` going from 0 upwards and `j` from 0 upwards",
+    "Column by column with `j` going downwards from the last index",
+    "Any order: unfilled cells default to 0, which is harmless"
+   ],
+   "answer": 0,
+   "explain": "Both `dp[i][k]` and `dp[k+1][j]` are strictly shorter segments inside `i..j`. Filling by length (or with `i` descending and `j` ascending) guarantees they exist. Plain row-major order reads `dp[k+1][j]` from rows that have not been computed yet."
+  },
+  {
+   "id": "dsa-d2-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "What is the edit distance (insert, delete or substitute one character, each costing 1) between `\"flaw\"` and `\"lawn\"`?",
+   "match": "number",
+   "accept": [
+    2
+   ],
+   "explain": "Delete the `f` to get `law`, then insert `n` to get `lawn`: 2 operations. One operation cannot do it because the strings differ at both ends."
+  },
+  {
+   "id": "dsa-d2-10",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain why the longest-common-subsequence recurrence is correct: if the last characters match, `dp[i][j] = dp[i-1][j-1] + 1`, otherwise `dp[i][j] = max(dp[i-1][j], dp[i][j-1])`.",
+   "model_answer": "dp[i][j] is the LCS length of the prefixes a[:i] and b[:j]. If the last characters are equal, some optimal common subsequence pairs them together: if an optimal one did not use this pair, its last match uses at most one of the two characters, and we could re-point that match to this final pair (or add the pair) without shortening it. With the pair fixed, the rest must be an optimal common subsequence of a[:i-1] and b[:j-1], giving dp[i-1][j-1] + 1. If the last characters differ, they cannot both be the final matched pair, so an optimal subsequence does not use the last character of a or does not use the last character of b. In the first case it is a common subsequence of a[:i-1] and b[:j], in the second of a[:i] and b[:j-1]; we take the better. The base cases are 0 for an empty prefix, and every cell depends only on cells with smaller i or j, so filling in increasing order works.",
+   "rubric": [
+    "States what dp[i][j] means: the LCS length of two prefixes",
+    "Match case: it is safe to pair the two equal last characters, then solve the two shorter prefixes",
+    "Mismatch case: at least one of the two last characters is unused, so drop one and take the better result",
+    "Base case of 0 when either prefix is empty",
+    "Cells depend only on smaller indices, so the fill order is valid"
+   ],
+   "explain": "The two cases cover every possibility for the last characters, which is what makes the recurrence exhaustive."
+  },
+  {
+   "id": "dsa-d2-11",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "For the 0/1 knapsack (each item used at most once, maximise value within a weight capacity), explain what the state `dp[i][w]` means, what the two choices in the transition are, and why one index alone (only `i` or only `w`) is not enough.",
+   "model_answer": "dp[i][w] is the best total value achievable using only the first i items with total weight at most w. For item i there are two choices: skip it, giving dp[i-1][w], or take it if its weight fits, giving dp[i-1][w - weight] + value. Both read row i - 1, which is what guarantees the item is used at most once. dp[i][w] is the larger of the two. One index is not enough because the future depends on both facts: which items are still available and how much capacity is left. Knowing only the item index says nothing about remaining room, and knowing only the capacity cannot stop an item from being used twice. (A single array over w works only as a space optimisation, by iterating w downwards so it still represents the previous row.)",
+   "rubric": [
+    "dp[i][w]: best value using the first i items within capacity w",
+    "Transition: skip the item (dp[i-1][w]) or take it (dp[i-1][w - weight] + value) when it fits",
+    "Both options read the previous row, so an item is never reused",
+    "Both items considered and remaining capacity affect what is still possible, so both are part of the state"
+   ],
+   "explain": "A state must contain everything the remaining decisions depend on, and nothing else."
+  },
+  {
+   "id": "dsa-d2-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A warehouse floor is a grid of 0s (free) and 1s (shelf). A cart starts in the top-left cell and can only move one cell right or one cell down, never onto a shelf.\n\nWrite `count_routes(grid)` returning the number of different routes to the bottom-right cell. If the start or the finish is a shelf the answer is 0. The grid has at least one row and one column.",
+   "starter": "def count_routes(grid):\n    pass\n",
+   "solution": "def count_routes(grid):\n    cols = len(grid[0])\n    ways = [0] * cols\n    ways[0] = 1\n    for row in grid:\n        for c in range(cols):\n            if row[c] == 1:\n                ways[c] = 0\n            elif c > 0:\n                ways[c] += ways[c - 1]\n    return ways[-1]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_routes([[0, 0], [0, 0]])",
+     "expected": 2
+    },
+    {
+     "expr": "count_routes([[0]])",
+     "expected": 1
+    },
+    {
+     "expr": "count_routes([[1]])",
+     "expected": 0
+    },
+    {
+     "expr": "count_routes([[0, 1], [0, 0]])",
+     "expected": 1
+    },
+    {
+     "expr": "count_routes([[0, 0, 0], [0, 1, 0], [0, 0, 0]])",
+     "expected": 2
+    },
+    {
+     "expr": "count_routes([[0, 1], [1, 0]])",
+     "expected": 0
+    },
+    {
+     "expr": "count_routes([[0, 0, 0, 0]])",
+     "expected": 1
+    },
+    {
+     "expr": "count_routes([[0, 0], [0, 1]])",
+     "expected": 0
+    },
+    {
+     "expr": "count_routes([[0] * 16 for _ in range(16)])",
+     "expected": 155117520
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Routes into a free cell = routes into the cell above + routes into the cell to the left; a shelf has 0. One row of the table is enough because each cell needs only the row above and its left neighbour. Exploring every route one by one would walk 155 million paths on the last test."
+  },
+  {
+   "id": "dsa-d2-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `common_len(a, b)` returning the length of the longest sequence of characters that appears in both strings **in the same order**, not necessarily next to each other. For `\"stone\"` and `\"longest\"` the answer is 3 (`\"one\"`).\n\nBoth strings can be 1000 characters long.",
+   "starter": "def common_len(a, b):\n    pass\n",
+   "solution": "def common_len(a, b):\n    prev = [0] * (len(b) + 1)\n    for ch in a:\n        cur = [0]\n        for j, other in enumerate(b, 1):\n            if ch == other:\n                cur.append(prev[j - 1] + 1)\n            else:\n                cur.append(max(prev[j], cur[j - 1]))\n        prev = cur\n    return prev[-1]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "common_len('stone', 'longest')",
+     "expected": 3
+    },
+    {
+     "expr": "common_len('', 'abc')",
+     "expected": 0
+    },
+    {
+     "expr": "common_len('abc', 'abc')",
+     "expected": 3
+    },
+    {
+     "expr": "common_len('abc', 'def')",
+     "expected": 0
+    },
+    {
+     "expr": "common_len('aaa', 'aa')",
+     "expected": 2
+    },
+    {
+     "expr": "common_len('abcde', 'ace')",
+     "expected": 3
+    },
+    {
+     "expr": "common_len('ab', 'ba')",
+     "expected": 1
+    },
+    {
+     "expr": "common_len('ab' * 500, 'ba' * 500)",
+     "expected": 999
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The classic prefix-by-prefix table, kept as two rows. Equal characters extend the diagonal value by one; otherwise take the better of dropping a character from either string."
+  },
+  {
+   "id": "dsa-d2-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A spell checker needs the distance between two words. Write `edit_cost(a, b)` returning the smallest number of single-character insertions, deletions and substitutions that turns `a` into `b`.",
+   "starter": "def edit_cost(a, b):\n    pass\n",
+   "solution": "def edit_cost(a, b):\n    prev = list(range(len(b) + 1))\n    for i, ch in enumerate(a, 1):\n        cur = [i]\n        for j, other in enumerate(b, 1):\n            if ch == other:\n                cur.append(prev[j - 1])\n            else:\n                cur.append(1 + min(prev[j - 1], prev[j], cur[j - 1]))\n        prev = cur\n    return prev[-1]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "edit_cost('flaw', 'lawn')",
+     "expected": 2
+    },
+    {
+     "expr": "edit_cost('', 'abc')",
+     "expected": 3
+    },
+    {
+     "expr": "edit_cost('abc', '')",
+     "expected": 3
+    },
+    {
+     "expr": "edit_cost('same', 'same')",
+     "expected": 0
+    },
+    {
+     "expr": "edit_cost('a', 'b')",
+     "expected": 1
+    },
+    {
+     "expr": "edit_cost('kitten', 'sitting')",
+     "expected": 3
+    },
+    {
+     "expr": "edit_cost('abc', 'cab')",
+     "expected": 2
+    },
+    {
+     "expr": "edit_cost('a' * 600, 'b' * 600)",
+     "expected": 600
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The borders are `i` deletions and `j` insertions. Inside, equal characters cost nothing extra; otherwise pay 1 for the cheapest of substitute (diagonal), delete (above) or insert (left)."
+  },
+  {
+   "id": "dsa-d2-15",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "A drone can lift `capacity` kilograms (an integer >= 0). `parcels` is a list of `(weight, reward)` pairs with positive integer weights; each parcel can be taken **at most once**.\n\nWrite `best_load(parcels, capacity)` returning the largest total reward the drone can carry. There can be 120 parcels with capacity 1000.",
+   "starter": "def best_load(parcels, capacity):\n    pass\n",
+   "solution": "def best_load(parcels, capacity):\n    best = [0] * (capacity + 1)\n    for weight, reward in parcels:\n        for w in range(capacity, weight - 1, -1):\n            cand = best[w - weight] + reward\n            if cand > best[w]:\n                best[w] = cand\n    return best[capacity]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "best_load([(1, 1), (3, 4), (4, 5), (5, 7)], 7)",
+     "expected": 9
+    },
+    {
+     "expr": "best_load([], 10)",
+     "expected": 0
+    },
+    {
+     "expr": "best_load([(5, 10)], 4)",
+     "expected": 0
+    },
+    {
+     "expr": "best_load([(5, 10)], 5)",
+     "expected": 10
+    },
+    {
+     "expr": "best_load([(2, 3), (2, 3)], 4)",
+     "expected": 6
+    },
+    {
+     "expr": "best_load([(2, 3)], 4)",
+     "expected": 3
+    },
+    {
+     "expr": "best_load([(1, 2), (2, 2), (3, 3)], 0)",
+     "expected": 0
+    },
+    {
+     "expr": "best_load([(3, 5), (4, 6), (2, 3)], 5)",
+     "expected": 8
+    },
+    {
+     "expr": "best_load([(i % 23 + 1, (i * 31) % 47 + 1) for i in range(120)], 1000)",
+     "expected": 2768
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "0/1 knapsack. The single array stands for the previous row of the item-by-capacity table as long as capacities are visited downwards; going upwards would let a parcel be taken twice (the `[(2, 3)], 4` test). Trying all subsets of 120 parcels is impossible."
+  },
+  {
+   "id": "dsa-d2-16",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A vending machine holds unlimited coins of each value in `coins` (distinct positive integers).\n\nWrite `change_ways(amount, coins)` returning how many different **combinations** of coins add up to exactly `amount`. Order does not matter: 1 + 2 and 2 + 1 are one combination. `change_ways(0, coins)` is 1.",
+   "starter": "def change_ways(amount, coins):\n    pass\n",
+   "solution": "def change_ways(amount, coins):\n    ways = [1] + [0] * amount\n    for c in coins:\n        for a in range(c, amount + 1):\n            ways[a] += ways[a - c]\n    return ways[amount]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "change_ways(3, [1, 2])",
+     "expected": 2
+    },
+    {
+     "expr": "change_ways(0, [1])",
+     "expected": 1
+    },
+    {
+     "expr": "change_ways(5, [1, 2, 5])",
+     "expected": 4
+    },
+    {
+     "expr": "change_ways(3, [2])",
+     "expected": 0
+    },
+    {
+     "expr": "change_ways(4, [3, 1, 2])",
+     "expected": 4
+    },
+    {
+     "expr": "change_ways(10, [10])",
+     "expected": 1
+    },
+    {
+     "expr": "change_ways(7, [2, 4])",
+     "expected": 0
+    },
+    {
+     "expr": "change_ways(3000, [1, 2, 5, 10, 20, 50, 100]) % 1000000007",
+     "expected": 633875824
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Coins in the outer loop: each coin value is added to the picture once, so every combination is counted in one fixed coin order. Swapping the loops counts ordered sequences and returns 3 for `(3, [1, 2])`."
+  }
+ ]
+}

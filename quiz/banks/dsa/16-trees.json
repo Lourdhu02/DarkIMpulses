@@ -1,0 +1,395 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 16,
+ "title": "Trees (DFS and BFS)",
+ "est_hours": 14,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-tr-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Which traversal of a binary search tree visits the keys in ascending order?",
+   "options": [
+    "Inorder (left, node, right)",
+    "Preorder (node, left, right)",
+    "Postorder (left, right, node)",
+    "Level order"
+   ],
+   "answer": 0,
+   "explain": "Everything in the left subtree is smaller than the node and everything in the right subtree is larger, so left-node-right yields sorted order."
+  },
+  {
+   "id": "dsa-tr-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "```text\n      8\n     / \\\n    3   10\n   / \\\n  1   6\n```\n\nWhat is the preorder traversal of this tree?",
+   "options": [
+    "8, 3, 1, 6, 10",
+    "1, 3, 6, 8, 10",
+    "1, 6, 3, 10, 8",
+    "8, 3, 10, 1, 6"
+   ],
+   "answer": 0,
+   "explain": "Preorder visits the node first, then its whole left subtree, then its right subtree: 8, then (3, 1, 6), then 10. The other options are inorder, postorder and level order."
+  },
+  {
+   "id": "dsa-tr-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A depth-first traversal visits every node of a binary tree with `n` nodes and does O(1) work per node. What is the total time? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Each node is entered once and each edge is followed once."
+  },
+  {
+   "id": "dsa-tr-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A recursive DFS runs on a binary tree with `n` nodes and height `h`. How much extra space does the call stack need in the worst case? Answer in Big-O using `h`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*h\\s*\\)"
+   ],
+   "explain": "Only the calls on the current root-to-node path are alive at once, and that path is at most h + 1 nodes long. For a chain-shaped tree h is n - 1."
+  },
+  {
+   "id": "dsa-tr-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You need the values of a binary tree grouped by depth: first the root, then all nodes one edge down, and so on. Which approach produces the groups most directly?",
+   "options": [
+    "BFS with a queue, processing `len(queue)` nodes per round",
+    "Inorder DFS with an explicit stack",
+    "Postorder DFS returning the height",
+    "Sorting the values"
+   ],
+   "answer": 0,
+   "explain": "A queue holds exactly one level at the start of each round. Taking `len(queue)` nodes and adding their children gives one group per round."
+  },
+  {
+   "id": "dsa-tr-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef height(node):\n    if node is None:\n        return 0\n    return 1 + height(node.left) + height(node.right)\n```\n\nThe function was meant to return the number of nodes on the longest root-to-leaf path.\nWhat does it actually return?",
+   "options": [
+    "The total number of nodes in the tree",
+    "The number of leaves",
+    "The number of edges on the longest path",
+    "Twice the height"
+   ],
+   "answer": 0,
+   "explain": "Adding both subtree results counts every node once. The height needs `1 + max(height(node.left), height(node.right))`."
+  },
+  {
+   "id": "dsa-tr-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "```python\ndef is_bst(node):\n    if node is None:\n        return True\n    if node.left and node.left.val >= node.val:\n        return False\n    if node.right and node.right.val <= node.val:\n        return False\n    return is_bst(node.left) and is_bst(node.right)\n```\n\nWhich tree does this wrongly accept as a binary search tree?",
+   "options": [
+    "Root 5 with left child 3 and right child 8, where 3 has a right child 6",
+    "Root 5 with left child 6",
+    "Root 5 with left child 3 and right child 8, where 8 has a left child 7",
+    "Root 5 with right child 5"
+   ],
+   "answer": 0,
+   "explain": "The check compares each node only with its direct children. 6 is a valid right child of 3, but it sits in the left subtree of 5 and is larger than 5. A correct check passes a (low, high) range down, or verifies that the inorder sequence is strictly increasing."
+  },
+  {
+   "id": "dsa-tr-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You must find the longest path between any two nodes of a binary tree. The path may or may\nnot pass through the root. Which shape of solution fits?",
+   "options": [
+    "A postorder DFS that returns each subtree's height and, at every node, updates a best answer with left height + right height",
+    "A BFS that returns the number of levels",
+    "A preorder DFS that passes the depth downward and keeps the largest depth",
+    "Two separate DFS passes from the root, one going only left and one going only right"
+   ],
+   "answer": 0,
+   "explain": "The longest path through a node uses the deepest branch on each side, so each node needs both child heights first (postorder). The value returned upward (one branch) differs from the value used to update the answer (both branches)."
+  },
+  {
+   "id": "dsa-tr-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A tree is rebuilt from its preorder and inorder sequences (n distinct values). At each step\nthe root's position in the inorder sequence is found with `inorder.index(root_val)`.\nWhat is the worst-case running time, and what fixes it?",
+   "options": [
+    "O(n²); build a dict from value to inorder position once, which makes it O(n)",
+    "O(n log n); nothing can improve it",
+    "O(n); it is already optimal",
+    "O(n²); sort the inorder sequence first"
+   ],
+   "answer": 0,
+   "explain": "`list.index` is a linear scan and it runs once per node; on a chain-shaped tree that is n scans of up to n items. A dict lookup is O(1) on average, so the whole build becomes O(n)."
+  },
+  {
+   "id": "dsa-tr-10",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Nodes are `TreeNode` objects with `val`, `left` and `right` (already defined; an empty tree is `None`). The tests build trees with `tree([...])`, which reads values level by level, with `None` for a missing child.\n\nWrite `count_leaves(root)` returning the number of nodes that have no children.",
+   "starter": "def count_leaves(root):\n    pass\n",
+   "solution": "def count_leaves(root):\n    if root is None:\n        return 0\n    if root.left is None and root.right is None:\n        return 1\n    return count_leaves(root.left) + count_leaves(root.right)\n",
+   "setup": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\n\ndef tree(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = [root]\n    head = 0\n    i = 1\n    while i < len(values):\n        node = queue[head]\n        head += 1\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n",
+   "tests": [
+    {
+     "expr": "count_leaves(tree([1, 2, 3, None, 4]))",
+     "expected": 2
+    },
+    {
+     "expr": "count_leaves(None)",
+     "expected": 0
+    },
+    {
+     "expr": "count_leaves(tree([5]))",
+     "expected": 1
+    },
+    {
+     "expr": "count_leaves(tree([1, 2, None, 3, None, 4]))",
+     "expected": 1
+    },
+    {
+     "expr": "count_leaves(tree([1, 2, 3, 4, 5, 6, 7]))",
+     "expected": 4
+    },
+    {
+     "expr": "count_leaves(tree(list(range(1, 1024))))",
+     "expected": 512
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Two base cases: an empty subtree contributes 0 and a node without children contributes 1. Every other node passes on the sum of its subtrees."
+  },
+  {
+   "id": "dsa-tr-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Nodes are `TreeNode` objects with `val`, `left` and `right` (already defined; an empty tree is `None`). The tests build trees with `tree([...])`, which reads values level by level, with `None` for a missing child.\n\nWrite `level_sums(root)` returning a list where item `d` is the sum of the values of all\nnodes at depth `d` (the root is depth 0). Return `[]` for an empty tree.",
+   "starter": "def level_sums(root):\n    pass\n",
+   "solution": "def level_sums(root):\n    from collections import deque\n    out = []\n    if root is None:\n        return out\n    queue = deque([root])\n    while queue:\n        total = 0\n        for _ in range(len(queue)):\n            node = queue.popleft()\n            total += node.val\n            if node.left:\n                queue.append(node.left)\n            if node.right:\n                queue.append(node.right)\n        out.append(total)\n    return out\n",
+   "setup": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\n\ndef tree(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = [root]\n    head = 0\n    i = 1\n    while i < len(values):\n        node = queue[head]\n        head += 1\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n",
+   "tests": [
+    {
+     "expr": "level_sums(tree([1, 2, 3, None, 4]))",
+     "expected": [
+      1,
+      5,
+      4
+     ]
+    },
+    {
+     "expr": "level_sums(None)",
+     "expected": []
+    },
+    {
+     "expr": "level_sums(tree([5]))",
+     "expected": [
+      5
+     ]
+    },
+    {
+     "expr": "level_sums(tree([1, -2, -3]))",
+     "expected": [
+      1,
+      -5
+     ]
+    },
+    {
+     "expr": "level_sums(tree([1, 2, None, 3]))",
+     "expected": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "level_sums(tree([0, 0, 0, 7]))",
+     "expected": [
+      0,
+      0,
+      7
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "BFS one level per round: the queue length at the start of a round is the number of nodes on that level."
+  },
+  {
+   "id": "dsa-tr-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Nodes are `TreeNode` objects with `val`, `left` and `right` (already defined; an empty tree is `None`). The tests build trees with `tree([...])`, which reads values level by level, with `None` for a missing child.\n\n`root` is a binary search tree with distinct keys. Write `range_total(root, lo, hi)`\nreturning the sum of all keys `k` with `lo <= k <= hi`. Do not walk into subtrees that\ncannot contain such keys.",
+   "starter": "def range_total(root, lo, hi):\n    pass\n",
+   "solution": "def range_total(root, lo, hi):\n    if root is None:\n        return 0\n    if root.val < lo:\n        return range_total(root.right, lo, hi)\n    if root.val > hi:\n        return range_total(root.left, lo, hi)\n    return root.val + range_total(root.left, lo, hi) + range_total(root.right, lo, hi)\n",
+   "setup": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\n\ndef tree(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = [root]\n    head = 0\n    i = 1\n    while i < len(values):\n        node = queue[head]\n        head += 1\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n",
+   "tests": [
+    {
+     "expr": "range_total(tree([10, 5, 15, 3, 7, None, 18]), 7, 15)",
+     "expected": 32
+    },
+    {
+     "expr": "range_total(None, 0, 9)",
+     "expected": 0
+    },
+    {
+     "expr": "range_total(tree([10]), 10, 10)",
+     "expected": 10
+    },
+    {
+     "expr": "range_total(tree([10, 5, 15]), 20, 30)",
+     "expected": 0
+    },
+    {
+     "expr": "range_total(tree([10, 5, 15, 3, 7, 13, 18]), 6, 10)",
+     "expected": 17
+    },
+    {
+     "expr": "range_total(tree([0, -5, 5]), -10, 0)",
+     "expected": -5
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The BST order lets you prune: if the node is below the range, its whole left subtree is too; if it is above, its whole right subtree is."
+  },
+  {
+   "id": "dsa-tr-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Nodes are `TreeNode` objects with `val`, `left` and `right` (already defined; an empty tree is `None`). The tests build trees with `tree([...])`, which reads values level by level, with `None` for a missing child.\n\nWrite `best_leaf_path(root)` returning the largest sum of values along a path that starts\nat the root and ends at a leaf (a node with no children). Values may be negative.\nReturn `0` for an empty tree.",
+   "starter": "def best_leaf_path(root):\n    pass\n",
+   "solution": "def best_leaf_path(root):\n    if root is None:\n        return 0\n    if root.left is None and root.right is None:\n        return root.val\n    best = None\n    for child in (root.left, root.right):\n        if child is not None:\n            s = best_leaf_path(child)\n            if best is None or s > best:\n                best = s\n    return root.val + best\n",
+   "setup": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\n\ndef tree(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = [root]\n    head = 0\n    i = 1\n    while i < len(values):\n        node = queue[head]\n        head += 1\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n",
+   "tests": [
+    {
+     "expr": "best_leaf_path(tree([1, 2, 3]))",
+     "expected": 4
+    },
+    {
+     "expr": "best_leaf_path(tree([5]))",
+     "expected": 5
+    },
+    {
+     "expr": "best_leaf_path(None)",
+     "expected": 0
+    },
+    {
+     "expr": "best_leaf_path(tree([-1, -2, -3]))",
+     "expected": -3
+    },
+    {
+     "expr": "best_leaf_path(tree([1, 2, None, -5]))",
+     "expected": -2
+    },
+    {
+     "expr": "best_leaf_path(tree([10, -5, 2, 20]))",
+     "expected": 25
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A missing child is not a leaf, so it must not be treated as a path of sum 0. With one child there is only one way down, even if it makes the sum worse."
+  },
+  {
+   "id": "dsa-tr-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Nodes are `TreeNode` objects with `val`, `left` and `right` (already defined; an empty tree is `None`). The tests build trees with `tree([...])`, which reads values level by level, with `None` for a missing child.\n\nAll values in the tree are distinct, and `a` and `b` are both present. Write\n`meeting_point(root, a, b)` returning the value of the deepest node that has both `a` and\n`b` in its subtree (a node counts as part of its own subtree). The tree is NOT a search\ntree.",
+   "starter": "def meeting_point(root, a, b):\n    pass\n",
+   "solution": "def meeting_point(root, a, b):\n    def go(node):\n        if node is None or node.val == a or node.val == b:\n            return node\n        left = go(node.left)\n        right = go(node.right)\n        if left and right:\n            return node\n        return left or right\n    return go(root).val\n",
+   "setup": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\n\ndef tree(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = [root]\n    head = 0\n    i = 1\n    while i < len(values):\n        node = queue[head]\n        head += 1\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n",
+   "tests": [
+    {
+     "expr": "meeting_point(tree([3, 5, 1, 6, 2, 0, 8, None, None, 7, 4]), 5, 1)",
+     "expected": 3
+    },
+    {
+     "expr": "meeting_point(tree([3, 5, 1, 6, 2, 0, 8, None, None, 7, 4]), 5, 4)",
+     "expected": 5
+    },
+    {
+     "expr": "meeting_point(tree([3, 5, 1, 6, 2, 0, 8, None, None, 7, 4]), 7, 4)",
+     "expected": 2
+    },
+    {
+     "expr": "meeting_point(tree([3, 5, 1, 6, 2, 0, 8, None, None, 7, 4]), 6, 4)",
+     "expected": 5
+    },
+    {
+     "expr": "meeting_point(tree([1]), 1, 1)",
+     "expected": 1
+    },
+    {
+     "expr": "meeting_point(tree([1, 2]), 2, 1)",
+     "expected": 1
+    },
+    {
+     "expr": "meeting_point(tree([3, 5, 1, 6, 2, 0, 8, None, None, 7, 4]), 0, 7)",
+     "expected": 3
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Postorder: each call reports a target found in its subtree. The first node that receives a report from both sides is the answer; a node that is itself a target reports itself, which also covers the case where one target is an ancestor of the other."
+  },
+  {
+   "id": "dsa-tr-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Nodes are `TreeNode` objects with `val`, `left` and `right` (already defined; an empty tree is `None`). The tests build trees with `tree([...])`, which reads values level by level, with `None` for a missing child.\n\nWrite `is_mirror(root)` returning `True` when the tree is its own mirror image: the left\nsubtree of the root is the reflection of the right subtree, in shape and in values.\nAn empty tree is a mirror.",
+   "starter": "def is_mirror(root):\n    pass\n",
+   "solution": "def is_mirror(root):\n    def same(a, b):\n        if a is None or b is None:\n            return a is b\n        return a.val == b.val and same(a.left, b.right) and same(a.right, b.left)\n    return root is None or same(root.left, root.right)\n",
+   "setup": "class TreeNode:\n    def __init__(self, val=0, left=None, right=None):\n        self.val = val\n        self.left = left\n        self.right = right\n\n\ndef tree(values):\n    if not values or values[0] is None:\n        return None\n    root = TreeNode(values[0])\n    queue = [root]\n    head = 0\n    i = 1\n    while i < len(values):\n        node = queue[head]\n        head += 1\n        if values[i] is not None:\n            node.left = TreeNode(values[i])\n            queue.append(node.left)\n        i += 1\n        if i < len(values) and values[i] is not None:\n            node.right = TreeNode(values[i])\n            queue.append(node.right)\n        i += 1\n    return root\n",
+   "tests": [
+    {
+     "expr": "is_mirror(tree([1, 2, 2, 3, 4, 4, 3]))",
+     "expected": true
+    },
+    {
+     "expr": "is_mirror(tree([1, 2, 2, None, 3, None, 3]))",
+     "expected": false
+    },
+    {
+     "expr": "is_mirror(None)",
+     "expected": true
+    },
+    {
+     "expr": "is_mirror(tree([1]))",
+     "expected": true
+    },
+    {
+     "expr": "is_mirror(tree([1, 2, 3]))",
+     "expected": false
+    },
+    {
+     "expr": "is_mirror(tree([1, 2, 2, 3, None, None, 3]))",
+     "expected": true
+    },
+    {
+     "expr": "is_mirror(tree([1, 2, 2, 2, None, 2]))",
+     "expected": false
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Walk two subtrees together, pairing the left child of one with the right child of the other. Shape matters as much as values: a missing child must be matched by a missing child."
+  },
+  {
+   "id": "dsa-tr-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A binary search tree can be validated by a DFS that carries a range: `check(node, low, high)`\nrequires `low < node.val < high`, then calls `check(node.left, low, node.val)` and\n`check(node.right, node.val, high)`.\n\nExplain why this is correct while comparing each node only with its two children is not.",
+   "model_answer": "The BST property is about whole subtrees: every key in a node's left subtree must be smaller than the node, and every key in its right subtree larger. So a node is constrained by all of its ancestors, not only its parent. Comparing with direct children misses a deeper node that violates an ancestor, for example 5 with left child 3 whose right child is 6: each parent-child pair looks fine but 6 is in the left subtree of 5. The range version carries exactly the constraints the ancestors impose: going left tightens the upper bound to the node's value, going right tightens the lower bound. By induction, when check reaches a node, (low, high) is the intersection of all ancestor constraints, so passing the test at every node is equivalent to the full BST property. It visits each node once, so it is O(n) time and O(h) stack space. An equivalent check is that the inorder traversal is strictly increasing.",
+   "rubric": [
+    "The BST rule constrains whole subtrees, so every ancestor limits a node, not only its parent",
+    "Gives a counterexample where all parent-child pairs pass but a deeper node breaks an ancestor's rule",
+    "Going left tightens the upper bound, going right tightens the lower bound",
+    "The range at a node is the combined constraint of all its ancestors, so passing everywhere means the tree is a BST",
+    "Cost: each node visited once, O(n) time and O(h) stack"
+   ],
+   "explain": "Local parent-child checks are necessary but not sufficient; the range carries the global constraint down the tree."
+  }
+ ]
+}

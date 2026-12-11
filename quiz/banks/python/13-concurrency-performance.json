@@ -1,0 +1,332 @@
+{
+  "track": "python",
+  "phase": "Phase 5 · Concurrency and performance",
+  "order": 13,
+  "title": "Concurrency and performance",
+  "est_hours": 10,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-conc-01",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport asyncio\n\nasync def work(name, delay):\n    await asyncio.sleep(delay)\n    print(name, end=\" \")\n    return name\n\nasync def main():\n    r = await asyncio.gather(work(\"a\", 0.05), work(\"b\", 0.01))\n    print(r)\n\nasyncio.run(main())\n```",
+      "options": [
+        "`b a ['a', 'b']`",
+        "`a b ['a', 'b']`",
+        "`b a ['b', 'a']`",
+        "`a b ['b', 'a']`"
+      ],
+      "answer": 0,
+      "explain": "The coroutines run concurrently, so `b` finishes first, but `gather` returns results in the order the awaitables were passed."
+    },
+    {
+      "id": "py-conc-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nimport asyncio\n\nasync def f():\n    return 1\n\nc = f()\nprint(type(c).__name__)\nc.close()\n```",
+      "options": [
+        "`coroutine`",
+        "`int`",
+        "`function`",
+        "`Task`"
+      ],
+      "answer": 0,
+      "explain": "Calling an `async def` function runs nothing; it returns a coroutine object that must be awaited or scheduled as a task."
+    },
+    {
+      "id": "py-conc-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport asyncio\n\nasync def bad():\n    raise ValueError(\"x\")\n\nasync def ok():\n    await asyncio.sleep(0)\n    return 1\n\nasync def main():\n    try:\n        async with asyncio.TaskGroup() as tg:\n            tg.create_task(ok())\n            tg.create_task(bad())\n    except* ValueError as eg:\n        print(type(eg).__name__, len(eg.exceptions))\n\nasyncio.run(main())\n```",
+      "options": [
+        "`ExceptionGroup 1`",
+        "`ValueError 1`",
+        "`ExceptionGroup 2`",
+        "Nothing: `TaskGroup` swallows task errors"
+      ],
+      "answer": 0,
+      "explain": "When a task in a `TaskGroup` fails, the remaining tasks are cancelled and the errors are raised together as an `ExceptionGroup`, handled with `except*`."
+    },
+    {
+      "id": "py-conc-04",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nimport asyncio\n\nasync def main():\n    try:\n        async with asyncio.timeout(0.05):\n            await asyncio.sleep(1)\n    except TimeoutError:\n        print(\"TimeoutError\")\n\nasyncio.run(main())\n```",
+      "options": [
+        "`TimeoutError`",
+        "`CancelledError`",
+        "Nothing: the sleep finishes after 1 second",
+        "`asyncio.TimeoutError is not caught`"
+      ],
+      "answer": 0,
+      "explain": "`asyncio.timeout` cancels the inner work and raises the built-in `TimeoutError` (which `asyncio.TimeoutError` is an alias of since 3.11)."
+    },
+    {
+      "id": "py-conc-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport time\nfrom concurrent.futures import ThreadPoolExecutor\n\ndef job(x):\n    time.sleep(0.05 * (3 - x))\n    return x * 10\n\nwith ThreadPoolExecutor(max_workers=3) as ex:\n    print(list(ex.map(job, [0, 1, 2])))\n```",
+      "options": [
+        "`[0, 10, 20]`",
+        "`[20, 10, 0]`",
+        "The order varies between runs",
+        "`[0, 1, 2]`"
+      ],
+      "answer": 0,
+      "explain": "`Executor.map` yields results in input order even when later jobs finish first. Use `submit` with `as_completed` to handle results as they finish."
+    },
+    {
+      "id": "py-conc-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "On the default (GIL) build of CPython 3.14, a CPU-bound function is run in 4 threads on a 4-core machine. What happens to the total time compared with running it 4 times in one thread?",
+      "options": [
+        "About the same or slightly worse, because only one thread runs Python bytecode at a time",
+        "About 4 times faster",
+        "About 2 times faster",
+        "The program deadlocks"
+      ],
+      "answer": 0,
+      "explain": "The GIL serialises bytecode execution. Threads help I/O-bound work (the GIL is released while waiting). For CPU-bound Python code use processes, or the free-threaded build."
+    },
+    {
+      "id": "py-conc-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which statement about free-threaded CPython 3.14 is correct?",
+      "options": [
+        "It is officially supported (PEP 779) but is a separate, optional build such as `python3.14t`, with a single-thread cost of roughly 5–10%",
+        "It is the default build of 3.14, so the GIL is gone everywhere",
+        "It is still marked experimental exactly as in 3.13",
+        "It removes the need for locks around shared data"
+      ],
+      "answer": 0,
+      "explain": "PEP 703 introduced the build as experimental in 3.13; PEP 779 made it officially supported in 3.14, still opt-in. `sys._is_gil_enabled()` tells you at run time. Shared mutable data still needs locks."
+    },
+    {
+      "id": "py-conc-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A script on Windows calls `ProcessPoolExecutor().map(f, data)` at module level, with no `if __name__ == \"__main__\":` guard. What goes wrong?",
+      "options": [
+        "Each child process re-imports the main module (spawn) and tries to start its own pool, which fails",
+        "Nothing: Windows uses fork, which copies the parent",
+        "The results come back in random order",
+        "`f` runs in threads instead of processes"
+      ],
+      "answer": 0,
+      "explain": "With the `spawn` start method (Windows and macOS default) children import the main module afresh. The guard stops that import from creating more processes. Arguments and results are pickled."
+    },
+    {
+      "id": "py-conc-09",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What is the default `multiprocessing` start method on Linux in Python 3.14?",
+      "options": [
+        "`forkserver`",
+        "`fork`",
+        "`spawn`",
+        "`thread`"
+      ],
+      "answer": 0,
+      "explain": "3.14 changed the default on POSIX platforms other than macOS from `fork` to `forkserver`; macOS and Windows keep `spawn`. Code that relied on `fork` copying state must ask for it explicitly."
+    },
+    {
+      "id": "py-conc-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "An `async def handler()` calls `time.sleep(2)` and `requests.get(url)`. What is the effect on a server handling many requests?",
+      "options": [
+        "The whole event loop is blocked for the duration, so no other coroutine makes progress",
+        "Only this coroutine waits; others continue",
+        "Python converts the calls to async automatically",
+        "The calls run in a thread pool by default"
+      ],
+      "answer": 0,
+      "explain": "Blocking calls inside a coroutine freeze the loop. Use `await asyncio.sleep`, an async HTTP client, or offload blocking work with `await asyncio.to_thread(fn, ...)`."
+    },
+    {
+      "id": "py-conc-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "In `python -m cProfile -s <key> app.py`, which sort key orders functions by time **including** the functions they call?",
+      "match": "exact",
+      "accept": [
+        "cumtime",
+        "cumulative"
+      ],
+      "explain": "`cumtime` (or `cumulative`) includes time in callees and finds the expensive call path; `tottime` excludes callees and finds the hot function itself."
+    },
+    {
+      "id": "py-conc-12",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `fetch_all(urls, fetch, workers)` that calls `fetch(url)` for every URL in a `ThreadPoolExecutor` using `submit` and `as_completed`. Return a dict mapping each URL to its result, or to the exception's class name if `fetch` raised.",
+      "starter": "def fetch_all(urls, fetch, workers):\n    return {u: fetch(u) for u in urls}\n",
+      "solution": "from concurrent.futures import ThreadPoolExecutor, as_completed\n\ndef fetch_all(urls, fetch, workers):\n    out = {}\n    with ThreadPoolExecutor(max_workers=workers) as ex:\n        futures = {ex.submit(fetch, u): u for u in urls}\n        for fut in as_completed(futures):\n            url = futures[fut]\n            try:\n                out[url] = fut.result()\n            except Exception as e:\n                out[url] = type(e).__name__\n    return out\n",
+      "setup": "import time\n\ndef _fake(u):\n    if u == \"bad\":\n        raise ConnectionError(u)\n    return u.upper()\n\ndef _slow(u):\n    time.sleep(0.2)\n    return u\n\ndef _timed():\n    t = time.perf_counter()\n    fetch_all([str(i) for i in range(8)], _slow, 8)\n    return time.perf_counter() - t < 1.0\n",
+      "tests": [
+        {
+          "expr": "fetch_all(['a', 'bb'], len, 2)",
+          "expected": {
+            "a": 1,
+            "bb": 2
+          }
+        },
+        {
+          "expr": "fetch_all(['ok', 'bad'], _fake, 2)",
+          "expected": {
+            "ok": "OK",
+            "bad": "ConnectionError"
+          }
+        },
+        {
+          "expr": "fetch_all([], len, 3)",
+          "expected": {}
+        },
+        {
+          "expr": "_timed()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Mapping each future back to its URL lets you handle results in completion order. `fut.result()` re-raises the worker's exception in the calling thread, where it can be recorded."
+    },
+    {
+      "id": "py-conc-13",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `async def gather_limited(factories, limit)`. `factories` is a list of zero-argument functions that each return a coroutine. Run them concurrently with at most `limit` running at the same time (use `asyncio.Semaphore`) and return the results in input order.",
+      "starter": "import asyncio\n\nasync def gather_limited(factories, limit):\n    return [await f() for f in factories]\n",
+      "solution": "import asyncio\n\nasync def gather_limited(factories, limit):\n    sem = asyncio.Semaphore(limit)\n\n    async def run(factory):\n        async with sem:\n            return await factory()\n\n    return await asyncio.gather(*(run(f) for f in factories))\n",
+      "setup": "import asyncio\n\ndef _check(n, limit):\n    state = {\"now\": 0, \"peak\": 0}\n\n    def make(i):\n        async def job():\n            state[\"now\"] += 1\n            state[\"peak\"] = max(state[\"peak\"], state[\"now\"])\n            await asyncio.sleep(0.01)\n            state[\"now\"] -= 1\n            return i\n        return job\n\n    res = asyncio.run(gather_limited([make(i) for i in range(n)], limit))\n    return [list(res), state[\"peak\"]]\n",
+      "tests": [
+        {
+          "expr": "_check(6, 2)",
+          "expected": [
+            [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            2
+          ]
+        },
+        {
+          "expr": "_check(3, 5)",
+          "expected": [
+            [
+              0,
+              1,
+              2
+            ],
+            3
+          ]
+        },
+        {
+          "expr": "_check(0, 2)",
+          "expected": [
+            [],
+            0
+          ]
+        },
+        {
+          "expr": "_check(5, 1)",
+          "expected": [
+            [
+              0,
+              1,
+              2,
+              3,
+              4
+            ],
+            1
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The semaphore caps how many coroutines are inside the critical section at once; `gather` keeps input order. Creating coroutines lazily from factories avoids \"coroutine was never awaited\" warnings."
+    },
+    {
+      "id": "py-conc-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `async def with_timeout(coro, seconds, default)` that awaits `coro` and returns its result, or returns `default` if it takes longer than `seconds`. Use `asyncio.timeout`.",
+      "starter": "import asyncio\n\nasync def with_timeout(coro, seconds, default):\n    return await coro\n",
+      "solution": "import asyncio\n\nasync def with_timeout(coro, seconds, default):\n    try:\n        async with asyncio.timeout(seconds):\n            return await coro\n    except TimeoutError:\n        return default\n",
+      "setup": "import asyncio\n\nasync def _val(delay, v):\n    await asyncio.sleep(delay)\n    return v\n\nasync def _boom():\n    raise ValueError\n\ndef _errs():\n    try:\n        asyncio.run(with_timeout(_boom(), 1, \"late\"))\n    except ValueError:\n        return \"ValueError\"\n    return \"swallowed\"\n",
+      "tests": [
+        {
+          "expr": "asyncio.run(with_timeout(_val(0, 'fast'), 1, 'late'))",
+          "expected": "fast"
+        },
+        {
+          "expr": "asyncio.run(with_timeout(_val(2, 'slow'), 0.05, 'late'))",
+          "expected": "late"
+        },
+        {
+          "expr": "asyncio.run(with_timeout(_val(0, None), 1, 'late'))",
+          "expected": null
+        },
+        {
+          "expr": "_errs()",
+          "expected": "ValueError"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`asyncio.timeout` cancels the awaited work when the deadline passes and turns the cancellation into `TimeoutError` at the `async with`. Other exceptions are not caught."
+    },
+    {
+      "id": "py-conc-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a class `SafeCounter` with `increment()` and a `value` attribute, safe to call from many threads at once: protect the read-modify-write with a `threading.Lock`.",
+      "starter": "class SafeCounter:\n    pass\n",
+      "solution": "import threading\n\nclass SafeCounter:\n    def __init__(self):\n        self.value = 0\n        self._lock = threading.Lock()\n\n    def increment(self):\n        with self._lock:\n            self.value += 1\n",
+      "setup": "import threading\n\ndef _hammer(n_threads, n):\n    c = SafeCounter()\n    def work():\n        for _ in range(n):\n            c.increment()\n    ts = [threading.Thread(target=work) for _ in range(n_threads)]\n    for t in ts:\n        t.start()\n    for t in ts:\n        t.join()\n    return c.value\n",
+      "tests": [
+        {
+          "expr": "_hammer(8, 5000)",
+          "expected": 40000
+        },
+        {
+          "expr": "SafeCounter().value",
+          "expected": 0
+        },
+        {
+          "expr": "_hammer(1, 3)",
+          "expected": 3
+        },
+        {
+          "expr": "hasattr(SafeCounter(), 'increment')",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`self.value += 1` is a read, an add and a write; two threads can interleave and lose an update. The lock makes the three steps atomic with respect to other threads, on both the GIL and free-threaded builds."
+    },
+    {
+      "id": "py-conc-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "For each task say whether you would use threads, processes or asyncio, and why: (a) downloading 500 URLs, (b) resizing 10 000 images in pure Python, (c) a server holding 10 000 mostly idle WebSocket connections.",
+      "model_answer": "(a) I/O-bound: threads (`ThreadPoolExecutor`) or asyncio with an async HTTP client; the GIL is released while waiting on the network, so concurrency helps, and a pool size or semaphore limits load. (b) CPU-bound pure Python: processes (`ProcessPoolExecutor`), because on the default build the GIL lets only one thread run bytecode; arguments and results are pickled, so send file paths, not big objects. On a free-threaded build threads could also scale. (c) asyncio: one event loop can hold thousands of idle connections cheaply, whereas one thread per connection costs memory and scheduling; blocking calls must be avoided or moved to `asyncio.to_thread`. Measure before choosing when unsure.",
+      "rubric": [
+        "(a) I/O-bound: threads or asyncio, because waiting releases the GIL",
+        "(b) CPU-bound: processes, because of the GIL on the default build",
+        "Processes pickle arguments and results, so send small inputs",
+        "(c) asyncio scales to many idle connections cheaply",
+        "Never block the event loop; offload with `to_thread`",
+        "Mentions the free-threaded build as an option for CPU-bound threads"
+      ],
+      "explain": "I/O-bound: threads or asyncio. CPU-bound: processes."
+    }
+  ]
+}

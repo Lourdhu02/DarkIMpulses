@@ -1,0 +1,555 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 25,
+ "title": "Intervals",
+ "est_hours": 3.5,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-iv-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Two **closed** intervals `[a, b]` and `[c, d]` (end points included, `a <= b`, `c <= d`) share at least one point exactly when:",
+   "options": [
+    "`a <= d and c <= b`",
+    "`a <= c and b >= d`",
+    "`b >= c`",
+    "`a < d or c < b`"
+   ],
+   "answer": 0,
+   "explain": "They fail to overlap only if one lies entirely before the other: `b < c` or `d < a`. Negating that gives `a <= d and c <= b`. The second option tests containment, the third ignores the case where `[c, d]` is entirely to the left, and the fourth is true for almost any pair."
+  },
+  {
+   "id": "dsa-iv-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Each employee has a list of busy time slots. You must report the time ranges in the working day when **nobody** is busy. Which approach fits?",
+   "options": [
+    "Put all slots in one list, sort by start, merge overlaps, then report the gaps between merged slots",
+    "Binary search each employee's list for the longest slot",
+    "Dynamic programming over subsets of employees",
+    "A sliding window of fixed width over the minutes of the day"
+   ],
+   "answer": 0,
+   "explain": "Who owns a slot does not matter; only the union of busy time does. Sorting by start and merging gives that union as disjoint ranges, and the free time is whatever lies between them."
+  },
+  {
+   "id": "dsa-iv-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does this return for `[[1, 10], [2, 3]]`?\n\n```python\ndef merge(slots):\n    slots.sort()\n    out = [slots[0]]\n    for s, e in slots[1:]:\n        if s <= out[-1][1]:\n            out[-1][1] = e\n        else:\n            out.append([s, e])\n    return out\n```",
+   "options": [
+    "`[[1, 3]]`",
+    "`[[1, 10]]`",
+    "`[[1, 10], [2, 3]]`",
+    "`[[2, 10]]`"
+   ],
+   "answer": 0,
+   "explain": "`[2, 3]` lies inside `[1, 10]`, and the code overwrites the end with 3, shrinking the merged slot. The end must only ever grow: `out[-1][1] = max(out[-1][1], e)`."
+  },
+  {
+   "id": "dsa-iv-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You must remove the fewest intervals so that the rest do not overlap. The standard greedy keeps intervals one by one after sorting. Which sort key makes \"keep it if it does not overlap the last kept interval\" optimal?",
+   "options": [
+    "End point, ascending",
+    "Start point, ascending",
+    "Length, ascending",
+    "Start point, descending, then length"
+   ],
+   "answer": 0,
+   "explain": "Removing the fewest is the same as keeping the most, and keeping the interval that ends earliest leaves the most room for the rest. Sorting by start with this rule keeps a long early interval and loses several short ones inside it."
+  },
+  {
+   "id": "dsa-iv-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Meetings are half-open: `[1, 2)` and `[2, 3)` do not clash. A sweep builds events `(time, +1)` for each start and `(time, -1)` for each end, sorts them as plain tuples, and tracks the running sum. What peak does it report for those two meetings?",
+   "options": [
+    "1, because `(2, -1)` sorts before `(2, 1)` and the first meeting ends before the second begins",
+    "2, because both events at time 2 are counted together",
+    "2, because `sorted` is stable and the start was added to the list first",
+    "0, because the +1 and -1 at time 2 cancel"
+   ],
+   "answer": 0,
+   "explain": "Tuples compare element by element, so at equal times the -1 comes first: the running sum goes 1, 0, 1, 0. That is exactly the right tie rule for half-open meetings. For closed intervals, where touching counts as overlap, starts must be processed first instead."
+  },
+  {
+   "id": "dsa-iv-06",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Meetings are half-open `(start, end)` pairs, so one may start exactly when another ends in the same room. Which input makes this return one room too many?\n\n```python\ndef rooms(meetings):\n    ends = []\n    for start, end in sorted(meetings):\n        if ends and ends[0] < start:\n            heapq.heappop(ends)\n        heapq.heappush(ends, end)\n    return len(ends)\n```",
+   "options": [
+    "`[(1, 2), (2, 3)]`",
+    "`[(1, 3), (2, 4)]`",
+    "`[(1, 2), (3, 4)]`",
+    "`[(1, 5), (1, 5)]`"
+   ],
+   "answer": 0,
+   "explain": "The room whose meeting ends at 2 is free for a meeting starting at 2, but `ends[0] < start` is false when they are equal, so a second room is opened. The test must be `ends[0] <= start`. The other inputs have no touching end and start, so they come out right."
+  },
+  {
+   "id": "dsa-iv-07",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the time complexity of merging `n` overlapping intervals given in arbitrary order (sort, then one pass)? Answer as `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*[*·x×]?\\s*log\\s*2?\\s*\\(?\\s*n\\s*\\)?\\s*\\)",
+    "O\\(\\s*n\\s*lg\\s*\\(?\\s*n\\s*\\)?\\s*\\)"
+   ],
+   "explain": "Sorting by start is O(n log n); the merge pass is O(n). The sort dominates."
+  },
+  {
+   "id": "dsa-iv-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Meetings are half-open: `[1, 4)`, `[2, 5)`, `[3, 6)`, `[5, 7)`. What is the smallest number of rooms that can host all of them?",
+   "match": "number",
+   "accept": [
+    3
+   ],
+   "explain": "Between 3 and 4 the first three meetings all run, so 3 rooms are needed. The fourth starts at 5, when the first two have ended, so it reuses a room. The answer is the largest number of meetings in progress at one moment."
+  },
+  {
+   "id": "dsa-iv-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Closed intervals `[5, 8]`, `[1, 2]`, `[2, 4]`, `[7, 9]`, `[12, 12]` are merged so that any two that share a point become one. How many intervals remain?",
+   "match": "number",
+   "accept": [
+    3
+   ],
+   "explain": "Sorted by start: `[1, 2]`, `[2, 4]`, `[5, 8]`, `[7, 9]`, `[12, 12]`. The first two touch at 2 and become `[1, 4]`; `[5, 8]` and `[7, 9]` become `[5, 9]`; `[12, 12]` stands alone. Result: `[1, 4]`, `[5, 9]`, `[12, 12]`."
+  },
+  {
+   "id": "dsa-iv-10",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "When merging intervals, we sort by start and then compare each interval only with the **last** merged interval. Explain why that single comparison is enough: why can the current interval never need merging with an earlier merged interval instead?",
+   "model_answer": "After sorting, every interval processed so far starts no later than the current one. The merged list is kept disjoint and in increasing order, and its last interval has the largest end of all merged intervals. If the current interval does not overlap the last merged interval, its start is greater than that largest end, so it starts after every earlier merged interval has ended and cannot overlap any of them. If it does overlap the last one, we extend that one's end with max, which keeps the list disjoint and ordered, because the start of the combined interval is unchanged. Later intervals start at or after the current start, so the same reasoning holds for them. Without sorting by start this fails: a later interval could begin before the last merged one and bridge two earlier ones.",
+   "rubric": [
+    "Sorting guarantees every later interval starts at or after all earlier starts",
+    "The last merged interval has the largest end among the merged intervals",
+    "No overlap with the last one means the start is beyond every earlier end, so no earlier overlap is possible",
+    "On overlap only the end is extended (with max), which keeps the merged list disjoint and ordered"
+   ],
+   "explain": "The invariant is: the output is disjoint, sorted, and its last interval reaches furthest right. Each step preserves it."
+  },
+  {
+   "id": "dsa-iv-11",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Describe the sweep-line method for finding the largest number of intervals that overlap at one moment, and explain how ties between a start and an end at the same time must be ordered for half-open intervals and for closed intervals.",
+   "model_answer": "Turn every interval into two events: +1 at its start and -1 at its end. Sort the events by time and walk through them keeping a running count; the count after each event is the number of intervals currently open, and the maximum of that count is the answer. This is O(n log n) for the sort. Ties matter. For half-open intervals [s, e), an interval ending at t and another starting at t do not overlap, so the end event must be processed before the start event at the same time; otherwise the count is one too high. For closed intervals [s, e] they do share the point t, so starts must be processed before ends at equal times.",
+   "rubric": [
+    "Creates a +1 event per start and a -1 event per end",
+    "Sorts events by time and keeps a running count, tracking its maximum",
+    "Half-open: process ends before starts at the same time",
+    "Closed: process starts before ends at the same time",
+    "Gives the cost O(n log n) or explains that sorting dominates"
+   ],
+   "explain": "The same idea can be written with two sorted arrays of starts and ends and two pointers, or with a min-heap of end times."
+  },
+  {
+   "id": "dsa-iv-12",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "A calendar exports busy slots as `[start, end]` pairs with `start <= end`, in no particular order. Slots are **closed**: `[1, 2]` and `[2, 3]` share the point 2 and count as overlapping.\n\nWrite `merge_slots(slots)` returning a new list of `[start, end]` lists, sorted by start, in which all overlapping slots have been combined.",
+   "starter": "def merge_slots(slots):\n    pass\n",
+   "solution": "def merge_slots(slots):\n    out = []\n    for s, e in sorted(slots):\n        if out and s <= out[-1][1]:\n            if e > out[-1][1]:\n                out[-1][1] = e\n        else:\n            out.append([s, e])\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "merge_slots([])",
+     "expected": []
+    },
+    {
+     "expr": "merge_slots([[1, 3]])",
+     "expected": [
+      [
+       1,
+       3
+      ]
+     ]
+    },
+    {
+     "expr": "merge_slots([[5, 8], [1, 2], [2, 4], [7, 9], [12, 12]])",
+     "expected": [
+      [
+       1,
+       4
+      ],
+      [
+       5,
+       9
+      ],
+      [
+       12,
+       12
+      ]
+     ]
+    },
+    {
+     "expr": "merge_slots([[1, 10], [2, 3]])",
+     "expected": [
+      [
+       1,
+       10
+      ]
+     ]
+    },
+    {
+     "expr": "merge_slots([[1, 2], [3, 4]])",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      [
+       3,
+       4
+      ]
+     ]
+    },
+    {
+     "expr": "merge_slots([[2, 2], [2, 2]])",
+     "expected": [
+      [
+       2,
+       2
+      ]
+     ]
+    },
+    {
+     "expr": "merge_slots([[-5, -1], [-2, 0]])",
+     "expected": [
+      [
+       -5,
+       0
+      ]
+     ]
+    },
+    {
+     "expr": "merge_slots([[1, 4], [0, 9], [5, 6], [2, 3]])",
+     "expected": [
+      [
+       0,
+       9
+      ]
+     ]
+    },
+    {
+     "expr": "len(merge_slots([[i * 3, i * 3 + (i % 5)] for i in range(100000, 0, -1)]))",
+     "expected": 60000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Sort by start, then extend the last output slot while the next one starts at or before its end; otherwise open a new slot. The end is only ever raised, which handles a slot nested inside another."
+  },
+  {
+   "id": "dsa-iv-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`meetings` is a list of half-open `(start, end)` pairs with `start < end`: a room is free again at the exact moment its meeting ends.\n\nWrite `rooms_needed(meetings)` returning the smallest number of rooms that can host every meeting. There can be 100 000 meetings.",
+   "starter": "def rooms_needed(meetings):\n    pass\n",
+   "solution": "def rooms_needed(meetings):\n    starts = sorted(m[0] for m in meetings)\n    ends = sorted(m[1] for m in meetings)\n    busy = best = j = 0\n    for s in starts:\n        while ends[j] <= s:\n            busy -= 1\n            j += 1\n        busy += 1\n        if busy > best:\n            best = busy\n    return best\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "rooms_needed([])",
+     "expected": 0
+    },
+    {
+     "expr": "rooms_needed([(1, 2)])",
+     "expected": 1
+    },
+    {
+     "expr": "rooms_needed([(1, 4), (2, 5), (3, 6), (5, 7)])",
+     "expected": 3
+    },
+    {
+     "expr": "rooms_needed([(1, 2), (2, 3)])",
+     "expected": 1
+    },
+    {
+     "expr": "rooms_needed([(1, 5), (1, 5), (1, 5)])",
+     "expected": 3
+    },
+    {
+     "expr": "rooms_needed([(0, 10), (1, 2), (3, 4)])",
+     "expected": 2
+    },
+    {
+     "expr": "rooms_needed([(5, 6), (1, 2), (3, 4)])",
+     "expected": 1
+    },
+    {
+     "expr": "rooms_needed([(i, i + 1 + (i * 7919) % 5000) for i in range(100000)])",
+     "expected": 2520
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Walk the sorted start times; before counting a start, release every room whose meeting has ended at or before it. The peak of the running count is the answer. Comparing every pair of meetings is O(n^2)."
+  },
+  {
+   "id": "dsa-iv-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`slots` is a list of closed `[start, end]` slots that is already sorted by start and has no two slots sharing a point. `new` is one more closed slot.\n\nWrite `add_slot(slots, new)` returning the sorted list after inserting `new` and merging it with every slot it overlaps or touches.",
+   "starter": "def add_slot(slots, new):\n    pass\n",
+   "solution": "def add_slot(slots, new):\n    s, e = new\n    out = []\n    i = 0\n    n = len(slots)\n    while i < n and slots[i][1] < s:\n        out.append(list(slots[i]))\n        i += 1\n    while i < n and slots[i][0] <= e:\n        s = min(s, slots[i][0])\n        e = max(e, slots[i][1])\n        i += 1\n    out.append([s, e])\n    while i < n:\n        out.append(list(slots[i]))\n        i += 1\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "add_slot([], [4, 5])",
+     "expected": [
+      [
+       4,
+       5
+      ]
+     ]
+    },
+    {
+     "expr": "add_slot([[1, 2], [6, 7]], [3, 4])",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      [
+       3,
+       4
+      ],
+      [
+       6,
+       7
+      ]
+     ]
+    },
+    {
+     "expr": "add_slot([[1, 3], [6, 9]], [2, 7])",
+     "expected": [
+      [
+       1,
+       9
+      ]
+     ]
+    },
+    {
+     "expr": "add_slot([[1, 2]], [0, 0])",
+     "expected": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       2
+      ]
+     ]
+    },
+    {
+     "expr": "add_slot([[1, 2]], [5, 6])",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      [
+       5,
+       6
+      ]
+     ]
+    },
+    {
+     "expr": "add_slot([[1, 2], [4, 5]], [2, 4])",
+     "expected": [
+      [
+       1,
+       5
+      ]
+     ]
+    },
+    {
+     "expr": "add_slot([[3, 5]], [4, 4])",
+     "expected": [
+      [
+       3,
+       5
+      ]
+     ]
+    },
+    {
+     "expr": "add_slot([[1, 2], [4, 5], [8, 9], [11, 12]], [5, 8])",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      [
+       4,
+       9
+      ],
+      [
+       11,
+       12
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Three phases in one pass: copy the slots that end before `new` starts, absorb every slot that starts at or before the end of `new` (widening it), then copy the rest. No sort is needed because the input is already ordered: O(n)."
+  },
+  {
+   "id": "dsa-iv-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A tennis court received `bookings`, a list of half-open `(start, end)` pairs with `start < end`. Bookings that overlap cannot both be kept; one ending exactly when another starts is fine.\n\nWrite `fewest_cancelled(bookings)` returning the smallest number of bookings that must be cancelled so that the remaining ones do not overlap.",
+   "starter": "def fewest_cancelled(bookings):\n    pass\n",
+   "solution": "def fewest_cancelled(bookings):\n    kept = 0\n    free_at = float(\"-inf\")\n    for start, end in sorted(bookings, key=lambda b: b[1]):\n        if start >= free_at:\n            kept += 1\n            free_at = end\n    return len(bookings) - kept\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "fewest_cancelled([])",
+     "expected": 0
+    },
+    {
+     "expr": "fewest_cancelled([(1, 2)])",
+     "expected": 0
+    },
+    {
+     "expr": "fewest_cancelled([(1, 3), (2, 4), (3, 5)])",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_cancelled([(1, 2), (1, 2), (1, 2)])",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_cancelled([(1, 2), (2, 3)])",
+     "expected": 0
+    },
+    {
+     "expr": "fewest_cancelled([(0, 10), (1, 2), (3, 4), (5, 6)])",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_cancelled([(1, 5), (2, 3), (3, 4), (4, 6)])",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_cancelled([(i, i + 1 + (i * 7) % 13) for i in range(100000)])",
+     "expected": 69230
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Cancel the fewest = keep the most. Sort by end and keep every booking that starts at or after the end of the last kept one. Sorting by start would keep `(0, 10)` in the sixth test and cancel three."
+  },
+  {
+   "id": "dsa-iv-16",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "A workshop is open during the half-open window `[lo, hi)` with `lo < hi`. `busy` is an unsorted list of half-open `(start, end)` pairs, `start < end`, when a machine is in use; pairs may overlap each other and may stick out of the window on either side.\n\nWrite `free_gaps(busy, lo, hi)` returning the list of `[start, end]` gaps inside the window, in increasing order, during which the machine is idle. Only gaps with `start < end` are listed.",
+   "starter": "def free_gaps(busy, lo, hi):\n    pass\n",
+   "solution": "def free_gaps(busy, lo, hi):\n    out = []\n    cur = lo\n    for s, e in sorted(busy):\n        if s >= hi:\n            break\n        if s > cur:\n            out.append([cur, s])\n        if e > cur:\n            cur = e\n    if cur < hi:\n        out.append([cur, hi])\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "free_gaps([], 0, 10)",
+     "expected": [
+      [
+       0,
+       10
+      ]
+     ]
+    },
+    {
+     "expr": "free_gaps([(2, 4), (6, 8)], 0, 10)",
+     "expected": [
+      [
+       0,
+       2
+      ],
+      [
+       4,
+       6
+      ],
+      [
+       8,
+       10
+      ]
+     ]
+    },
+    {
+     "expr": "free_gaps([(0, 10)], 0, 10)",
+     "expected": []
+    },
+    {
+     "expr": "free_gaps([(3, 5), (1, 4)], 0, 6)",
+     "expected": [
+      [
+       0,
+       1
+      ],
+      [
+       5,
+       6
+      ]
+     ]
+    },
+    {
+     "expr": "free_gaps([(-5, 2), (8, 20)], 0, 10)",
+     "expected": [
+      [
+       2,
+       8
+      ]
+     ]
+    },
+    {
+     "expr": "free_gaps([(2, 4), (4, 6)], 2, 6)",
+     "expected": []
+    },
+    {
+     "expr": "free_gaps([(20, 30)], 0, 10)",
+     "expected": [
+      [
+       0,
+       10
+      ]
+     ]
+    },
+    {
+     "expr": "free_gaps([(1, 9), (2, 3), (4, 5)], 0, 10)",
+     "expected": [
+      [
+       0,
+       1
+      ],
+      [
+       9,
+       10
+      ]
+     ]
+    },
+    {
+     "expr": "free_gaps([(-9, -5)], 0, 3)",
+     "expected": [
+      [
+       0,
+       3
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Sort by start and keep `cur`, the end of the busy time seen so far (starting at `lo`). A slot that starts after `cur` leaves a gap `[cur, start]`. `cur` only moves right, which handles nested and overlapping slots, and the final gap runs from `cur` to `hi`."
+  }
+ ]
+}

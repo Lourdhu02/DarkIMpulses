@@ -1,0 +1,320 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 2: Intermediate",
+  "order": 4,
+  "title": "Subqueries, CTEs and set operations",
+  "est_hours": 10,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-sub-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What happens when a scalar subquery such as `(SELECT price FROM products WHERE category = 'lamp')` used in a `SELECT` list returns two rows?",
+      "options": [
+        "An error: more than one row returned by a subquery used as an expression",
+        "The first row is used",
+        "The values are summed",
+        "The outer row is duplicated"
+      ],
+      "answer": 0,
+      "explain": "A scalar subquery must return at most one row (zero rows gives `NULL`). Aggregate it, add a unique condition, or use `LIMIT 1` with an `ORDER BY`."
+    },
+    {
+      "id": "pg-sub-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What makes a subquery *correlated*?",
+      "options": [
+        "It references a column of the outer query, so conceptually it is evaluated per outer row",
+        "It is placed in the `FROM` clause",
+        "It returns more than one column",
+        "It uses `GROUP BY`"
+      ],
+      "answer": 0,
+      "explain": "For example `WHERE salary > (SELECT avg(salary) FROM employees e2 WHERE e2.dept = e.dept)`. The planner can often turn correlated `EXISTS` into a semi-join, but correlated scalar subqueries may run once per row."
+    },
+    {
+      "id": "pg-sub-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why is `NOT EXISTS` usually preferred to `NOT IN (subquery)`?",
+      "options": [
+        "`NOT IN` returns no rows if the subquery yields any `NULL`, and `NOT EXISTS` is planned as an anti-join",
+        "`NOT IN` cannot use a subquery",
+        "`NOT EXISTS` returns each row twice",
+        "`NOT IN` is not standard SQL"
+      ],
+      "answer": 0,
+      "explain": "`NOT EXISTS` only tests for a matching row, so `NULL`s in the other table do not matter."
+    },
+    {
+      "id": "pg-sub-04",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "`a(x)` holds `1, 2, 2` and `b(x)` holds `2, 3`. How many rows does `SELECT x FROM a UNION SELECT x FROM b;` return?",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "`UNION` removes duplicates across the whole result (1, 2, 3). `UNION ALL` keeps all five rows and is cheaper when duplicates are impossible or wanted."
+    },
+    {
+      "id": "pg-sub-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`a(x)` holds `1, 2, 2, 3` and `b(x)` holds `2`. How many rows does `SELECT x FROM a EXCEPT ALL SELECT x FROM b;` return in PostgreSQL?",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "`EXCEPT ALL` removes one matching row per row on the right: one `2` is cancelled, leaving `1, 2, 3`. Plain `EXCEPT` removes all `2`s and duplicates, leaving 2 rows."
+    },
+    {
+      "id": "pg-sub-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "In PostgreSQL, `WITH w AS (SELECT * FROM big_table) SELECT * FROM w WHERE key = 123;` is referenced once and has no side effects. How is it executed?",
+      "options": [
+        "It is folded into the main query, so an index on `key` can be used",
+        "It always materialises all of `big_table` first",
+        "It runs twice: once for the CTE and once for the main query",
+        "It is rejected because CTEs cannot be filtered"
+      ],
+      "answer": 0,
+      "explain": "A side-effect-free, non-recursive CTE referenced once is inlined. A CTE referenced more than once is materialised by default. `MATERIALIZED` and `NOT MATERIALIZED` override the choice."
+    },
+    {
+      "id": "pg-sub-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this statement do?\n\n```sql\nWITH moved AS (\n  DELETE FROM orders WHERE created_at < '2025-01-01' RETURNING *\n)\nINSERT INTO orders_archive SELECT * FROM moved;\n```",
+      "options": [
+        "Moves old orders to the archive in one statement: the deleted rows, as returned by `RETURNING`, are inserted",
+        "Copies old orders but deletes nothing, because a CTE is read-only",
+        "Fails: `DELETE` is not allowed in `WITH`",
+        "Deletes the rows but inserts nothing unless `moved` is selected twice"
+      ],
+      "answer": 0,
+      "explain": "Data-modifying statements are allowed in `WITH` in PostgreSQL. `RETURNING` passes the changed rows to the rest of the query, and the whole thing is atomic."
+    },
+    {
+      "id": "pg-sub-08",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does `CASE WHEN score >= 90 THEN 'A' WHEN score >= 80 THEN 'B' END` return for a score of 50?",
+      "options": [
+        "`NULL`",
+        "`'B'`",
+        "An empty string",
+        "An error"
+      ],
+      "answer": 0,
+      "explain": "A `CASE` with no matching branch and no `ELSE` returns `NULL`. Branches are checked in order and the first true one wins."
+    },
+    {
+      "id": "pg-sub-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In `SELECT name AS label FROM a UNION ALL SELECT title FROM b ORDER BY label;`, what does `ORDER BY` apply to?",
+      "options": [
+        "The whole combined result; column names come from the first query",
+        "Only the second `SELECT`",
+        "Only the first `SELECT`",
+        "Nothing: `ORDER BY` is not allowed with `UNION`"
+      ],
+      "answer": 0,
+      "explain": "A trailing `ORDER BY` sorts the result of the set operation. To sort one branch (for example with `LIMIT`), put it in parentheses."
+    },
+    {
+      "id": "pg-sub-10",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "`a(x)` holds `1, 2, 2, 3, 4` and `b(x)` holds `2, 4, 4, 5`. How many rows does `SELECT x FROM a INTERSECT SELECT x FROM b;` return?",
+      "match": "number",
+      "accept": [
+        2
+      ],
+      "explain": "`INTERSECT` returns distinct rows present in both inputs: 2 and 4."
+    },
+    {
+      "id": "pg-sub-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does `SELECT 1 WHERE 5 > ALL (SELECT x FROM t WHERE false);` return?",
+      "options": [
+        "One row: `ALL` over an empty set is true",
+        "No rows: the subquery is empty",
+        "`NULL`",
+        "An error"
+      ],
+      "answer": 0,
+      "explain": "`x > ALL (set)` is true when the set is empty, like a universal statement with nothing to check. `ANY` over an empty set is false."
+    },
+    {
+      "id": "pg-sub-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Second-highest salary: `SELECT max(salary) FROM emp WHERE salary < (SELECT max(salary) FROM emp);`. What does it return when every employee earns the same?",
+      "options": [
+        "One row containing `NULL`",
+        "No rows",
+        "The common salary",
+        "An error"
+      ],
+      "answer": 0,
+      "explain": "The `WHERE` leaves no rows, and an aggregate without `GROUP BY` over zero rows still returns one row, with `NULL`. That is usually the wanted answer."
+    },
+    {
+      "id": "pg-sub-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return `name` and `salary` of employees who earn more than the average salary of **their own** department. Order by `name`.\n\n```sql\nCREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\nINSERT INTO employees VALUES\n  (1, 'Ana', 'eng', 100), (2, 'Bo', 'eng', 140), (3, 'Cy', 'eng', 120),\n  (4, 'Di', 'ops', 80), (5, 'Ed', 'ops', 60), (6, 'Fa', 'hr', 70);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT e.name, e.salary FROM employees e WHERE e.salary > (SELECT avg(e2.salary) FROM employees e2 WHERE e2.dept = e.dept) ORDER BY e.name\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\\nINSERT INTO employees VALUES\\n  (1, 'Ana', 'eng', 100), (2, 'Bo', 'eng', 140), (3, 'Cy', 'eng', 120),\\n  (4, 'Di', 'ops', 80), (5, 'Ed', 'ops', 60), (6, 'Fa', 'hr', 70);\\n\", 'equal': \"CREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\\nINSERT INTO employees VALUES (1, 'A', 'x', 50), (2, 'B', 'x', 50);\\n\", 'mixed': \"CREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\\nINSERT INTO employees VALUES (1, 'Zed', 'a', 10), (2, 'Yan', 'a', 30), (3, 'Xi', 'b', 5), (4, 'Wu', 'b', 6), (5, 'Vi', 'c', 1);\\n\", 'empty': 'CREATE TABLE employees (id int PRIMARY KEY, name text, dept text, salary int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "Bo",
+              140
+            ],
+            [
+              "Di",
+              80
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'equal')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'mixed')",
+          "expected": [
+            [
+              "Wu",
+              6
+            ],
+            [
+              "Yan",
+              30
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A correlated subquery computes each department's average for the current row. A CTE with per-department averages joined back, or `avg(salary) OVER (PARTITION BY dept)`, are equivalent alternatives."
+    },
+    {
+      "id": "pg-sub-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Using a CTE, return `customer_id` and their total `amount` as `total` for customers whose total is above the average customer total. Order by `customer_id`.\n\n```sql\nCREATE TABLE orders (id int PRIMARY KEY, customer_id int, amount int);\nINSERT INTO orders VALUES (1, 1, 50), (2, 1, 70), (3, 2, 20), (4, 3, 200), (5, 4, 30), (6, 4, 40);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        WITH totals AS (\n            SELECT customer_id, sum(amount) AS total FROM orders GROUP BY customer_id\n        )\n        SELECT customer_id, total FROM totals\n        WHERE total > (SELECT avg(total) FROM totals)\n        ORDER BY customer_id\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': 'CREATE TABLE orders (id int PRIMARY KEY, customer_id int, amount int);\\nINSERT INTO orders VALUES (1, 1, 50), (2, 1, 70), (3, 2, 20), (4, 3, 200), (5, 4, 30), (6, 4, 40);\\n', 'same': 'CREATE TABLE orders (id int PRIMARY KEY, customer_id int, amount int);\\nINSERT INTO orders VALUES (1, 1, 10), (2, 2, 10);\\n', 'skew': 'CREATE TABLE orders (id int PRIMARY KEY, customer_id int, amount int);\\nINSERT INTO orders VALUES (1, 9, 1), (2, 8, 1), (3, 7, 1), (4, 6, 97), (5, 6, 1);\\n', 'empty': 'CREATE TABLE orders (id int PRIMARY KEY, customer_id int, amount int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              1,
+              120
+            ],
+            [
+              3,
+              200
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'same')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'skew')",
+          "expected": [
+            [
+              6,
+              98
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The average must be over customer totals, not over individual orders, so compute totals first and reuse the CTE twice."
+    },
+    {
+      "id": "pg-sub-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return the distinct products sold in **both** 2025 and 2026, ordered by `product`.\n\n```sql\nCREATE TABLE sales (product text, year int, qty int);\nINSERT INTO sales VALUES\n  ('lamp', 2025, 3), ('lamp', 2026, 1), ('desk', 2025, 2), ('rug', 2026, 5), ('desk', 2026, 4), ('desk', 2026, 1);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT product FROM sales WHERE year = 2025\n        INTERSECT\n        SELECT product FROM sales WHERE year = 2026\n        ORDER BY product\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE sales (product text, year int, qty int);\\nINSERT INTO sales VALUES\\n  ('lamp', 2025, 3), ('lamp', 2026, 1), ('desk', 2025, 2), ('rug', 2026, 5), ('desk', 2026, 4), ('desk', 2026, 1);\\n\", 'none': \"CREATE TABLE sales (product text, year int, qty int);\\nINSERT INTO sales VALUES ('a', 2025, 1), ('b', 2026, 1);\\n\", 'dupes': \"CREATE TABLE sales (product text, year int, qty int);\\nINSERT INTO sales VALUES ('z', 2025, 1), ('z', 2025, 2), ('z', 2026, 1), ('a', 2026, 1), ('a', 2025, 9), ('m', 2024, 1);\\n\", 'empty': 'CREATE TABLE sales (product text, year int, qty int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "desk"
+            ],
+            [
+              "lamp"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'none')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'dupes')",
+          "expected": [
+            [
+              "a"
+            ],
+            [
+              "z"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`INTERSECT` keeps rows present in both inputs and removes duplicates. An `EXISTS` subquery or `GROUP BY product HAVING count(DISTINCT year) = 2` with a year filter also works."
+    },
+    {
+      "id": "pg-sub-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "When would you write a CTE instead of a nested subquery, and what does `MATERIALIZED` change in PostgreSQL?",
+      "model_answer": "A CTE names an intermediate result, so a long query reads top to bottom in steps, each step can be tested alone, and one result can be referenced several times. It is also required for recursion and for data-modifying statements with `RETURNING`. In PostgreSQL a plain, side-effect-free CTE referenced once is folded into the main query, so it costs nothing and filters are pushed into it; one referenced more than once is materialised (computed once into a temporary result). `MATERIALIZED` forces that separate evaluation: useful to compute an expensive expression once or to stop the planner from pushing conditions in, but it blocks pushdown and index use from the outer query. `NOT MATERIALIZED` forces inlining even with several references.",
+      "rubric": [
+        "CTEs name steps and make long queries readable and testable",
+        "A CTE can be referenced more than once",
+        "Needed for recursion and data-modifying `WITH ... RETURNING`",
+        "Referenced once and side-effect free: inlined, so outer filters push down",
+        "`MATERIALIZED` computes it once but blocks pushdown; `NOT MATERIALIZED` forces inlining"
+      ],
+      "explain": "Readability first; check the plan when the CTE is large."
+    }
+  ]
+}

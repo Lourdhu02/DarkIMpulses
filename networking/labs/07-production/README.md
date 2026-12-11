@@ -12,7 +12,7 @@ You'll put a small FastAPI service behind nginx with TLS, make token streaming w
   sudo apt install hey wrk
   ```
 
-- Docker: optional, part D only. Run `docker version`; if it prints a `Server:` section, you can do part D. In this setup `docker` comes from Docker Desktop's WSL integration, so Docker Desktop must be running on Windows. If there is no server, skip part D.
+- Docker: optional, part D only. Run `docker version`; if it prints a `Server:` section, you can do part D. In this setup `docker` comes from Docker Desktop's WSL integration, so Docker Desktop must be running on Windows. If `docker version` instead says "The command 'docker' could not be found in this WSL 2 distro", the integration is off for Ubuntu: in Docker Desktop open Settings, Resources, WSL integration, switch on Ubuntu, Apply, then open a new WSL terminal and run `docker version` again (`command -v docker` should then print `/usr/bin/docker`, not a `/mnt/c/...` path). If there is still no server, skip part D.
 - sudo: yes, for nginx config and tcpdump.
 - Time: three or four sessions of an hour.
 - Ports: `127.0.0.1:8001` (uvicorn), `127.0.0.1:8002` (container), `127.0.0.1:8443` (nginx TLS).
@@ -188,6 +188,8 @@ curl / hey ──TLS, HTTP/2──> nginx :8443 ──HTTP/1.1──> uvicorn :8
 
    Look for: the lines no longer arrive 0.5 s apart; they come late and in a burst, often all ten with almost the same timestamp at the end. nginx collected the response in its buffer before passing it on.
 
+   Unverified on this machine (nginx was not installed when this lab was written) — note what you see. The burst is what nginx's documented behaviour predicts: with buffering on, a response this small (about 300 bytes) fills neither a proxy buffer nor the `postpone_output` threshold (1460 bytes), so nothing is sent until the upstream finishes. If your lines still arrive 0.5 s apart, write down `nginx -v` and the timestamps in your notes, then make the stream longer (`/stream?q=` with a few hundred words) and compare again before step 9.
+
 9. Turn buffering off for `/stream`, reload, and try again.
 
    ```bash
@@ -278,6 +280,8 @@ curl / hey ──TLS, HTTP/2──> nginx :8443 ──HTTP/1.1──> uvicorn :8
     ```
 
     Look for: `model 10.0.50.2/24`; `8001/tcp -> 127.0.0.1:8002`; and `"host"` set to the container ID, not your WSL hostname. With Docker Desktop the bridge lives in Docker Desktop's own environment, not in your Ubuntu, so you will not see it in `ip link` here; the published port is forwarded to you.
+
+    Unverified on this machine (Docker Desktop's WSL integration was not enabled for this Ubuntu when this lab was written) — note what you see. The first three commands do not depend on where the port is forwarded. The `curl` does: if it fails from WSL with "connection refused", run `curl.exe http://127.0.0.1:8002/health` in PowerShell on Windows and write down which side answers. If only Windows answers, step 18 (nginx in WSL pointing at `127.0.0.1:8002`) will return 502; note that and go on to part E.
 
 17. Container DNS: another container on the same network finds `model` by name.
 

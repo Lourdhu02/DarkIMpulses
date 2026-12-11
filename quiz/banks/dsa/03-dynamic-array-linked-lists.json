@@ -1,0 +1,414 @@
+{
+ "track": "dsa",
+ "phase": "Phase 1 · Build it yourself",
+ "order": 3,
+ "title": "Dynamic array and linked lists",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-al-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "`DynamicArray` doubles its capacity when an item is added to full storage. What does this\nprint?\n\n```python\na = DynamicArray(2)\na.append(10); a.append(20); a.append(30)\nprint(len(a), a.capacity)\n```",
+   "options": [
+    "3 4",
+    "3 3",
+    "3 2",
+    "4 4"
+   ],
+   "answer": 0,
+   "explain": "Two items fill the capacity of 2 without growing. The third append finds the storage full, so capacity doubles to 4; the length is the number of items, 3."
+  },
+  {
+   "id": "dsa-al-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A `DynamicArray(4)` receives 9 appends. Capacity doubles when an item is added to full\nstorage and never shrinks. What is `capacity` afterwards?",
+   "options": [
+    "16",
+    "8",
+    "12",
+    "9"
+   ],
+   "answer": 0,
+   "explain": "The first 4 appends fit. The 5th finds the storage full and doubles it to 8. The 9th finds 8 slots full and doubles to 16."
+  },
+  {
+   "id": "dsa-al-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "`a` is a `DynamicArray` holding three items, built to the specification. What does `a[-1]` do?",
+   "options": [
+    "Raises `IndexError`, because negative indices are not supported",
+    "Returns the last item, as a Python list would",
+    "Raises `ValueError`",
+    "Returns `None`"
+   ],
+   "answer": 0,
+   "explain": "Valid indices are 0 to len - 1. Any other index, including negative ones, raises `IndexError`. `ValueError` is for `remove` and `index` of a missing value."
+  },
+  {
+   "id": "dsa-al-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This `insert` is meant to shift later items one slot right and then store `value`. Growth\nand index checks are already done. What is wrong?\n\n```python\ndef insert(self, index, value):\n    for i in range(index, self._size):\n        self._data[i + 1] = self._data[i]\n    self._data[index] = value\n    self._size += 1\n```",
+   "options": [
+    "It shifts from left to right, so the item at `index` is copied over every later slot",
+    "The loop must stop at `self._size - 1`, otherwise it writes past the storage",
+    "`value` must be stored before the loop runs",
+    "`self._size` must be increased before the loop runs"
+   ],
+   "answer": 0,
+   "explain": "Writing `data[i + 1] = data[i]` in ascending order overwrites `data[i + 1]` before it has been moved. The shift must run from the last item down to `index`: `for i in range(self._size, index, -1): data[i] = data[i - 1]`."
+  },
+  {
+   "id": "dsa-al-05",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the time cost of `pop(0)` on a `DynamicArray` holding n items? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\s*\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Every item after index 0 moves one slot left. Only `pop()` of the last item is O(1)."
+  },
+  {
+   "id": "dsa-al-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A `SinglyLinkedList` keeps references to both its first and its last node. What is the\ntime cost of `pop_back` on a list of n items? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\s*\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Removing the last node needs the node before it, to become the new tail and to have its `next` cleared. A singly linked node has no `prev`, so that node is found by walking from the front."
+  },
+  {
+   "id": "dsa-al-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In a `SinglyLinkedList` with a reference to the last node, `push_back` and `peek_back` are\nO(1) but `pop_back` is not. Why?",
+   "options": [
+    "The new last node is the one before the tail, and it can only be reached by walking from the front",
+    "The tail reference has to be recomputed by counting all nodes",
+    "Removing a node always requires shifting the nodes after it",
+    "The removed value must be searched for with `__contains__` first"
+   ],
+   "answer": 0,
+   "explain": "Each node knows only its `next`. After removing the tail, the list needs the previous node as its new tail, and finding it takes a walk of n - 1 steps. A doubly linked list reads it from `tail.prev` in O(1)."
+  },
+  {
+   "id": "dsa-al-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The specification asks `DoublyLinkedList.get(index)` to walk from whichever end is closer.\nWhat is its cost for index i in a list of n items?",
+   "options": [
+    "O(min(i, n - i))",
+    "O(1)",
+    "O(log n)",
+    "O(i) in every case"
+   ],
+   "answer": 0,
+   "explain": "Starting from the front costs i steps and from the back n - i steps; choosing the closer end gives the minimum. It is still linear in the worst case (the middle), not constant."
+  },
+  {
+   "id": "dsa-al-09",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Which pair matches the `DynamicArray` specification?",
+   "options": [
+    "`remove(7)` of a missing value raises `ValueError`; `pop()` on an empty array raises `IndexError`",
+    "`remove(7)` of a missing value raises `IndexError`; `pop()` on an empty array raises `ValueError`",
+    "`remove(7)` of a missing value raises `KeyError`; `pop()` on an empty array returns `None`",
+    "`remove(7)` of a missing value does nothing; `pop()` on an empty array raises `IndexError`"
+   ],
+   "answer": 0,
+   "explain": "A bad position is an `IndexError`; a value that is not present is a `ValueError`. This mirrors Python's own list."
+  },
+  {
+   "id": "dsa-al-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A singly linked list tracks `_head`, `_tail` and `_size`. `push_back` links the new node\nafter `_tail`, or sets both `_head` and `_tail` when `_tail is None`. What goes wrong with\nthis `pop_front`?\n\n```python\ndef pop_front(self):\n    if self._head is None:\n        raise IndexError(\"pop from empty list\")\n    node = self._head\n    self._head = node.next\n    self._size -= 1\n    return node.value\n```",
+   "options": [
+    "After the only item is popped, `_tail` still points at the removed node, so a later `push_back` links a node that `_head` never reaches",
+    "It returns the value of the second node instead of the first",
+    "`_size` must be decreased before `_head` is moved",
+    "It raises `IndexError` when the list has exactly one item"
+   ],
+   "answer": 0,
+   "explain": "When the list becomes empty, both ends must be cleared. Here `_head` becomes `None` but `_tail` keeps the old node; `push_back` sees a non-empty tail and attaches the new node to a node that is no longer in the list, so `peek_front` fails."
+  },
+  {
+   "id": "dsa-al-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`Node` has the fields `value` and `next`. Write `reverse(head)` that reverses a singly\nlinked list by relinking its existing nodes and returns the new head. Do not create nodes\nand do not copy the values into a list. An empty list is `None`.\n\nHelpers available in the tests: `build(items)` returns the head of a new list and\n`to_list(head)` returns its values.",
+   "starter": "def reverse(head):\n    pass\n",
+   "solution": "def reverse(head):\n    prev = None\n    while head is not None:\n        nxt = head.next\n        head.next = prev\n        prev = head\n        head = nxt\n    return prev\n",
+   "setup": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\n\ndef build(items):\n    head = None\n    for v in reversed(items):\n        head = Node(v, head)\n    return head\n\n\ndef to_list(head):\n    out = []\n    while head is not None:\n        out.append(head.value)\n        head = head.next\n    return out\n\n\ndef reuses_nodes(fn, items):\n    head = build(items)\n    before = []\n    node = head\n    while node is not None:\n        before.append(node)\n        node = node.next\n    node = fn(head)\n    after = []\n    while node is not None:\n        after.append(node)\n        node = node.next\n    return len(after) == len(before) and all(x is y for x, y in zip(after, reversed(before)))\n\ndef raises(exc, fn, *args):\n    try:\n        fn(*args)\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "to_list(reverse(build([1, 2, 3])))",
+     "expected": [
+      3,
+      2,
+      1
+     ]
+    },
+    {
+     "expr": "to_list(reverse(build([])))",
+     "expected": []
+    },
+    {
+     "expr": "to_list(reverse(build([7])))",
+     "expected": [
+      7
+     ]
+    },
+    {
+     "expr": "to_list(reverse(build([1, 2])))",
+     "expected": [
+      2,
+      1
+     ]
+    },
+    {
+     "expr": "to_list(reverse(build([5, 5, 2, 5])))",
+     "expected": [
+      5,
+      2,
+      5,
+      5
+     ]
+    },
+    {
+     "expr": "reuses_nodes(reverse, [1, 2, 3, 4])",
+     "expected": true
+    },
+    {
+     "expr": "to_list(reverse(build(list(range(50000)))))[:3]",
+     "expected": [
+      49999,
+      49998,
+      49997
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Walk the list once with three references: save `next`, point the current node back at `prev`, then advance. When the walk ends, `prev` is the old last node, which is the new head. O(n) time, O(1) space."
+  },
+  {
+   "id": "dsa-al-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `insert_at(storage, size, index, value)` for a dynamic array.\n\n`storage` is the raw list (unused slots hold `None`) and `size` is the number of items in\nuse. Put `value` at `index`, shifting later items one slot right. `index == size` appends.\nIf the storage is full, first move the items into a new raw list of twice the capacity.\nRaise `IndexError` when `index` is not in `0..size`.\n\nReturn `(storage, new_size)`, where `storage` is the list that now holds the items. Use\nonly indexing on raw lists: no `insert`, `append`, slicing or `+`.",
+   "starter": "def insert_at(storage, size, index, value):\n    pass\n",
+   "solution": "def insert_at(storage, size, index, value):\n    if index < 0 or index > size:\n        raise IndexError(\"index out of range\")\n    if size == len(storage):\n        bigger = [None] * (2 * len(storage))\n        for i in range(size):\n            bigger[i] = storage[i]\n        storage = bigger\n    for i in range(size, index, -1):\n        storage[i] = storage[i - 1]\n    storage[index] = value\n    return storage, size + 1\n",
+   "setup": "def raises(exc, fn, *args):\n    try:\n        fn(*args)\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "insert_at([1, 2, None, None], 2, 0, 9)",
+     "expected": [
+      [
+       9,
+       1,
+       2,
+       null
+      ],
+      3
+     ]
+    },
+    {
+     "expr": "insert_at([1, 2, None, None], 2, 2, 9)",
+     "expected": [
+      [
+       1,
+       2,
+       9,
+       null
+      ],
+      3
+     ]
+    },
+    {
+     "expr": "insert_at([1, 2, 3, 4], 4, 1, 9)",
+     "expected": [
+      [
+       1,
+       9,
+       2,
+       3,
+       4,
+       null,
+       null,
+       null
+      ],
+      5
+     ]
+    },
+    {
+     "expr": "insert_at([None], 0, 0, 7)",
+     "expected": [
+      [
+       7
+      ],
+      1
+     ]
+    },
+    {
+     "expr": "insert_at([1, None], 1, 1, None)",
+     "expected": [
+      [
+       1,
+       null
+      ],
+      2
+     ]
+    },
+    {
+     "expr": "raises(IndexError, insert_at, [1, 2, None, None], 2, 3, 9)",
+     "expected": true
+    },
+    {
+     "expr": "raises(IndexError, insert_at, [1, 2, None, None], 2, -1, 9)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Check the index, grow if `size == capacity`, then shift from the last item down to `index` so nothing is overwritten before it has moved. The size, not `None`, marks where the items end, so `None` can be stored as a real value."
+  },
+  {
+   "id": "dsa-al-13",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "`Node` has the fields `value` and `next`. Write `delete_first(head, value)` that unlinks\nthe first node whose value equals `value` and returns the head of the resulting list\n(`None` if it is now empty). Raise `ValueError` if no node holds `value`.\n\nHelpers available in the tests: `build(items)` and `to_list(head)`.",
+   "starter": "def delete_first(head, value):\n    pass\n",
+   "solution": "def delete_first(head, value):\n    if head is None:\n        raise ValueError(\"value not in list\")\n    if head.value == value:\n        return head.next\n    prev = head\n    while prev.next is not None:\n        if prev.next.value == value:\n            prev.next = prev.next.next\n            return head\n        prev = prev.next\n    raise ValueError(\"value not in list\")\n",
+   "setup": "class Node:\n    def __init__(self, value, next=None):\n        self.value = value\n        self.next = next\n\n\ndef build(items):\n    head = None\n    for v in reversed(items):\n        head = Node(v, head)\n    return head\n\n\ndef to_list(head):\n    out = []\n    while head is not None:\n        out.append(head.value)\n        head = head.next\n    return out\n\n\ndef reuses_nodes(fn, items):\n    head = build(items)\n    before = []\n    node = head\n    while node is not None:\n        before.append(node)\n        node = node.next\n    node = fn(head)\n    after = []\n    while node is not None:\n        after.append(node)\n        node = node.next\n    return len(after) == len(before) and all(x is y for x, y in zip(after, reversed(before)))\n\ndef raises(exc, fn, *args):\n    try:\n        fn(*args)\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "to_list(delete_first(build([1, 2, 3]), 1))",
+     "expected": [
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "to_list(delete_first(build([1, 2, 3]), 2))",
+     "expected": [
+      1,
+      3
+     ]
+    },
+    {
+     "expr": "to_list(delete_first(build([1, 2, 3]), 3))",
+     "expected": [
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "to_list(delete_first(build([7]), 7))",
+     "expected": []
+    },
+    {
+     "expr": "to_list(delete_first(build([4, 5, 4, 5]), 5))",
+     "expected": [
+      4,
+      4,
+      5
+     ]
+    },
+    {
+     "expr": "raises(ValueError, delete_first, build([1, 2]), 9)",
+     "expected": true
+    },
+    {
+     "expr": "raises(ValueError, delete_first, None, 1)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Removing the head is its own case because there is no previous node. Otherwise stop at the node before the match and bypass it with `prev.next = prev.next.next`. Only the first match is removed."
+  },
+  {
+   "id": "dsa-al-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`DNode` has the fields `value`, `prev` and `next`. A doubly linked list is described by its\n`head` and `tail` (both `None` when empty).\n\nWrite `is_consistent(head, tail)` that returns `True` when walking forwards from `head`\nwith `next` and walking backwards from `tail` with `prev` visit exactly the same nodes in\nopposite order, and `False` otherwise.",
+   "starter": "def is_consistent(head, tail):\n    pass\n",
+   "solution": "def is_consistent(head, tail):\n    forward = []\n    node = head\n    while node is not None:\n        forward.append(node)\n        node = node.next\n    backward = []\n    node = tail\n    while node is not None:\n        backward.append(node)\n        node = node.prev\n    if len(forward) != len(backward):\n        return False\n    return all(a is b for a, b in zip(forward, reversed(backward)))\n",
+   "setup": "class DNode:\n    def __init__(self, value):\n        self.value = value\n        self.prev = None\n        self.next = None\n\n\ndef dbuild(items):\n    head = tail = None\n    for v in items:\n        node = DNode(v)\n        if tail is None:\n            head = tail = node\n        else:\n            tail.next = node\n            node.prev = tail\n            tail = node\n    return head, tail\n\n\ndef broken_prev(items):\n    head, tail = dbuild(items)\n    head.next.prev = None\n    return head, tail\n\n\ndef stale_tail(items):\n    head, tail = dbuild(items)\n    return head, tail.prev\n\n\ndef stale_head(items):\n    head, tail = dbuild(items)\n    return head.next, tail\n",
+   "tests": [
+    {
+     "expr": "is_consistent(*dbuild([1, 2, 3]))",
+     "expected": true
+    },
+    {
+     "expr": "is_consistent(None, None)",
+     "expected": true
+    },
+    {
+     "expr": "is_consistent(*dbuild([5]))",
+     "expected": true
+    },
+    {
+     "expr": "is_consistent(*broken_prev([1, 2, 3]))",
+     "expected": false
+    },
+    {
+     "expr": "is_consistent(*stale_tail([1, 2, 3]))",
+     "expected": false
+    },
+    {
+     "expr": "is_consistent(*stale_head([1, 2, 3]))",
+     "expected": false
+    },
+    {
+     "expr": "is_consistent(dbuild([1])[0], None)",
+     "expected": false
+    },
+    {
+     "expr": "is_consistent(*dbuild([2, 2, 2, 2]))",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "This is the invariant every doubly linked list operation must keep. Compare node identity, not values, so a list of equal values is still checked properly."
+  },
+  {
+   "id": "dsa-al-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "`DynamicArray.append` is O(n) in the worst case but O(1) amortized. Explain why, using the\ndoubling rule, and say what the cost would be if the array grew by one slot each time it\nwas full.",
+   "model_answer": "Most appends write into a free slot: O(1). When the storage is full, a new raw list of\ntwice the capacity is created and every item is copied, which is O(n) for that append.\nWith doubling, the resizes copy 1, 2, 4, ..., up to n items, a geometric sum below 2n. So n\nappends cost O(n) in total, which is O(1) each when averaged over the sequence. After a\nresize, half the slots are free, so the next resize is at least n appends away. Growing by\none slot would resize on every append and copy 1 + 2 + ... + n items: O(n²) in total, O(n)\nper append.",
+   "rubric": [
+    "An append into spare capacity is O(1)",
+    "A full array copies all n items into new storage: O(n) worst case",
+    "Doubling makes the copy costs a geometric sum, under 2n for n appends",
+    "Amortized O(1) is the average over a sequence of appends",
+    "Growing by a constant amount gives O(n²) total, O(n) per append"
+   ],
+   "explain": "Geometric growth is what buys the amortized bound: each expensive copy is followed by many cheap appends."
+  },
+  {
+   "id": "dsa-al-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain why `pop_back` is O(1) on a doubly linked list, which references must be updated\nwhen it removes a node, what is special about removing the only node, and which property\nmust hold after every operation on the list.",
+   "model_answer": "The node before the tail is available directly as `tail.prev`, so nothing is walked.\n`pop_back` makes that node the new tail and sets its `next` to `None`, then decreases the\nsize and returns the old tail's value. If the removed node was the only one, there is no\nprevious node: both head and tail must become `None`, otherwise one end keeps pointing at a\nremoved node. After every operation, walking forwards from the head and backwards from the\ntail must give the same items in opposite order; every `next` link must have a matching\n`prev` link.",
+   "rubric": [
+    "`tail.prev` gives the new last node without walking",
+    "The new tail's `next` is set to `None` and the tail reference moves",
+    "Removing the only node must clear both head and tail",
+    "Forward order equals reversed backward order after every operation"
+   ],
+   "explain": "The extra `prev` reference buys O(1) removal at the back, at the price of two links to keep in step on every change."
+  }
+ ]
+}

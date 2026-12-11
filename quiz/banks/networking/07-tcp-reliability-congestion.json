@@ -1,0 +1,321 @@
+{
+  "track": "networking",
+  "phase": "Phase 4 · Transport layer",
+  "order": 7,
+  "title": "TCP reliability, flow and congestion control, Nagle, keepalive, QUIC",
+  "est_hours": 11,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-rel-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A TCP receiver sends `ack 5001`. What does that number mean?",
+      "options": [
+        "The segment that started at byte 5001 has arrived",
+        "5001 segments have been received",
+        "Every byte up to 5000 has arrived; 5001 is the next byte expected",
+        "5001 bytes of buffer space are free"
+      ],
+      "answer": 2,
+      "explain": "TCP acknowledgments are cumulative and count bytes: the ack number is the next in-order byte the receiver is waiting for. Free buffer space is the window field, a separate number."
+    },
+    {
+      "id": "net-rel-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What makes a TCP sender retransmit a segment before its retransmission timer fires?",
+      "options": [
+        "A single duplicate ACK",
+        "Three duplicate ACKs for the same sequence number",
+        "A window update from the receiver",
+        "A keepalive probe from the receiver"
+      ],
+      "answer": 1,
+      "explain": "Each later segment that arrives past a hole makes the receiver repeat the same ack. Three duplicates are taken as a loss signal (one or two could be reordering), and the sender resends at once: fast retransmit."
+    },
+    {
+      "id": "net-rel-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How does a loss-based sender such as Reno or CUBIC treat a loss found by retransmission timeout, compared with one found by duplicate ACKs?",
+      "options": [
+        "Timeout: congestion window back to about one segment and slow start again. Duplicate ACKs: window reduced by a fraction and sending continues",
+        "Both: congestion window halved",
+        "Timeout: window halved. Duplicate ACKs: window back to one segment",
+        "Timeout: connection reset. Duplicate ACKs: window unchanged"
+      ],
+      "answer": 0,
+      "explain": "Duplicate ACKs prove that later packets are still getting through, so the path works and a moderate cut is enough. A timeout means nothing came back at all, so the sender assumes heavy congestion and restarts from the bottom."
+    },
+    {
+      "id": "net-rel-04",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Flow control and congestion control both limit a TCP sender. What does each protect?",
+      "options": [
+        "Flow control protects the network path; congestion control protects the receiver's buffer",
+        "Both protect the receiver; they differ only in who computes the window",
+        "Flow control protects the sender's CPU; congestion control protects its memory",
+        "Flow control protects the receiver's buffer; congestion control protects the network path"
+      ],
+      "answer": 3,
+      "explain": "The receiver advertises `rwnd`, its free buffer space, in every ACK. The sender estimates `cwnd` from loss or delay. It may have at most min(rwnd, cwnd) unacknowledged bytes in flight."
+    },
+    {
+      "id": "net-rel-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A connection has a 65,535-byte receive window (no window scaling) and a 100 ms RTT. What is the maximum throughput in Mbit/s, to 2 decimal places?",
+      "match": "number",
+      "accept": [
+        5.24
+      ],
+      "tol": 0.03,
+      "explain": "At most one window per round trip: 65,535 × 8 = 524,280 bits per 0.1 s = 5,242,800 bit/s ≈ 5.24 Mbit/s, whatever the link speed. Window scaling exists to lift this cap."
+    },
+    {
+      "id": "net-rel-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A sender starts with a congestion window of 10 segments and is in slow start (the window doubles every round trip, no loss). How many round trips does it need to send a 150-segment response?",
+      "match": "number",
+      "accept": [
+        4
+      ],
+      "tol": 0,
+      "explain": "It sends 10, 20, 40, 80 segments in successive round trips: 150 in total after 4. This is why short responses on new connections are dominated by RTT, and why reusing a warm connection helps."
+    },
+    {
+      "id": "net-rel-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "CUBIC and BBR decide how fast to send in different ways. Which description is right?",
+      "options": [
+        "CUBIC grows its window until packets are lost; BBR estimates the bottleneck bandwidth and minimum RTT and paces to that rate",
+        "CUBIC measures bandwidth and RTT; BBR reacts only to packet loss",
+        "CUBIC is used for UDP, BBR for TCP",
+        "CUBIC uses the receiver's window as its signal; BBR uses ECN marks only"
+      ],
+      "answer": 0,
+      "explain": "CUBIC is loss-based: it fills the bottleneck queue until something drops, then backs off and grows along a cubic curve. BBR is model-based, which keeps queues shorter and makes it less sensitive to random loss."
+    },
+    {
+      "id": "net-rel-08",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "With `netem` adding 100 ms delay each way, a download takes 6 s. Adding 5% packet loss makes it take 90 s, not 6.3 s. Why is the slowdown so much larger than 5%?",
+      "options": [
+        "5% of packets are retransmitted 20 times each",
+        "The receiver shrinks its advertised window after each loss",
+        "The lost packets make the TCP checksum fail for the rest of the stream",
+        "Every loss shrinks the congestion window, and regrowing it takes many 200 ms round trips, so the window stays small"
+      ],
+      "answer": 3,
+      "explain": "Loss costs far more than the lost bytes: it is the signal to slow down. Loss-based throughput falls roughly with 1 / (RTT × sqrt(loss)), so loss and a long RTT multiply each other."
+    },
+    {
+      "id": "net-rel-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A client writes a 20-byte header and then a 30-byte body with two `send()` calls, and waits for the reply. Replies take about 40 ms longer than expected. What is the usual cause and fix?",
+      "options": [
+        "Slow start limits the connection to one segment per round trip; raise the initial window",
+        "The receive window is full; raise the socket buffer size",
+        "Nagle's algorithm holds the second small write until the first is ACKed, and the receiver delays that ACK; send one buffer or set `TCP_NODELAY`",
+        "The path MTU is too small; lower the MSS"
+      ],
+      "answer": 2,
+      "explain": "Nagle keeps small segments back while earlier data is unacknowledged. The receiver's delayed ACK waits for more data or a timer. Write-write-read hits both. Building the message once avoids the problem at its source."
+    },
+    {
+      "id": "net-rel-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "An idle connection from an app to its database sits behind a NAT gateway that forgets idle flows after 5 minutes. The app uses default Linux TCP keepalive. What happens to a query sent after 30 idle minutes?",
+      "options": [
+        "It succeeds, because keepalive probes every 75 seconds kept the NAT entry alive",
+        "It hangs and is retransmitted until a timeout, because the first keepalive probe would only be sent after 2 hours of idleness",
+        "The kernel notices the dead path at once and returns an error",
+        "The NAT gateway sends a FIN to both sides when it drops the entry"
+      ],
+      "answer": 1,
+      "explain": "Linux keepalive defaults: first probe after 7,200 s idle, then 9 probes 75 s apart. The NAT entry is long gone and nobody was told: a half-open connection. Use shorter keepalives or application pings, and timeouts on every call."
+    },
+    {
+      "id": "net-rel-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A server (port 8000) is sending a file. The capture shows:\n\n```text\nIP 10.0.0.1.8000 > 10.0.0.2.51000: Flags [.], seq 1:1449, ack 1, length 1448\nIP 10.0.0.2.51000 > 10.0.0.1.8000: Flags [.], ack 1449, length 0\nIP 10.0.0.1.8000 > 10.0.0.2.51000: Flags [.], seq 2897:4345, ack 1, length 1448\nIP 10.0.0.2.51000 > 10.0.0.1.8000: Flags [.], ack 1449, options [nop,nop,sack 1 {2897:4345}], length 0\nIP 10.0.0.1.8000 > 10.0.0.2.51000: Flags [.], seq 4345:5793, ack 1, length 1448\nIP 10.0.0.2.51000 > 10.0.0.1.8000: Flags [.], ack 1449, options [nop,nop,sack 1 {2897:5793}], length 0\nIP 10.0.0.1.8000 > 10.0.0.2.51000: Flags [.], seq 5793:7241, ack 1, length 1448\nIP 10.0.0.2.51000 > 10.0.0.1.8000: Flags [.], ack 1449, options [nop,nop,sack 1 {2897:7241}], length 0\nIP 10.0.0.1.8000 > 10.0.0.2.51000: Flags [.], seq 1449:2897, ack 1, length 1448\nIP 10.0.0.2.51000 > 10.0.0.1.8000: Flags [.], ack 7241, length 0\n```\n\nWhat happened?",
+      "options": [
+        "The segment 1449:2897 was lost; three duplicate ACKs triggered a fast retransmission, and the ack then jumped to 7241",
+        "The receiver's buffer was full, so it kept asking for 1449 until space was free",
+        "The segments from 2897 on were lost and had to be sent again",
+        "The sender's retransmission timer fired after three round trips"
+      ],
+      "answer": 0,
+      "explain": "The ack stays at 1449 while the SACK blocks grow: the receiver holds everything from 2897 on and is missing one segment. The third duplicate ACK triggers the resend of exactly that segment, after which the cumulative ack covers all buffered data."
+    },
+    {
+      "id": "net-rel-12",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many bytes long is a UDP header?",
+      "match": "number",
+      "accept": [
+        8
+      ],
+      "tol": 0,
+      "explain": "Four 16-bit fields: source port, destination port, length, checksum. TCP's minimum header is 20 bytes."
+    },
+    {
+      "id": "net-rel-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `checksum(data)` that returns the 16-bit Internet checksum (RFC 1071) of `data` (`bytes`) as an `int`:\n\n- treat the data as big-endian 16-bit words; if the length is odd, pad with one zero byte at the end\n- add the words with one's complement arithmetic (fold any carry out of 16 bits back into the low bits)\n- return the one's complement (bitwise NOT, 16 bits) of the sum",
+      "starter": "def checksum(data):\n    pass\n",
+      "solution": "def checksum(data):\n    if len(data) % 2:\n        data += b\"\\x00\"\n    total = 0\n    for i in range(0, len(data), 2):\n        total += data[i] << 8 | data[i + 1]\n    while total >> 16:\n        total = (total & 0xFFFF) + (total >> 16)\n    return ~total & 0xFFFF\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "checksum(bytes.fromhex('0001f203f4f5f6f7'))",
+          "expected": 8717
+        },
+        {
+          "expr": "checksum(bytes.fromhex('45000073000040004011' + '0000' + 'c0a80001c0a800c7'))",
+          "expected": 47201
+        },
+        {
+          "expr": "checksum(bytes.fromhex('45000073000040004011' + 'b861' + 'c0a80001c0a800c7'))",
+          "expected": 0
+        },
+        {
+          "expr": "checksum(b'')",
+          "expected": 65535
+        },
+        {
+          "expr": "checksum(b'\\x01')",
+          "expected": 65279
+        },
+        {
+          "expr": "checksum(b'\\xff\\xff\\xff\\xff')",
+          "expected": 0
+        },
+        {
+          "expr": "checksum(b'\\xff\\xff\\x00\\x01')",
+          "expected": 65534
+        },
+        {
+          "expr": "checksum(bytes(range(256)) * 300)",
+          "expected": 46410
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The first test is the worked example in RFC 1071; the second is an IPv4 header with its checksum field zeroed. A receiver sums the header including the checksum and expects 0 after complementing, which the third test shows. IPv4, ICMP, UDP and TCP all use this sum."
+    },
+    {
+      "id": "net-rel-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `ack_numbers(expected, segments)` that simulates a TCP receiver.\n`expected` is the next in-order byte it is waiting for. `segments` is a list of `(seq, length)` pairs in arrival order.\nReturn the list of cumulative acknowledgment numbers the receiver sends, one after each arriving segment.\n\nThe receiver buffers out-of-order data, so when a hole is filled the ack jumps past everything buffered. Duplicate and overlapping segments must not break it.",
+      "starter": "def ack_numbers(expected, segments):\n    pass\n",
+      "solution": "def ack_numbers(expected, segments):\n    buffered = []\n    acks = []\n    for seq, length in segments:\n        if seq + length > expected:\n            buffered.append((seq, seq + length))\n        moved = True\n        while moved:\n            moved = False\n            for start, end in buffered:\n                if start <= expected < end:\n                    expected = end\n                    moved = True\n            buffered = [(s, e) for s, e in buffered if e > expected]\n        acks.append(expected)\n    return acks\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "ack_numbers(1000, [(1000, 100), (1100, 100)])",
+          "expected": [
+            1100,
+            1200
+          ]
+        },
+        {
+          "expr": "ack_numbers(1000, [(1000, 100), (1200, 100), (1300, 100), (1100, 100)])",
+          "expected": [
+            1100,
+            1100,
+            1100,
+            1400
+          ]
+        },
+        {
+          "expr": "ack_numbers(1000, [(1000, 100), (1000, 100)])",
+          "expected": [
+            1100,
+            1100
+          ]
+        },
+        {
+          "expr": "ack_numbers(1000, [(1000, 100), (1050, 100)])",
+          "expected": [
+            1100,
+            1150
+          ]
+        },
+        {
+          "expr": "ack_numbers(1, [(1449, 1448), (2897, 1448), (1, 1448)])",
+          "expected": [
+            1,
+            1,
+            4345
+          ]
+        },
+        {
+          "expr": "ack_numbers(500, [(900, 50), (700, 100), (500, 200), (800, 100)])",
+          "expected": [
+            500,
+            500,
+            800,
+            950
+          ]
+        },
+        {
+          "expr": "ack_numbers(1000, [(900, 50)])",
+          "expected": [
+            1000
+          ]
+        },
+        {
+          "expr": "ack_numbers(1000, [])",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The repeated value while a hole is open is exactly the duplicate ACK that drives fast retransmit, and the jump when the hole fills is why one retransmission can acknowledge many segments."
+    },
+    {
+      "id": "net-rel-15",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "How does TCP turn an unreliable packet service into a reliable byte stream? Name the mechanisms and what each one handles.",
+      "model_answer": "Every byte has a sequence number, so the receiver can put segments back in order and drop duplicates. The receiver sends cumulative ACKs naming the next byte it expects, and with SACK it also reports blocks received beyond a hole. The sender keeps unacknowledged data and retransmits it in two ways: when the retransmission timer (RTO, computed from the smoothed RTT and its variation, doubled after each timeout) expires, or early, when three duplicate ACKs show that later segments arrived while one is missing (fast retransmit). A checksum over header and data detects corruption; a damaged segment is dropped and then looks like a loss. Flow control (the advertised window) keeps the sender from overrunning the receiver, so data is not lost at the destination.",
+      "rubric": [
+        "Sequence numbers count bytes: reordering and duplicate removal",
+        "Cumulative ACKs (next expected byte), with SACK for ranges beyond a gap",
+        "Retransmission on timeout, with RTO from measured RTT and exponential backoff",
+        "Fast retransmit on three duplicate ACKs",
+        "Checksum detects corruption; the bad segment is dropped and resent"
+      ],
+      "explain": "Loss, reordering, duplication and corruption each have their own answer; all four are needed."
+    },
+    {
+      "id": "net-rel-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A 1 Gbit/s path with 100 ms RTT carries a TCP transfer that only reaches 5 Mbit/s with no packet loss. Explain flow control, congestion control and how they combine, and diagnose this case.",
+      "model_answer": "The sender is limited by two windows. The receive window (rwnd) is advertised by the receiver in every ACK and is the free space in its buffer: flow control, protecting the receiver. The congestion window (cwnd) is kept by the sender and is its estimate of how much the network can hold, grown in slow start and congestion avoidance and cut on loss: congestion control, protecting the path. At any moment the unacknowledged data in flight is at most min(rwnd, cwnd), so throughput is at most that window divided by the RTT. Here there is no loss, so cwnd keeps growing and is not the limit. 5 Mbit/s × 0.1 s is about 64 KB per round trip: the classic 65,535-byte window, the maximum without the window scale option. So window scaling is off (or stripped by a middlebox), or the receiver's buffer is tiny. To fill the link, the window must reach the bandwidth-delay product: 1 Gbit/s × 0.1 s = 12.5 MB, which needs window scaling and large enough socket buffers. If the receiver's application reads slowly, rwnd can even drop to zero; the sender then stops and sends window probes.",
+      "rubric": [
+        "rwnd: advertised by the receiver, its free buffer space (flow control)",
+        "cwnd: sender's estimate of network capacity, driven by loss or delay (congestion control)",
+        "In-flight data is limited to min(rwnd, cwnd); throughput is at most window / RTT",
+        "5 Mbit/s at 100 ms is about a 64 KB window: receive window without scaling is the limit",
+        "Fix: window scaling and buffers of at least the BDP (12.5 MB here)",
+        "Zero window: sender stops and probes until the receiver frees space"
+      ],
+      "explain": "Working backwards from throughput × RTT to a window size is the quickest way to tell a window limit from a congestion limit."
+    }
+  ]
+}

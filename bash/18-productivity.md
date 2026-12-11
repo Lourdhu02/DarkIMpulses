@@ -69,7 +69,7 @@ WSL note: Windows Terminal may grab some `Alt` and `Ctrl` combos; check its Acti
 | `history 20` | Last 20 commands with numbers |
 | `Ctrl+R` | Reverse search; `Ctrl+R` again for older match, `Enter` run, `Ctrl+G` cancel |
 | `!!` | Previous command: `sudo !!` |
-| `!$` | Last argument of previous command: `mkdir -p runs/a && cd !$` |
+| `!$` | Last argument of the previous command line: `mkdir -p runs/a`, then `cd !$` on the next line |
 | `!n` / `!prefix` | Run history number n / last command starting with prefix: `!py` |
 | `^old^new` | Re-run previous command with a substitution |
 | `HISTSIZE` / `HISTFILESIZE` | Lines kept in memory / in `~/.bash_history` (Ubuntu: 1000 / 2000) |

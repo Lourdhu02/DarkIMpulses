@@ -1,0 +1,251 @@
+{
+  "track": "python",
+  "phase": "Demo",
+  "order": 0,
+  "title": "Demo quiz: Python warm-up",
+  "est_hours": 1,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 15,
+  "draw": 8,
+  "questions": [
+    {
+      "id": "demo-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nprint(len([1, [2, 3], 4]))\n```",
+      "options": [
+        "3",
+        "4",
+        "2",
+        "It raises TypeError"
+      ],
+      "answer": 0,
+      "explain": "The outer list has three elements; the nested list counts as one."
+    },
+    {
+      "id": "demo-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\na = [1, 2]\nb = a\nb.append(3)\nprint(a)\n```",
+      "options": [
+        "[1, 2]",
+        "[1, 2, 3]",
+        "[3]",
+        "It raises NameError"
+      ],
+      "answer": 1,
+      "explain": "`b = a` binds a second name to the same list object, so the append is visible through both names."
+    },
+    {
+      "id": "demo-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which expression is `True`?",
+      "options": [
+        "`[] is []`",
+        "`0.1 + 0.2 == 0.3`",
+        "`'a' in 'cat'`",
+        "`bool('')`"
+      ],
+      "answer": 2,
+      "explain": "`in` on strings tests for a substring. Two list literals are distinct objects, binary floats make 0.1 + 0.2 slightly more than 0.3, and the empty string is falsy."
+    },
+    {
+      "id": "demo-04",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\ndef add(x, acc=[]):\n    acc.append(x)\n    return acc\n\nadd(1)\nprint(add(2))\n```",
+      "options": [
+        "[2]",
+        "[1, 2]",
+        "[1]",
+        "It raises TypeError"
+      ],
+      "answer": 1,
+      "explain": "The default list is created once, when the function is defined, and is shared by every call that omits `acc`."
+    },
+    {
+      "id": "demo-05",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which type is immutable?",
+      "options": [
+        "list",
+        "dict",
+        "set",
+        "tuple"
+      ],
+      "answer": 3,
+      "explain": "A tuple cannot be changed after it is created; lists, dicts and sets can."
+    },
+    {
+      "id": "demo-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the value of `'abcdef'[1:4]`?",
+      "options": [
+        "`'abcd'`",
+        "`'bcd'`",
+        "`'bcde'`",
+        "`'abc'`"
+      ],
+      "answer": 1,
+      "explain": "A slice starts at index 1 and stops before index 4, giving the characters at 1, 2 and 3."
+    },
+    {
+      "id": "demo-07",
+      "type": "short",
+      "difficulty": 1,
+      "match": "exact",
+      "prompt": "Which keyword defines a function in Python?",
+      "accept": [
+        "def"
+      ],
+      "explain": "`def name(params):` starts a function definition."
+    },
+    {
+      "id": "demo-08",
+      "type": "short",
+      "difficulty": 2,
+      "match": "regex",
+      "prompt": "What is the average time complexity of looking up a key in a `dict`? Answer in big-O notation.",
+      "accept": [
+        "o\\s*\\(\\s*1\\s*\\)",
+        "constant( time)?"
+      ],
+      "explain": "A dict is a hash table: hashing the key finds the slot directly, so lookup is O(1) on average."
+    },
+    {
+      "id": "demo-09",
+      "type": "short",
+      "difficulty": 1,
+      "match": "number",
+      "prompt": "What is the value of `7 // 2`?",
+      "accept": [
+        3
+      ],
+      "explain": "`//` is floor division: 7 / 2 is 3.5, floored to 3."
+    },
+    {
+      "id": "demo-10",
+      "type": "short",
+      "difficulty": 2,
+      "match": "number",
+      "prompt": "What is the value of `round(10 / 4, 1)`?",
+      "accept": [
+        2.5
+      ],
+      "tol": 0.001,
+      "explain": "`/` is true division, so 10 / 4 is 2.5."
+    },
+    {
+      "id": "demo-11",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `count_vowels(s)` that returns how many of the letters a, e, i, o, u the string `s` contains, ignoring case.",
+      "starter": "def count_vowels(s):\n    pass\n",
+      "solution": "def count_vowels(s):\n    return sum(1 for ch in s.lower() if ch in 'aeiou')\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "count_vowels('hello')",
+          "expected": 2
+        },
+        {
+          "expr": "count_vowels('')",
+          "expected": 0
+        },
+        {
+          "expr": "count_vowels('AEIOU')",
+          "expected": 5
+        },
+        {
+          "expr": "count_vowels('rhythm')",
+          "expected": 0
+        },
+        {
+          "expr": "count_vowels('Queue up')",
+          "expected": 5
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Lower-case the string once, then count the characters that are in the vowel set."
+    },
+    {
+      "id": "demo-12",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `dedupe(items)` that returns a new list with duplicates removed, keeping the first occurrence of each item and the original order.",
+      "starter": "def dedupe(items):\n    pass\n",
+      "solution": "def dedupe(items):\n    seen = set()\n    out = []\n    for x in items:\n        if x not in seen:\n            seen.add(x)\n            out.append(x)\n    return out\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "dedupe([3, 1, 3, 2, 1])",
+          "expected": [
+            3,
+            1,
+            2
+          ]
+        },
+        {
+          "expr": "dedupe([])",
+          "expected": []
+        },
+        {
+          "expr": "dedupe(['a', 'a', 'a'])",
+          "expected": [
+            "a"
+          ]
+        },
+        {
+          "expr": "dedupe([1, 2, 3])",
+          "expected": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "expr": "dedupe([2, 1, 2, 1, 0])",
+          "expected": [
+            2,
+            1,
+            0
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A set gives O(1) membership checks while a list keeps the order; `list(set(items))` loses the order."
+    },
+    {
+      "id": "demo-13",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain the difference between `==` and `is` in Python, and when each should be used.",
+      "model_answer": "`==` compares values by calling `__eq__`; `is` compares identity, that is whether both names refer to the same object. Two equal lists are `==` but not `is`. Use `is` for singletons such as `None`, and `==` for everything else; relying on `is` for small integers or strings depends on caching, which is an implementation detail.",
+      "rubric": [
+        "`==` compares values (equality)",
+        "`is` compares identity (same object)",
+        "Gives an example where the two differ, such as two equal lists",
+        "`is` is the right check for `None`"
+      ],
+      "explain": "Equality asks whether two objects have the same value; identity asks whether they are one object."
+    },
+    {
+      "id": "demo-14",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Explain why a `list` cannot be used as a dictionary key but a `tuple` of numbers can.",
+      "model_answer": "Dictionary keys must be hashable: the hash must stay the same for the life of the object so the entry can be found again. A list is mutable and therefore defines no hash; a tuple is immutable, and it is hashable as long as everything inside it is hashable.",
+      "rubric": [
+        "Keys must be hashable",
+        "A hash must not change while the object is a key",
+        "Lists are mutable, so they are unhashable",
+        "Tuples are immutable and hashable when their items are"
+      ],
+      "explain": "Hash tables locate a key by its hash, so the hash has to be stable."
+    }
+  ]
+}

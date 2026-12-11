@@ -1,0 +1,228 @@
+{
+  "track": "bash",
+  "phase": "Week 5 · SSH and services",
+  "order": 9,
+  "title": "SSH & remote work",
+  "est_hours": 3,
+  "plan_ref": "bash/09-ssh-remote.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-09-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which file of a key pair may you copy to a server?",
+      "options": [
+        "`id_ed25519`",
+        "`id_ed25519.pub`",
+        "Both, so the server can verify you",
+        "Neither; the server generates its own"
+      ],
+      "answer": 1,
+      "explain": "The public half goes into the server's `authorized_keys`. The private key never leaves your machine."
+    },
+    {
+      "id": "bash-09-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this leave in `dst2`?\n\n```bash\nls src            # a.txt  b.txt\nrsync -a src dst2/\n```",
+      "options": [
+        "`dst2/a.txt` and `dst2/b.txt`",
+        "Nothing; rsync needs `-r`",
+        "`dst2/src/a.txt` and `dst2/src/b.txt`",
+        "A file named `dst2/src` holding both files"
+      ],
+      "answer": 2,
+      "explain": "Without a trailing slash rsync copies the folder itself. `rsync -a src/ dst2/` copies its contents."
+    },
+    {
+      "id": "bash-09-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`ssh` prints `Permissions 0644 for '/home/you/.ssh/id_ed25519' are too open` and ignores the key. What is the fix?",
+      "options": [
+        "`chmod 600` on the private key and `chmod 700 ~/.ssh`",
+        "`chmod 644` on the public key",
+        "Regenerate the key with a passphrase",
+        "Add `StrictHostKeyChecking no` to the config"
+      ],
+      "answer": 0,
+      "explain": "SSH refuses private keys other users can read. Keys copied from `/mnt/c` usually show as too open, too."
+    },
+    {
+      "id": "bash-09-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Jupyter runs on the server `gpu` bound to `127.0.0.1:8888`. You run `ssh -N -L 8888:localhost:8888 gpu`. What happens?",
+      "options": [
+        "The server's port 8888 is opened to the internet",
+        "`localhost:8888` on your machine reaches Jupyter on the server through the SSH connection",
+        "Jupyter is copied to your machine",
+        "Your machine's port 8888 is exposed to the server"
+      ],
+      "answer": 1,
+      "explain": "A local forward carries your local port through the tunnel to `localhost:8888` as seen from the server. `-N` runs no remote command."
+    },
+    {
+      "id": "bash-09-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "With this config, what user does `ssh -G gpu` report?\n\n```text\nHost gpu\n    HostName 10.0.3.15\n    User ubuntu\n\nHost *\n    User root\n```",
+      "options": [
+        "`root`, because `Host *` comes last",
+        "`ubuntu`, because the first value found for an option wins",
+        "Your local user name",
+        "An error: two `User` lines match"
+      ],
+      "answer": 1,
+      "explain": "ssh reads the config top to bottom and keeps the first value for each option. Put specific `Host` blocks before broad ones."
+    },
+    {
+      "id": "bash-09-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Connecting fails with `Too many authentication failures`. What is the likely cause and fix?",
+      "options": [
+        "Wrong password; reset it on the server",
+        "The server is overloaded; add `ServerAliveInterval`",
+        "The agent offered too many keys; set `IdentitiesOnly yes` and an `IdentityFile` for the host",
+        "The host key changed; run `ssh-keygen -R`"
+      ],
+      "answer": 2,
+      "explain": "The server stops after a few rejected keys. `IdentitiesOnly yes` makes ssh offer only the key you name."
+    },
+    {
+      "id": "bash-09-07",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that creates a new ed25519 key pair with the comment `lab`.",
+      "match": "regex",
+      "accept": [
+        "ssh-keygen(\\s+-t\\s+ed25519|\\s+-C\\s+[\"']?lab[\"']?|\\s+-f\\s+\\S+|\\s+-N\\s+(''|\"\"))+"
+      ],
+      "explain": "`ssh-keygen -t ed25519 -C lab`. `-f` chooses the file name, `-N` sets the passphrase."
+    },
+    {
+      "id": "bash-09-08",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the `scp` command that copies `model.pt` to `/data/` on `user@host`, which listens on port 2222.",
+      "match": "regex",
+      "accept": [
+        "scp\\s+-P\\s*2222\\s+model\\.pt\\s+user@host:/data/?",
+        "scp\\s+model\\.pt\\s+-P\\s*2222\\s+user@host:/data/?"
+      ],
+      "explain": "`scp -P 2222 model.pt user@host:/data/`. scp uses capital `-P`; ssh uses lower-case `-p`."
+    },
+    {
+      "id": "bash-09-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `rsync` command that shows, without changing anything, what mirroring `data/` to `backup/` with deletion would do.",
+      "match": "regex",
+      "accept": [
+        "rsync\\s+-(?=[a-zA-Z]*a)(?=[a-zA-Z]*n)[avnzP]+\\s+--delete\\s+data/\\s+backup/?",
+        "rsync\\s+--delete\\s+-(?=[a-zA-Z]*a)(?=[a-zA-Z]*n)[avnzP]+\\s+data/\\s+backup/?",
+        "rsync\\s+-(?=[a-zA-Z]*a)[avzP]+\\s+(-n|--dry-run)\\s+--delete\\s+data/\\s+backup/?",
+        "rsync\\s+-(?=[a-zA-Z]*a)[avzP]+\\s+--delete\\s+(-n|--dry-run)\\s+data/\\s+backup/?",
+        "rsync\\s+-(?=[a-zA-Z]*a)[avzP]+\\s+--dry-run\\s+--delete\\s+data/\\s+backup/?"
+      ],
+      "explain": "`rsync -avn --delete data/ backup/`. `-n` is a dry run; read the \"deleting\" lines before the real run."
+    },
+    {
+      "id": "bash-09-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that prints the effective SSH settings for the host `gpu` without connecting.",
+      "match": "regex",
+      "accept": [
+        "ssh\\s+(-F\\s+\\S+\\s+)?-G\\s+gpu"
+      ],
+      "explain": "`ssh -G gpu` resolves the config for that host and prints it. `ssh -v gpu` shows the same while connecting."
+    },
+    {
+      "id": "bash-09-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does `ssh -J bastion gpu` do?",
+      "options": [
+        "Copies your key to `bastion` and then to `gpu`",
+        "Connects to `gpu` through `bastion` without your private key ever being stored on `bastion`",
+        "Runs the command `gpu` on `bastion`",
+        "Forwards your agent to `bastion`"
+      ],
+      "answer": 1,
+      "explain": "`-J` (`ProxyJump`) tunnels through the jump host. Never copy private keys to a bastion, and avoid `-A` on shared machines."
+    },
+    {
+      "id": "bash-09-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "After a cloud server was rebuilt on the same IP, `ssh gpu` refuses with `REMOTE HOST IDENTIFICATION HAS CHANGED`. What is the right response?",
+      "options": [
+        "Set `StrictHostKeyChecking no` for that host permanently",
+        "Delete `~/.ssh/known_hosts` entirely",
+        "Run `ssh-keygen -R` for the host, reconnect, and check the new fingerprint with the provider before accepting",
+        "Generate a new client key pair"
+      ],
+      "answer": 2,
+      "explain": "A changed host key is normal after a rebuild and suspicious otherwise. Remove only that entry and verify the new fingerprint."
+    },
+    {
+      "id": "bash-09-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "You harden a server by adding `PasswordAuthentication no` in `/etc/ssh/sshd_config.d/`. Which order is safe?",
+      "options": [
+        "Restart ssh, log out, then try your key",
+        "Confirm key login works; write the file; run `sudo sshd -t`; restart ssh; test a new login in a second terminal before closing the first",
+        "Write the file and reboot the server",
+        "Disable passwords first, then run `ssh-copy-id`"
+      ],
+      "answer": 1,
+      "explain": "Disabling passwords before your key works locks you out. `sshd -t` catches config errors, and the open session is your way back."
+    },
+    {
+      "id": "bash-09-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that appends your public key `~/.ssh/gpu.pub` to `authorized_keys` on `ubuntu@203.0.113.7`.",
+      "match": "regex",
+      "accept": [
+        "ssh-copy-id\\s+-i\\s+~/\\.ssh/gpu(\\.pub)?\\s+ubuntu@203\\.0\\.113\\.7"
+      ],
+      "explain": "`ssh-copy-id -i ~/.ssh/gpu.pub ubuntu@203.0.113.7` appends the key and fixes the permissions on the server."
+    },
+    {
+      "id": "bash-09-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain the two identity checks that happen when you run `ssh gpu`, and which files on each side take part.",
+      "model_answer": "First the client checks the server: the server sends its host key and the client compares it with `~/.ssh/known_hosts`. Unknown means you are asked to accept the fingerprint; changed means ssh refuses, since it may be an attack. Then the server checks you: the client offers a public key, the server looks for it in that user's `~/.ssh/authorized_keys`, and if found the client proves it holds the private key by signing a challenge. The private key never leaves your machine. If no key matches, password login is tried only if allowed.",
+      "rubric": [
+        "The client checks the server's host key against `known_hosts`",
+        "Unknown key: prompt to accept; changed key: refuse",
+        "The server checks the offered public key against `authorized_keys`",
+        "The client signs a challenge; the private key never leaves the client",
+        "Password login only as a fallback, if allowed"
+      ],
+      "explain": "Server identity via known_hosts, user identity via authorized_keys and a signature."
+    },
+    {
+      "id": "bash-09-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "You push code to a GPU box, start training, and fetch checkpoints back. Describe the commands and why `rsync` beats `scp` here.",
+      "model_answer": "Push with `rsync -avzP --exclude '.git' --exclude '.venv' ./ gpu:~/proj/`. Start the job so it survives the session, for example inside tmux or with `ssh gpu 'cd ~/proj && nohup python train.py > train.log 2>&1 &'`. Pull results with `rsync -avzP gpu:~/proj/checkpoints/ ./checkpoints/`. rsync copies only what changed on each re-run, `-P` shows progress and resumes partial files, and `--exclude` skips folders you do not want; scp copies everything every time and cannot resume.",
+      "rubric": [
+        "Push with `rsync -avzP` and excludes for `.venv` or `.git`",
+        "Start the job detached: tmux or `nohup ... &` with a log file",
+        "Pull results back with rsync from `gpu:`",
+        "rsync sends only changes and `-P` resumes partial files; scp does not"
+      ],
+      "explain": "rsync is incremental and resumable; scp is a plain copy."
+    }
+  ]
+}

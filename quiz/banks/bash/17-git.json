@@ -1,0 +1,232 @@
+{
+  "track": "bash",
+  "phase": "Week 9 · Git and productivity",
+  "order": 17,
+  "title": "Git",
+  "est_hours": 3,
+  "plan_ref": "bash/17-git.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-17-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "You edited `README.md` and `notes.txt`, then ran `git add README.md`. Which command shows exactly what the next commit will contain?",
+      "options": [
+        "`git diff`",
+        "`git diff --staged`",
+        "`git log -p`",
+        "`git show HEAD`"
+      ],
+      "answer": 1,
+      "explain": "`git diff --staged` compares the staging area with the last commit. Plain `git diff` shows unstaged changes."
+    },
+    {
+      "id": "bash-17-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that unstages `README.md` but keeps your edits in the file.",
+      "match": "regex",
+      "accept": [
+        "git\\s+restore\\s+(--staged|-S)\\s+(--\\s+)?(\\./)?README\\.md",
+        "git\\s+reset\\s+(HEAD\\s+)?(--\\s+)?(\\./)?README\\.md"
+      ],
+      "explain": "`git restore --staged README.md`. Without `--staged`, `git restore` discards the edit for good."
+    },
+    {
+      "id": "bash-17-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "After `git reset --soft HEAD~1`, where are the changes from the undone commit?",
+      "options": [
+        "Deleted",
+        "Staged, ready to commit again",
+        "In the working tree but unstaged",
+        "In the stash"
+      ],
+      "answer": 1,
+      "explain": "`--soft` keeps them staged, `--mixed` (the default) keeps them unstaged, `--hard` deletes them."
+    },
+    {
+      "id": "bash-17-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A bad commit is already pushed to the shared `main`. Which command undoes it safely?",
+      "options": [
+        "`git reset --hard HEAD~1` and `git push --force`",
+        "`git commit --amend`",
+        "`git revert COMMIT`",
+        "`git rebase -i` and drop it"
+      ],
+      "answer": 2,
+      "explain": "`revert` adds a new commit that undoes the old one, so nobody's history is rewritten."
+    },
+    {
+      "id": "bash-17-05",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "You had two new commits and some uncommitted edits, then ran `git reset --hard HEAD~2`. What can `git reflog` bring back?",
+      "options": [
+        "Both the commits and the uncommitted edits",
+        "The two commits, but not the uncommitted edits",
+        "Nothing; `--hard` deletes the reflog entries too",
+        "Only the uncommitted edits"
+      ],
+      "answer": 1,
+      "explain": "The reflog records every position of `HEAD`, so `git reset --hard HEAD@{1}` restores the commits. Work never committed was not recorded anywhere."
+    },
+    {
+      "id": "bash-17-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`.env` was committed last week. You now add `.env` to `.gitignore`, but `git status` still shows it as modified. What fixes it?",
+      "options": [
+        "`git restore .env`",
+        "`git rm --cached .env`, then commit",
+        "`git add .gitignore` is enough after a minute",
+        "`git clean -f .env`"
+      ],
+      "answer": 1,
+      "explain": "Ignoring a file does not untrack one already committed. `rm --cached` stops tracking it and keeps it on disk. If it held a secret that was pushed, rotate the secret."
+    },
+    {
+      "id": "bash-17-07",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that creates a branch `exp/lr-sweep` and switches to it.",
+      "match": "regex",
+      "accept": [
+        "git\\s+switch\\s+(-c|--create)\\s+exp/lr-sweep",
+        "git\\s+checkout\\s+-b\\s+exp/lr-sweep"
+      ],
+      "explain": "`git switch -c exp/lr-sweep`. Older guides use `git checkout -b`."
+    },
+    {
+      "id": "bash-17-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`feature` has commits C and D; `main` has moved on to F. On `feature` you run `git rebase main`. What is the result?",
+      "options": [
+        "A merge commit with two parents on `feature`",
+        "New commits C' and D' on top of F, with new IDs; history is linear",
+        "C and D are moved to `main`",
+        "`main` is fast-forwarded to D"
+      ],
+      "answer": 1,
+      "explain": "Rebase replays your commits as new commits. A merge keeps C and D and adds a commit with two parents."
+    },
+    {
+      "id": "bash-17-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "After rebasing your own pushed branch, why use `git push --force-with-lease` rather than `--force`?",
+      "options": [
+        "It is faster on large repos",
+        "It also pushes tags",
+        "It overwrites the remote branch only if nobody else pushed to it since your last fetch",
+        "It keeps both versions of the branch on the remote"
+      ],
+      "answer": 2,
+      "explain": "`--force` overwrites whatever is there, including others' commits."
+    },
+    {
+      "id": "bash-17-10",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "You ran `git tag -a v0.1 -m \"First release\"` and `git push`. The tag is missing on GitHub. Why?",
+      "options": [
+        "Annotated tags cannot be pushed",
+        "Tags are not pushed by default; run `git push origin v0.1`",
+        "Tags only appear after a pull request",
+        "`-m` creates a local-only tag"
+      ],
+      "answer": 1,
+      "explain": "Push a tag by name: `git push origin v0.1`."
+    },
+    {
+      "id": "bash-17-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "First push of the local `main` to `origin`. Type the command that also sets the upstream, so later a plain `git push` works.",
+      "match": "regex",
+      "accept": [
+        "git\\s+push\\s+(-u|--set-upstream)\\s+origin\\s+main",
+        "git\\s+push\\s+origin\\s+main\\s+(-u|--set-upstream)"
+      ],
+      "explain": "`git push -u origin main`."
+    },
+    {
+      "id": "bash-17-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `git fetch` change?",
+      "options": [
+        "Your working tree and your current branch",
+        "Only remote-tracking refs such as `origin/main`; your branches and files stay as they are",
+        "Your current branch, by merging the remote one",
+        "The remote, by sending your commits"
+      ],
+      "answer": 1,
+      "explain": "`origin/main` is your copy of where the remote's `main` was at the last fetch. `git pull` is fetch plus merge or rebase."
+    },
+    {
+      "id": "bash-17-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You are halfway through an edit on `feature` and must fix something on `main`. Which sequence parks the work and brings it back afterwards?",
+      "options": [
+        "`git stash push -m \"wip\"`, `git switch main`, fix and commit, `git switch -`, `git stash pop`",
+        "`git commit --amend`, `git switch main`, fix, `git switch -`, `git reset --hard`",
+        "`git restore .`, `git switch main`, fix, `git switch -`",
+        "`git switch main` directly; uncommitted edits always stay on `feature`"
+      ],
+      "answer": 0,
+      "explain": "`git switch -` returns to the previous branch, like `cd -`. `restore .` would delete the edits; uncommitted edits travel with you when you switch."
+    },
+    {
+      "id": "bash-17-14",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "You pushed a commit containing an API token to a public repo. What must you do first?",
+      "options": [
+        "Delete the file in a new commit",
+        "Rewrite history to remove it and force-push",
+        "Make the repo private",
+        "Revoke and rotate the token; cleaning history alone is not enough"
+      ],
+      "answer": 3,
+      "explain": "Once pushed, the token may already be copied. A later commit leaves it in history, and rewriting does not undo exposure."
+    },
+    {
+      "id": "bash-17-15",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You checked out a tag to look around and now want to commit a fix from there. What should you do first?",
+      "options": [
+        "Nothing; commits in detached HEAD are kept on the tag",
+        "`git switch -c NAME` to create a branch at that point",
+        "`git tag -d` the tag",
+        "`git reset --hard`"
+      ],
+      "answer": 1,
+      "explain": "In detached HEAD no branch points at new commits, so they are easy to lose. Create a branch before committing."
+    },
+    {
+      "id": "bash-17-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Your feature branch is behind `origin/main`. Explain merge versus rebase for bringing it up to date, and when each is the right choice.",
+      "model_answer": "`git merge origin/main` creates a merge commit with two parents; existing commits keep their IDs, so it is safe on branches others have pulled. `git rebase origin/main` replays your commits on top of `origin/main` as new commits with new IDs, giving a linear history. Because rebase rewrites history, use it only on a branch that is yours alone, then publish with `git push --force-with-lease`. During a rebase, fix conflicts, `git add`, then `git rebase --continue`, or `git rebase --abort` to give up. Setting `pull.rebase true` makes `git pull` rebase local commits.",
+      "rubric": [
+        "Merge adds a commit with two parents and keeps existing IDs",
+        "Rebase replays commits as new ones with new IDs, linear history",
+        "Rebase only branches nobody else has pulled; merge on shared branches",
+        "After rebasing a pushed branch, push with `--force-with-lease`",
+        "Conflicts: fix, `git add`, `--continue`, or `--abort`"
+      ],
+      "explain": "Rewrite only history that is yours alone."
+    }
+  ]
+}

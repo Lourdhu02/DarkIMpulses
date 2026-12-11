@@ -1,0 +1,323 @@
+{
+  "track": "networking",
+  "phase": "Phase 7 · Production: serving models",
+  "order": 12,
+  "title": "Serving models: gRPC, streaming, timeouts, keep-alive, retries",
+  "est_hours": 10,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-srv-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does gRPC run on, and how are its messages encoded?",
+      "options": [
+        "Raw TCP, with JSON messages",
+        "HTTP/1.1, with XML messages",
+        "HTTP/2, with Protocol Buffers messages",
+        "UDP, with MessagePack messages"
+      ],
+      "answer": 2,
+      "explain": "gRPC maps each call to an HTTP/2 stream and serialises messages with Protocol Buffers: a schema, a compact binary encoding and generated client and server code."
+    },
+    {
+      "id": "net-srv-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why can a browser page not call a gRPC service directly?",
+      "options": [
+        "Browsers cannot open HTTP/2 connections",
+        "gRPC reports its status in HTTP/2 trailers, which browser APIs do not expose; gRPC-Web through a proxy is the workaround",
+        "Protocol Buffers cannot be decoded in JavaScript",
+        "gRPC requires mutual TLS, which browsers lack"
+      ],
+      "answer": 1,
+      "explain": "The final `grpc-status` arrives in trailers after the body. Browser `fetch` gives no access to them or to raw HTTP/2 frames, so a proxy translates gRPC-Web to gRPC, or the edge offers REST/JSON."
+    },
+    {
+      "id": "net-srv-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which gRPC call type fits 'send one prompt, receive tokens as they are generated'?",
+      "options": [
+        "Server streaming",
+        "Unary",
+        "Client streaming",
+        "Bidirectional streaming"
+      ],
+      "answer": 0,
+      "explain": "One request message, many response messages. Unary is one-to-one; client streaming is many-to-one (uploading audio chunks); bidirectional is for both sides talking at once."
+    },
+    {
+      "id": "net-srv-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A gateway calls service A with a 2-second deadline, and A calls the model server. Why should A pass the remaining deadline on?",
+      "options": [
+        "So the model server can answer faster than 2 seconds",
+        "So the calls are retried automatically",
+        "So TLS session resumption works across the hops",
+        "So the model server can stop working once the caller has already given up, instead of wasting GPU time on an answer nobody reads"
+      ],
+      "answer": 3,
+      "explain": "A deadline is an absolute point in time shared along the call chain. Without propagation, each hop uses its own timeout and inner services keep computing for callers that are gone."
+    },
+    {
+      "id": "net-srv-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You test a streaming endpoint three ways with `curl -N`:\n\n```text\n1. app directly (127.0.0.1:8001)                tokens arrive every 0.5 s\n2. through nginx (:8443)                        all tokens arrive together at the end\n3. through nginx, app sends X-Accel-Buffering: no     tokens arrive every 0.5 s\n```\n\nWhat do the three results show?",
+      "options": [
+        "The app does not flush its output",
+        "TLS records can only be sent when the response is complete",
+        "nginx's response buffering was holding the stream; the app itself flushes correctly",
+        "curl buffers HTTPS responses unless told otherwise"
+      ],
+      "answer": 2,
+      "explain": "Test 1 clears the app, tests 2 and 3 differ only in whether nginx buffers. `X-Accel-Buffering: no` from the upstream has the same effect as `proxy_buffering off` for that response."
+    },
+    {
+      "id": "net-srv-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "nginx has `proxy_read_timeout 60s`. Request A streams a token every second for 10 minutes. Request B is non-streaming and the model needs 90 seconds before it sends anything. What happens?",
+      "options": [
+        "Both get a 504 after 60 seconds",
+        "A completes; B gets a 504 after 60 seconds",
+        "Both complete",
+        "A is cut after 60 seconds; B completes"
+      ],
+      "answer": 1,
+      "explain": "The timeout is the longest allowed gap between two reads from the upstream, not a limit on the whole response. A never pauses for 60 s. B is silent for 90 s, so nginx gives up and answers 504 Gateway Timeout."
+    },
+    {
+      "id": "net-srv-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A client has a 30-second total timeout, nginx allows 300 seconds, and a generation takes 45 seconds. The client retries on timeout. What happens under load?",
+      "options": [
+        "Each request is abandoned at 30 s and sent again, while the server may still be computing the abandoned ones, so load multiplies and nothing completes",
+        "nginx returns the finished answer to the retry from its cache",
+        "The server notices the timeout and speeds up",
+        "The second attempt always succeeds because the model is warm"
+      ],
+      "answer": 0,
+      "explain": "A timeout shorter than the real work plus retries is an overload machine. Size the client's deadline from measured latency, make the server stop when the client disconnects, and cap retries."
+    },
+    {
+      "id": "net-srv-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which failure should an HTTP client retry automatically (with backoff)?",
+      "options": [
+        "400 Bad Request",
+        "401 Unauthorized",
+        "422 Unprocessable Content",
+        "503 Service Unavailable on a request that carries an idempotency key"
+      ],
+      "answer": 3,
+      "explain": "Retry what may succeed next time: connection errors, 502, 503, 504 and 429 (honouring `Retry-After`), and only when a repeat is harmless. A 4xx about the request itself will fail the same way again."
+    },
+    {
+      "id": "net-srv-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A client retries with exponential backoff: 0.5 s before the first retry, doubling each time, capped at 8 s, no jitter. How many seconds has it waited in total before its 5th retry is sent?",
+      "match": "number",
+      "accept": [
+        15.5
+      ],
+      "tol": 0.01,
+      "explain": "0.5 + 1 + 2 + 4 + 8 = 15.5 seconds. The cap would hold any further waits at 8 s."
+    },
+    {
+      "id": "net-srv-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why add random jitter to retry delays?",
+      "options": [
+        "Random delays are shorter on average than fixed ones",
+        "Clients that failed together would otherwise retry together, hitting the recovering server in synchronised waves",
+        "Jitter stops the server from recognising retries",
+        "It makes the TCP congestion window grow faster"
+      ],
+      "answer": 1,
+      "explain": "An outage aligns thousands of clients on the same schedule. Jitter spreads their retries over time, so the load returns as a smooth ramp instead of spikes at 1 s, 2 s, 4 s."
+    },
+    {
+      "id": "net-srv-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A client 40 ms RTT from a model API opens a new TCP + TLS 1.3 connection for every request instead of reusing one. How many milliseconds of extra latency does each request pay?",
+      "match": "number",
+      "accept": [
+        80
+      ],
+      "tol": 0.02,
+      "explain": "One round trip for the TCP handshake and one for the TLS 1.3 handshake: 2 × 40 ms = 80 ms before the request can be sent. A kept-alive connection pays neither."
+    },
+    {
+      "id": "net-srv-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A model 'thinks' for 2 minutes before the first token. The connection passes a load balancer with a 60-second idle timeout, and clients see resets. What is the standard fix on the server side?",
+      "options": [
+        "Raise the client's TCP keepalive interval",
+        "Compress the response",
+        "Switch the request from POST to GET",
+        "Send a periodic SSE comment line (`: ping`) as a heartbeat while nothing else is ready"
+      ],
+      "answer": 3,
+      "explain": "Idle timeouts count bytes on the connection. An SSE comment is ignored by clients but keeps every hop's idle timer from firing. TCP keepalive probes are not seen by an L7 proxy as activity on the request."
+    },
+    {
+      "id": "net-srv-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `backoff_delays(base, cap, retries, rand=None)` that returns the list of waits before each retry.\nThe ceiling for retry number `i` (starting at 0) is `min(cap, base * 2**i)`.\n\n- With `rand=None`, return the ceilings themselves.\n- Otherwise `rand` is a function returning a float in [0, 1); return `rand() * ceiling` for each retry, calling `rand` once per retry in order ('full jitter').",
+      "starter": "def backoff_delays(base, cap, retries, rand=None):\n    pass\n",
+      "solution": "def backoff_delays(base, cap, retries, rand=None):\n    delays = []\n    for i in range(retries):\n        ceiling = min(cap, base * 2 ** i)\n        delays.append(ceiling if rand is None else rand() * ceiling)\n    return delays\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "backoff_delays(0.5, 8, 6)",
+          "expected": [
+            0.5,
+            1.0,
+            2.0,
+            4.0,
+            8,
+            8
+          ]
+        },
+        {
+          "expr": "backoff_delays(1, 30, 3)",
+          "expected": [
+            1,
+            2,
+            4
+          ]
+        },
+        {
+          "expr": "backoff_delays(0.5, 8, 0)",
+          "expected": []
+        },
+        {
+          "expr": "backoff_delays(2, 1, 3)",
+          "expected": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "expr": "backoff_delays(0.5, 8, 4, rand=lambda: 0.5)",
+          "expected": [
+            0.25,
+            0.5,
+            1.0,
+            2.0
+          ]
+        },
+        {
+          "expr": "backoff_delays(1, 4, 4, rand=iter([0.0, 0.25, 0.5, 0.75]).__next__)",
+          "expected": [
+            0.0,
+            0.5,
+            2.0,
+            3.0
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Exponential growth backs off quickly from a struggling server, the cap keeps waits bounded, and full jitter spreads clients across the whole interval instead of stacking them at its end."
+    },
+    {
+      "id": "net-srv-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `decode_chunked(data)` that decodes an HTTP/1.1 body sent with `Transfer-Encoding: chunked` (`bytes` in, `bytes` out).\n\nEach chunk is: size in hexadecimal, optional `;extension` text to ignore, `\\r\\n`, that many bytes of data, `\\r\\n`. A chunk of size 0 ends the body; anything after its line (trailers) is ignored.\nRaise `ValueError` if the size is not valid hex, a chunk is cut short, the `\\r\\n` after a chunk's data is missing, or the terminating zero-size chunk never comes.",
+      "starter": "def decode_chunked(data):\n    pass\n",
+      "solution": "def decode_chunked(data):\n    out = bytearray()\n    pos = 0\n    while True:\n        end = data.find(b\"\\r\\n\", pos)\n        if end < 0:\n            raise ValueError(\"missing chunk size line\")\n        size_text = data[pos:end].split(b\";\")[0].strip()\n        try:\n            size = int(size_text, 16)\n        except ValueError:\n            raise ValueError(\"bad chunk size\") from None\n        if size < 0 or not size_text.isalnum():\n            raise ValueError(\"bad chunk size\")\n        pos = end + 2\n        if size == 0:\n            return bytes(out)\n        if pos + size + 2 > len(data):\n            raise ValueError(\"chunk cut short\")\n        if data[pos + size:pos + size + 2] != b\"\\r\\n\":\n            raise ValueError(\"missing CRLF after chunk\")\n        out += data[pos:pos + size]\n        pos += size + 2\n",
+      "setup": "def raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\n",
+      "tests": [
+        {
+          "expr": "decode_chunked(b'5\\r\\nhello\\r\\n6\\r\\n world\\r\\n0\\r\\n\\r\\n') == b'hello world'",
+          "expected": true
+        },
+        {
+          "expr": "decode_chunked(b'0\\r\\n\\r\\n') == b''",
+          "expected": true
+        },
+        {
+          "expr": "decode_chunked(b'A\\r\\n0123456789\\r\\n0\\r\\n\\r\\n') == b'0123456789'",
+          "expected": true
+        },
+        {
+          "expr": "decode_chunked(b'1a;name=value\\r\\n' + b'x' * 26 + b'\\r\\n0\\r\\nX-Trailer: 1\\r\\n\\r\\n') == b'x' * 26",
+          "expected": true
+        },
+        {
+          "expr": "decode_chunked(b'2\\r\\n\\r\\n\\r\\n0\\r\\n\\r\\n') == b'\\r\\n'",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: decode_chunked(b'5\\r\\nhel'))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: decode_chunked(b'5\\r\\nhello\\r\\n'))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: decode_chunked(b'zz\\r\\nhello\\r\\n0\\r\\n\\r\\n'))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: decode_chunked(b'5\\r\\nhelloXX0\\r\\n\\r\\n'))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: decode_chunked(b'-1\\r\\n\\r\\n'))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Chunked encoding is how HTTP/1.1 sends a body whose length is not known in advance, which is every token stream. Each flushed piece becomes one chunk; the zero chunk tells the client the response is complete, so a connection that drops mid-stream is detectable."
+    },
+    {
+      "id": "net-srv-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Design the timeouts and retry policy for a client that calls a streaming LLM endpoint through a reverse proxy. Say which timeouts exist, how they relate across the layers, and what may be retried.",
+      "model_answer": "Use separate timeouts for separate phases. A connect timeout of a few seconds covers TCP and TLS setup: failure here means the request never arrived and is always safe to retry. A time-to-first-token timeout covers queueing and prompt processing. An idle (between-chunks) timeout catches a stream that stalls midway, and an overall deadline bounds the whole generation. Across layers, the proxy's read timeout must exceed the longest silent gap the model can produce, or the server must send heartbeats; and the deadlines should be consistent, with the outer caller's deadline passed inward so that the server stops generating when the client has gone, which also means the server must detect client disconnects and cancel. Retries: retry connection errors and 429, 502, 503, 504 with exponential backoff and jitter, honour Retry-After, and limit attempts or use a retry budget so layers do not multiply load. Only retry before the first token has been delivered, or with an idempotency key or request ID, because repeating a half-delivered generation duplicates output and cost. Never retry 4xx errors about the request itself.",
+      "rubric": [
+        "Separate connect, time-to-first-token, idle-between-chunks and total deadline timeouts",
+        "Proxy read timeout must exceed the longest gap between chunks (or heartbeats are sent)",
+        "Deadline propagated inward and cancellation on client disconnect, so abandoned work stops",
+        "Retry only transient failures (connect errors, 429, 502, 503, 504) with backoff, jitter and Retry-After",
+        "Cap attempts or budget retries to avoid amplification across layers",
+        "Do not blindly retry after tokens have streamed; use an idempotency key or request ID"
+      ],
+      "explain": "A call with no timeout can hang forever; a call with one generous timeout hides which phase is slow."
+    },
+    {
+      "id": "net-srv-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Why do model servers such as Triton or TF Serving offer gRPC, and why might you still expose REST with SSE at the public edge?",
+      "model_answer": "gRPC gives internal services a typed contract: request and response messages are defined in Protocol Buffers and client and server code is generated, so tensors and structured inputs are compact binary instead of JSON text. It runs on HTTP/2, so many calls share one long-lived connection, and it has streaming built in (server streaming for tokens, bidirectional for audio), plus deadlines that propagate and status codes in trailers. That suits high-volume service-to-service traffic. At the public edge the trade-offs change: browsers cannot speak gRPC directly, JSON over HTTP is easy to call with curl and every language, and SSE passes through ordinary proxies, CDNs and firewalls. gRPC also needs L7-aware load balancing, since one connection carries many calls. So a common split is REST/JSON with SSE for outside clients, translated by a gateway to gRPC inside.",
+      "rubric": [
+        "Protocol Buffers: schema, compact binary, generated code, typed contracts",
+        "HTTP/2: multiplexed calls on one connection, built-in streaming",
+        "Deadlines and rich status handling suit service-to-service calls",
+        "Browsers cannot call gRPC directly; REST/JSON and SSE are simpler for outside clients and tooling",
+        "gRPC needs L7 (per-request) load balancing"
+      ],
+      "explain": "Neither is 'faster' in general; they fit different callers."
+    }
+  ]
+}

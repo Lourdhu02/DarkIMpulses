@@ -1,0 +1,253 @@
+{
+ "track": "ai",
+ "phase": "Phase 6 · Inference and production",
+ "order": 48,
+ "title": "MLOps: tracking, versioning, CI and monitoring",
+ "est_hours": 8,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p6-ops-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Which set of records is enough to reproduce a training run?",
+   "options": [
+    "The final checkpoint",
+    "Code version (commit), full config, data version or hash, environment (library versions), random seeds, and hardware notes",
+    "The loss curve",
+    "The model card"
+   ],
+   "answer": 1,
+   "explain": "Each item removes one source of variation. Even with all of them, GPU nondeterminism can make runs differ slightly, which is why seeds and deterministic settings are logged too."
+  },
+  {
+   "id": "ai-p6-ops-02",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `psi(expected, actual, eps=1e-6)`: the population stability index between two binned distributions (lists of proportions per bin), Σ (a - e) ln(a / e), with each proportion floored at `eps`.",
+   "starter": "def psi(expected, actual, eps=1e-6):\n    pass\n",
+   "solution": "import math\n\n\ndef psi(expected, actual, eps=1e-6):\n    tot = 0.0\n    for e, a in zip(expected, actual):\n        e = max(e, eps)\n        a = max(a, eps)\n        tot += (a - e) * math.log(a / e)\n    return tot\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "psi([0.5, 0.5], [0.5, 0.5])",
+     "expected": 0.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "psi([0.5, 0.5], [0.6, 0.4])",
+     "expected": 0.04054651081081642,
+     "tol": 1e-09
+    },
+    {
+     "expr": "psi([0.25, 0.25, 0.25, 0.25], [0.1, 0.2, 0.3, 0.4])",
+     "expected": 0.22821740957339182,
+     "tol": 1e-09
+    },
+    {
+     "expr": "psi([0.5, 0.5, 0.0], [0.4, 0.4, 0.2])",
+     "expected": 2.4858310332962312,
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "PSI is a symmetrised KL divergence over bins. Common rules of thumb treat below 0.1 as stable and above 0.25 as a large shift; the eps floor keeps empty bins from giving infinity."
+  },
+  {
+   "id": "ai-p6-ops-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Two models are evaluated on the same items. Model B is right where A is wrong on 30 items, and A is right where B is wrong on 15. What is McNemar's statistic with continuity correction, (|b - c| - 1)^2 / (b + c)? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    4.3555555556
+   ],
+   "tol": 0.001,
+   "explain": "196 / 45 = 4.356, above 3.84, the 5 percent critical value of chi-square with 1 degree of freedom. Items both get right or both get wrong carry no information about the difference."
+  },
+  {
+   "id": "ai-p6-ops-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why compare two models on the same evaluation items (a paired test) rather than as two independent samples?",
+   "options": [
+    "Paired tests are easier to code",
+    "Item difficulty is shared, so pairing removes that variance and detects smaller real differences with the same number of items",
+    "Independent tests are invalid for accuracy",
+    "Pairing doubles the sample size"
+   ],
+   "answer": 1,
+   "explain": "Most variance in benchmark scores comes from which items are hard. Comparing per item cancels it."
+  },
+  {
+   "id": "ai-p6-ops-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What is training-serving skew?",
+   "options": [
+    "Serving a model on different hardware",
+    "A difference between how inputs are prepared in training and in production (preprocessing, tokenisation, templates, feature code), so the model sees a different distribution than it learned on",
+    "Model weights changing after deployment",
+    "Users disagreeing with the labels"
+   ],
+   "answer": 1,
+   "explain": "Using the same preprocessing code path for both, and logging production inputs to compare with training data, are the standard defences."
+  },
+  {
+   "id": "ai-p6-ops-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Shadow deployment versus canary release: which is right?",
+   "options": [
+    "They are the same",
+    "Shadow runs the new model on live traffic without showing its outputs to users; a canary sends a small share of real users to the new model and their outcomes count",
+    "Canary never affects users",
+    "Shadow sends all traffic to the new model"
+   ],
+   "answer": 1,
+   "explain": "Shadow testing measures latency, errors and output differences risk-free; a canary measures real user impact on a small scale before a full rollout."
+  },
+  {
+   "id": "ai-p6-ops-07",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Why version datasets with content hashes instead of only a path like `s3://bucket/train/`?",
+   "options": [
+    "Hashes compress the data",
+    "A path can silently change; a content hash pins exactly which bytes a model was trained on",
+    "Paths are slower to read",
+    "Hashes encrypt the data"
+   ],
+   "answer": 1,
+   "explain": "Immutable, hashed snapshots make it possible to trace a model back to its data and to rebuild it."
+  },
+  {
+   "id": "ai-p6-ops-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Two runs with the same seed, code and data give slightly different losses on GPU. What is the most common reason?",
+   "options": [
+    "The seed was ignored",
+    "Nondeterministic GPU kernels: floating-point additions in parallel reductions (atomics) happen in varying order",
+    "The data was shuffled differently",
+    "The model is too large"
+   ],
+   "answer": 1,
+   "explain": "Floating-point addition is not associative. PyTorch can enforce deterministic algorithms at some speed cost; otherwise expect small run-to-run differences."
+  },
+  {
+   "id": "ai-p6-ops-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A CI job fails a model change when any eval score drops at all. What is wrong with that rule?",
+   "options": [
+    "Nothing",
+    "Scores vary from run to run and with sampling; thresholds must allow for measured noise, or the job fails at random and gets ignored",
+    "CI should never run evals",
+    "It should only fail on improvements"
+   ],
+   "answer": 1,
+   "explain": "Estimate the noise (repeat runs, bootstrap intervals) and gate on drops larger than it, with a stricter gate on a small set of critical checks."
+  },
+  {
+   "id": "ai-p6-ops-10",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Using the normal approximation at p = 0.5, how many independent evaluation items are needed for a 95 percent confidence half-width of 1 percentage point? Round up.",
+   "match": "number",
+   "accept": [
+    9604
+   ],
+   "tol": 0,
+   "explain": "n = z^2 p(1 - p) / E^2 = 3.8416 x 0.25 / 0.0001 = 9,604. Small benchmarks cannot resolve 1-point differences."
+  },
+  {
+   "id": "ai-p6-ops-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Inputs to a deployed classifier keep the same distribution, but the relationship between inputs and correct labels changes. What is this called?",
+   "options": [
+    "Covariate shift",
+    "Concept drift",
+    "Label smoothing",
+    "Overfitting"
+   ],
+   "answer": 1,
+   "explain": "Covariate shift changes P(x); concept drift changes P(y | x). Input monitoring alone cannot detect concept drift; it needs fresh labels or outcome signals."
+  },
+  {
+   "id": "ai-p6-ops-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What should you monitor for an LLM feature in production?",
+   "options": [
+    "Only GPU utilisation",
+    "Latency percentiles, error and refusal rates, token usage and cost, input distribution shifts, and output quality from sampled judged or human-reviewed traffic plus user feedback",
+    "Only user complaints",
+    "Only the training loss"
+   ],
+   "answer": 1,
+   "explain": "Operational metrics catch outages; quality needs sampled evaluation because there are no labels for most live traffic."
+  },
+  {
+   "id": "ai-p6-ops-13",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does a model registry give you?",
+   "options": [
+    "Faster inference",
+    "Versioned models with their lineage (data, code, config, eval results) and stage labels, so deployments and rollbacks name an exact artefact",
+    "Automatic fine-tuning",
+    "Data labelling"
+   ],
+   "answer": 1,
+   "explain": "A rollback is only safe if the previous artefact and its serving config are known and still deployable."
+  },
+  {
+   "id": "ai-p6-ops-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "An evaluation uses sampling at temperature 0.7, and the score moves by 2 points between identical runs. What should the eval do?",
+   "options": [
+    "Report the best run",
+    "Sample several times per item or repeat the run, report the mean with an interval, or evaluate greedily when the use case allows",
+    "Lower the threshold",
+    "Report the first run only"
+   ],
+   "answer": 1,
+   "explain": "Picking the best of several runs inflates scores. Repeated samples also enable pass@k-style metrics."
+  },
+  {
+   "id": "ai-p6-ops-15",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "After a model update, aggregate quality is unchanged but complaints from one customer segment rise. What is the best next step?",
+   "options": [
+    "Roll back immediately without analysis",
+    "Slice the evaluation and monitoring by segment (language, task type, input length), find the regression, and add that slice to the regression suite",
+    "Ignore it; the aggregate is fine",
+    "Retrain on more data"
+   ],
+   "answer": 1,
+   "explain": "Averages hide regressions in small slices. Sliced metrics make them visible, and adding the slice to CI keeps them from recurring."
+  },
+  {
+   "id": "ai-p6-ops-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Describe a CI/CD pipeline for a fine-tuned LLM, from a training config change to production.",
+   "model_answer": "On a change to code, data version or config: run unit tests for data processing and the model code, and a short smoke training run that must overfit a tiny batch. A full training job is launched with everything logged to the tracker (commit, config, data hash, seeds, environment) and the artefact stored in a registry with lineage. Automatic evaluation runs on a versioned suite: task metrics, safety and refusal checks, regression slices, latency and memory, compared with the current production model using paired statistics and noise-aware thresholds. Results and sampled outputs go into a report for human review of anything flagged. Deployment goes through shadow traffic, then a canary with monitored metrics and automatic rollback triggers, then a gradual rollout. Production monitoring feeds drift and quality signals back into new evaluation items and data.",
+   "rubric": [
+    "Tests and a smoke run before expensive training",
+    "Full lineage logging and a registry artefact",
+    "Versioned eval suite with paired, noise-aware gating and slices",
+    "Staged rollout: shadow, canary, gradual, with rollback",
+    "Monitoring that feeds back into evals and data"
+   ],
+   "explain": "The pipeline's job is to make every model in production traceable and every regression visible before users see it."
+  }
+ ]
+}

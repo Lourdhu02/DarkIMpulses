@@ -1,0 +1,368 @@
+{
+ "track": "ai",
+ "phase": "Phase 5 · Post-training and RL",
+ "order": 41,
+ "title": "Fine-tuning: SFT, LoRA and QLoRA",
+ "est_hours": 10,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p5-ft-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In supervised fine-tuning on chat data, which tokens usually contribute to the loss?",
+   "options": [
+    "Every token, including system and user turns",
+    "Only the assistant's response tokens (and its end-of-turn token); prompt tokens are labelled with the ignore index",
+    "Only the final token",
+    "Only the user's tokens"
+   ],
+   "answer": 1,
+   "explain": "The goal is to model the response given the prompt. Training on prompt tokens spends capacity on imitating users and can leak the template into generations."
+  },
+  {
+   "id": "ai-p5-ft-02",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `sft_targets(segments)`. `segments` is a list of `(role, token_ids)` in conversation order. Concatenate all ids; inputs are all ids except the last; target at position t is the id at t + 1 if that token belongs to an `'assistant'` segment, else -100. Return `(inputs, targets)`.",
+   "starter": "def sft_targets(segments):\n    pass\n",
+   "solution": "def sft_targets(segments):\n    ids = []\n    train = []\n    for role, toks in segments:\n        ids += list(toks)\n        train += [role == 'assistant'] * len(toks)\n    inputs = ids[:-1]\n    targets = [ids[t + 1] if train[t + 1] else -100 for t in range(len(ids) - 1)]\n    return inputs, targets\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "sft_targets([('user', [1, 2]), ('assistant', [3, 4])])",
+     "expected": [
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       -100,
+       3,
+       4
+      ]
+     ]
+    },
+    {
+     "expr": "sft_targets([('system', [9]), ('user', [1]), ('assistant', [5, 6, 7])])",
+     "expected": [
+      [
+       9,
+       1,
+       5,
+       6
+      ],
+      [
+       -100,
+       5,
+       6,
+       7
+      ]
+     ]
+    },
+    {
+     "expr": "sft_targets([('user', [1, 2, 3])])",
+     "expected": [
+      [
+       1,
+       2
+      ],
+      [
+       -100,
+       -100
+      ]
+     ]
+    },
+    {
+     "expr": "sft_targets([('assistant', [4, 5])])",
+     "expected": [
+      [
+       4
+      ],
+      [
+       5
+      ]
+     ]
+    },
+    {
+     "expr": "sft_targets([('user', [1]), ('assistant', [2]), ('user', [3]), ('assistant', [4])])",
+     "expected": [
+      [
+       1,
+       2,
+       3
+      ],
+      [
+       2,
+       -100,
+       4
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Masking is decided on the target token, not the input token: the last prompt position predicts the first response token and must count. The multi-turn case trains on both assistant turns and on neither user turn."
+  },
+  {
+   "id": "ai-p5-ft-03",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A batch holds one 10-token response and one 1,000-token response. You average the loss per sequence, then average the two sequences. Compared with averaging over all 1,010 response tokens, what changes?",
+   "options": [
+    "Nothing",
+    "Each token of the short response gets about 100x the weight of a token in the long one",
+    "Long responses get more weight",
+    "The loss becomes a sum"
+   ],
+   "answer": 1,
+   "explain": "Per-sequence averaging gives each sequence equal weight, so tokens in short sequences count more. Neither is wrong, but the choice changes what is learned and must be consistent with gradient accumulation."
+  },
+  {
+   "id": "ai-p5-ft-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A model fine-tuned with one chat template is served with a slightly different one (different role markers). What is the usual effect?",
+   "options": [
+    "None; templates are cosmetic",
+    "Quality drops and odd behaviour appears, because the model conditions on the exact token sequence it was trained on",
+    "Generation becomes faster",
+    "The tokenizer raises an error"
+   ],
+   "answer": 1,
+   "explain": "Role markers and special tokens are part of the input distribution. Applying the tokenizer's own template at both training and inference avoids the mismatch."
+  },
+  {
+   "id": "ai-p5-ft-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "LoRA with rank r = 8 on the query and value projections (each 4096 x 4096) in all 32 layers. How many trainable parameters?",
+   "match": "number",
+   "accept": [
+    4194304
+   ],
+   "tol": 0,
+   "explain": "Each adapted matrix adds A (r x d_in) and B (d_out x r): 8 x 8,192 = 65,536. Times 2 matrices x 32 layers = 4,194,304, about 0.06 percent of a 7B model."
+  },
+  {
+   "id": "ai-p5-ft-06",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `lora_params(shapes, r)`: `shapes` is a list of `(d_out, d_in)` weight shapes that each get a LoRA adapter of rank `r`. Return the number of trainable parameters.",
+   "starter": "def lora_params(shapes, r):\n    pass\n",
+   "solution": "def lora_params(shapes, r):\n    return sum(r * (d_in + d_out) for d_out, d_in in shapes)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "lora_params([(4096, 4096)], 8)",
+     "expected": 65536
+    },
+    {
+     "expr": "lora_params([(4096, 4096), (1024, 4096)], 16)",
+     "expected": 212992
+    },
+    {
+     "expr": "lora_params([], 8)",
+     "expected": 0
+    },
+    {
+     "expr": "lora_params([(11008, 4096), (4096, 11008)], 4)",
+     "expected": 120832
+    },
+    {
+     "expr": "lora_params([(10, 3)], 1)",
+     "expected": 13
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Adapter size is linear in r and in the sum of the two dimensions, not their product. A rectangular matrix like the grouped-query key projection costs r (d_in + d_out) as well."
+  },
+  {
+   "id": "ai-p5-ft-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "LoRA (Hu et al. 2021) initialises A randomly and B to zero. Why?",
+   "options": [
+    "To make training deterministic",
+    "So that BA = 0 at the start and the adapted model equals the base model, while B still receives a gradient through the nonzero A",
+    "Because B is never trained",
+    "To make the adapter low-rank"
+   ],
+   "answer": 1,
+   "explain": "If both were zero, neither would get a gradient (each one's gradient is proportional to the other). Zero B with random A starts at the base model and learns from there."
+  },
+  {
+   "id": "ai-p5-ft-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In LoRA the update is scaled by α / r. What is that for?",
+   "options": [
+    "It makes the adapter rank adaptive",
+    "It reduces the need to retune the learning rate when r changes; the paper sets α to the first r tried and does not tune it",
+    "It controls dropout",
+    "It converts the update to int8"
+   ],
+   "answer": 1,
+   "explain": "Hu et al. note that with Adam, tuning α is roughly like tuning the learning rate, so they fix α. Scaling by 1/r keeps the update size comparable across ranks."
+  },
+  {
+   "id": "ai-p5-ft-09",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `merge_lora(W, A, B, alpha, r)` returning the merged weight `W + (alpha / r) * B @ A` as a list of lists. `W` is d_out x d_in, `B` is d_out x r, `A` is r x d_in.",
+   "starter": "def merge_lora(W, A, B, alpha, r):\n    pass\n",
+   "solution": "def merge_lora(W, A, B, alpha, r):\n    s = alpha / r\n    return [[W[i][j] + s * sum(B[i][k] * A[k][j] for k in range(r)) for j in range(len(W[0]))]\n            for i in range(len(W))]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "merge_lora([[1.0, 0.0], [0.0, 1.0]], [[1.0, 2.0]], [[0.0], [0.0]], 16, 1)",
+     "expected": [
+      [
+       1.0,
+       0.0
+      ],
+      [
+       0.0,
+       1.0
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "merge_lora([[1.0, 0.0], [0.0, 1.0]], [[1.0, 2.0]], [[1.0], [3.0]], 2, 1)",
+     "expected": [
+      [
+       3.0,
+       4.0
+      ],
+      [
+       6.0,
+       13.0
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "merge_lora([[0.0, 0.0, 0.0]], [[1.0, 0.0, 1.0], [0.0, 1.0, 0.0]], [[2.0, 4.0]], 4, 2)",
+     "expected": [
+      [
+       4.0,
+       8.0,
+       4.0
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "merge_lora([[5.0]], [[1.0]], [[1.0]], 1, 1)",
+     "expected": [
+      [
+       6.0
+      ]
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "x W'^T = x W^T + (α/r) x A^T B^T, so serving the merged matrix gives exactly the adapted model's output with no extra matmuls. The first test shows the zero-initialised B leaves W unchanged."
+  },
+  {
+   "id": "ai-p5-ft-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Why does a merged LoRA model have no extra inference latency?",
+   "options": [
+    "Because the adapter runs on a separate GPU",
+    "Because BA can be added into W once, leaving a weight of the original shape",
+    "Because LoRA removes layers",
+    "It does have extra latency"
+   ],
+   "answer": 1,
+   "explain": "Hu et al. 2021 emphasise this over adapter layers, which add sequential computation. Unmerged adapters do cost extra matmuls, which matters when serving many adapters on one base model."
+  },
+  {
+   "id": "ai-p5-ft-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What did Hu et al. 2021 report for LoRA on GPT-3 175B compared with full fine-tuning with Adam?",
+   "options": [
+    "Trainable parameters reduced about 10x, memory unchanged",
+    "Trainable parameters reduced by about 10,000x and GPU memory by about 3x, with comparable or better quality",
+    "Quality much worse but 100x faster",
+    "No change in memory"
+   ],
+   "answer": 1,
+   "explain": "Most of the memory saving comes from not storing optimizer state for the frozen weights; the weights themselves still have to be held."
+  },
+  {
+   "id": "ai-p5-ft-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "QLoRA (Dettmers et al. 2023) combines which ingredients?",
+   "options": [
+    "8-bit Adam and full fine-tuning",
+    "A frozen 4-bit NormalFloat (NF4) base model, double quantisation of the quantisation constants, paged optimizers, and LoRA adapters trained in 16-bit",
+    "Pruning and distillation",
+    "int4 activations and int4 gradients"
+   ],
+   "answer": 1,
+   "explain": "Gradients flow through the dequantised 4-bit weights into the adapters only. The paper fine-tunes a 65B model on a single 48 GB GPU."
+  },
+  {
+   "id": "ai-p5-ft-13",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "How many GB (10^9 bytes) do the weights of a 7B-parameter model take at 4 bits per weight, ignoring quantisation constants?",
+   "match": "number",
+   "accept": [
+    3.5
+   ],
+   "tol": 0,
+   "explain": "Half a byte per weight: 3.5 GB, against 14 GB in bf16. Block-wise scales add a little on top."
+  },
+  {
+   "id": "ai-p5-ft-14",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Full fine-tuning of a 7B model with mixed-precision Adam at 16 bytes per parameter of model state. How many GB of model state, before activations?",
+   "match": "number",
+   "accept": [
+    112
+   ],
+   "tol": 0,
+   "explain": "16 x 7e9 = 112 GB, more than one 80 GB GPU. LoRA keeps the base frozen in 16-bit (14 GB) and needs optimizer state only for the adapters."
+  },
+  {
+   "id": "ai-p5-ft-15",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You pack several short SFT examples into one 4,096-token sequence. What must you take care of?",
+   "options": [
+    "Nothing",
+    "Loss masks per example, and either a block-diagonal attention mask with per-example positions or an accepted amount of cross-example attention",
+    "Packing is not compatible with causal LMs",
+    "Sort examples by length first"
+   ],
+   "answer": 1,
+   "explain": "Without document masking, tokens attend to earlier unrelated examples. Many setups accept that in pretraining, but for SFT it is better to mask, and position ids should restart per example if the model expects that."
+  },
+  {
+   "id": "ai-p5-ft-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "You have 20k instruction-response pairs and one 24 GB GPU, and want to adapt a 7B base model. Choose between full fine-tuning, LoRA and QLoRA, and describe the run and how you would know it worked.",
+   "model_answer": "Full fine-tuning needs about 112 GB of model state, so it is out. LoRA on a bf16 base needs 14 GB of weights plus activations, tight at 24 GB with long sequences; QLoRA with a 4-bit base (about 3.5 to 4 GB) leaves room for longer context and larger batches, at some speed cost for dequantisation. Apply adapters to all linear layers (attention and MLP), rank 8 to 64, alpha fixed, learning rate around 1e-4 to 2e-4 with warmup and cosine decay, 1 to 3 epochs. Use the tokenizer's chat template, mask the prompt tokens, and pack or bucket by length. Hold out a validation split and watch validation loss for overfitting. Evaluate on a held-out instruction set with an automatic metric or a judge with position swapping, compare against the base model with a prompt and against the SFT checkpoint at several steps, and run a regression suite on general capabilities to check for forgetting. Finally merge the adapter and verify the merged model gives the same outputs.",
+   "rubric": [
+    "Memory arithmetic rules out full fine-tuning; QLoRA or LoRA chosen with reasons",
+    "Adapter placement, rank, alpha and learning rate stated",
+    "Correct data handling: chat template and prompt masking",
+    "Held-out validation loss and task evaluation against baselines",
+    "Regression check for forgetting and merge verification"
+   ],
+   "explain": "The memory estimate decides the method; the evaluation decides whether it worked."
+  }
+ ]
+}

@@ -1,0 +1,440 @@
+{
+ "track": "ai",
+ "phase": "Phase 3 · Transformers and LLMs from scratch",
+ "order": 31,
+ "title": "Embeddings and positional encodings",
+ "est_hours": 7,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p3-pos-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A bidirectional self-attention stack receives token embeddings with no positional information at all. The input tokens are permuted. What happens to the outputs?",
+   "options": [
+    "They are unchanged in order, because attention sorts tokens internally",
+    "They change arbitrarily, because softmax depends on the order of its inputs",
+    "They are all equal, because every token sees the same set",
+    "They are permuted in the same way; each token's output vector is unchanged"
+   ],
+   "answer": 3,
+   "explain": "Self-attention is permutation-equivariant: scores depend only on token content, and the weighted sum over a set does not care about order. That is why position has to be injected."
+  },
+  {
+   "id": "ai-p3-pos-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Sinusoidal encoding of Vaswani et al. 2017 with `d_model = 8`: what is the value at position 3, dimension index 2 (0-based)? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.2955
+   ],
+   "tol": 0.002,
+   "explain": "Index 2 is even, so it is sin(pos / 10000^(2i/d)) with i = 1: sin(3 / 10000^(0.25)) = sin(0.3) = 0.2955."
+  },
+  {
+   "id": "ai-p3-pos-03",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `sinusoidal(pos, d_model)` returning the list of `d_model` values of the encoding from *Attention Is All You Need*: index `2i` holds `sin(pos / 10000^(2i/d_model))`, index `2i+1` holds the cosine of the same angle. `d_model` is even.",
+   "starter": "def sinusoidal(pos, d_model):\n    pass\n",
+   "solution": "import math\n\ndef sinusoidal(pos, d_model):\n    out = []\n    for j in range(d_model):\n        i = j // 2\n        angle = pos / (10000 ** (2 * i / d_model))\n        out.append(math.sin(angle) if j % 2 == 0 else math.cos(angle))\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "sinusoidal(0, 4)",
+     "expected": [
+      0.0,
+      1.0,
+      0.0,
+      1.0
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "sinusoidal(1, 4)",
+     "expected": [
+      0.8414709848078965,
+      0.5403023058681398,
+      0.009999833334166664,
+      0.9999500004166653
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "sinusoidal(3, 8)",
+     "expected": [
+      0.1411200080598672,
+      -0.9899924966004454,
+      0.29552020666133955,
+      0.955336489125606,
+      0.02999550020249566,
+      0.9995500337489875,
+      0.002999995500002025,
+      0.999995500003375
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "sinusoidal(50, 6)",
+     "expected": [
+      -0.26237485370392877,
+      0.9649660284921133,
+      0.7316901707946836,
+      -0.6816373625047609,
+      0.1075135220095796,
+      0.9942036222953
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "sinusoidal(7, 2)",
+     "expected": [
+      0.6569865987187891,
+      0.7539022543433046
+     ],
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Position 0 gives [0, 1, 0, 1, ...]. The angle for pair i divides the position by 10000^(2i/d): the exponent uses the pair index, not the dimension index, which is the usual off-by-a-factor-of-two bug."
+  },
+  {
+   "id": "ai-p3-pos-04",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `rope_rotate(x, pos, theta=10000.0)`. `x` has even length `d`. Pair `i` (elements `2i`, `2i+1`) is rotated by the angle `pos * theta^(-2i/d)`: `(a, b) -> (a cos - b sin, a sin + b cos)`. Return the rotated list.",
+   "starter": "def rope_rotate(x, pos, theta=10000.0):\n    pass\n",
+   "solution": "import math\n\ndef rope_rotate(x, pos, theta=10000.0):\n    d = len(x)\n    out = []\n    for i in range(d // 2):\n        ang = pos * theta ** (-2 * i / d)\n        a, b = x[2 * i], x[2 * i + 1]\n        out.append(a * math.cos(ang) - b * math.sin(ang))\n        out.append(a * math.sin(ang) + b * math.cos(ang))\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "rope_rotate([1.0, 0.0], 0)",
+     "expected": [
+      1.0,
+      0.0
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "rope_rotate([1.0, 0.0], 1)",
+     "expected": [
+      0.5403023058681398,
+      0.8414709848078965
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "rope_rotate([1.0, 2.0, 3.0, 4.0], 2)",
+     "expected": [
+      -2.234741690198506,
+      0.0770037537313969,
+      2.919405353226401,
+      4.05919602674631
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "rope_rotate([0.5, -0.5, 2.0, 1.0, 0.0, 3.0], 7, 100.0)",
+     "expected": [
+      0.7054444265310469,
+      -0.04845782781225777,
+      -0.8727335263755539,
+      2.058721980244076,
+      -0.9576739518189447,
+      2.8430372143198346
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "rope_rotate([], 5)",
+     "expected": []
+    },
+    {
+     "expr": "sum(v * v for v in rope_rotate([1.0, 2.0, 3.0, 4.0], 11))",
+     "expected": 30.0,
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Position 0 is the identity and the first pair turns one radian per position. The last test checks that a rotation preserves the squared norm (30)."
+  },
+  {
+   "id": "ai-p3-pos-05",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `embedding_grad(ids, upstream, vocab_size)`. `ids` is a list of token ids looked up in an embedding table, `upstream[n]` is the gradient of the loss with respect to the vector returned for `ids[n]`. Return the gradient with respect to the whole table as a `vocab_size x C` list of lists.",
+   "starter": "def embedding_grad(ids, upstream, vocab_size):\n    pass\n",
+   "solution": "def embedding_grad(ids, upstream, vocab_size):\n    c = len(upstream[0]) if upstream else 0\n    g = [[0.0] * c for _ in range(vocab_size)]\n    for t, row in zip(ids, upstream):\n        for j in range(c):\n            g[t][j] += row[j]\n    return g\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "embedding_grad([1], [[0.5, -1.0]], 3)",
+     "expected": [
+      [
+       0.0,
+       0.0
+      ],
+      [
+       0.5,
+       -1.0
+      ],
+      [
+       0.0,
+       0.0
+      ]
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "embedding_grad([2, 2, 0], [[1.0, 1.0], [0.5, 2.0], [3.0, 0.0]], 3)",
+     "expected": [
+      [
+       3.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0
+      ],
+      [
+       1.5,
+       3.0
+      ]
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "embedding_grad([0, 1, 0, 1], [[1.0], [2.0], [3.0], [4.0]], 2)",
+     "expected": [
+      [
+       4.0
+      ],
+      [
+       6.0
+      ]
+     ],
+     "tol": 1e-06
+    },
+    {
+     "expr": "embedding_grad([], [], 2)",
+     "expected": [
+      [],
+      []
+     ]
+    },
+    {
+     "expr": "embedding_grad([3, 3, 3], [[1.0, 2.0, 3.0]] * 3, 4)",
+     "expected": [
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       3.0,
+       6.0,
+       9.0
+      ]
+     ],
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A lookup is a gather, so its gradient is a scatter-add: rows of ids that appear several times accumulate, and rows never looked up get zero."
+  },
+  {
+   "id": "ai-p3-pos-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In a transformer that uses RoPE, where is the rotation applied?",
+   "options": [
+    "To the per-head query and key vectors inside every attention layer, not to the values",
+    "Once, to the token embeddings before the first block",
+    "To queries, keys and values in the first layer only",
+    "To the attention weights after the softmax"
+   ],
+   "answer": 0,
+   "explain": "RoPE acts on q and k so that their dot product carries relative position; values and the residual stream are untouched (Su et al. 2021). Because it is applied in every layer, position information does not have to survive through the residual stream."
+  },
+  {
+   "id": "ai-p3-pos-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Why does the RoPE attention score between a query at position m and a key at position n depend only on m - n?",
+   "options": [
+    "Both vectors are rotated by the same angle, which cancels exactly",
+    "Rotations are orthogonal, so (R_m q) . (R_n k) = q . (R_m^T R_n) k = q . R_(n-m) k",
+    "The softmax subtracts the absolute position from every score",
+    "The rotation angles are learned to be shift-invariant during training"
+   ],
+   "answer": 1,
+   "explain": "R_m^T R_n is the rotation by (n - m) times each pair's frequency. Nothing is learned: shift-invariance is a property of the construction."
+  },
+  {
+   "id": "ai-p3-pos-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "RoPE with a single pair (d = 2) whose frequency is 1 radian per position. The unrotated query and key are both (1, 0); the query sits at position 2 and the key at position 5. What is their dot product after rotation? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    -0.99
+   ],
+   "tol": 0.002,
+   "explain": "The score depends only on the offset: cos(2 - 5) = cos(3) = -0.9900."
+  },
+  {
+   "id": "ai-p3-pos-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A model with learned absolute position embeddings was trained with `context_length = 1024`. What happens when you feed it 2,000 tokens?",
+   "options": [
+    "The embedding table wraps around and reuses rows 0 to 975",
+    "Positions beyond 1023 silently receive a zero vector and quality is unaffected",
+    "The model interpolates new rows from the last two trained rows",
+    "Positions 1024 and beyond have no embedding row, so the lookup fails; the model cannot extrapolate"
+   ],
+   "answer": 3,
+   "explain": "A learned table has exactly context_length rows. Sinusoidal and rotary schemes can compute any position, though quality beyond the trained range is not guaranteed either."
+  },
+  {
+   "id": "ai-p3-pos-10",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "How many parameters does a learned absolute position embedding add for `context_length = 2048` and `d_model = 768`?",
+   "match": "number",
+   "accept": [
+    1572864
+   ],
+   "tol": 0,
+   "explain": "One vector per position: 2048 x 768 = 1,572,864. RoPE and sinusoidal encodings add none."
+  },
+  {
+   "id": "ai-p3-pos-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "RoPE with head width 64 and base 10000 uses frequencies theta_i = 10000^(-2i/64) for pairs i = 0..31. Which pair rotates fastest as the position increases?",
+   "options": [
+    "Pair 0, at one radian per position",
+    "Pair 31, the last pair",
+    "All pairs rotate at the same rate",
+    "Pair 16, the middle pair"
+   ],
+   "answer": 0,
+   "explain": "theta_0 = 1 and the frequencies fall geometrically to about 1/10000^(62/64). Fast pairs resolve neighbouring positions, slow pairs resolve long ranges."
+  },
+  {
+   "id": "ai-p3-pos-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How are the wavelengths of the sinusoidal encoding in Vaswani et al. 2017 distributed across dimensions?",
+   "options": [
+    "They increase linearly from 1 to 10000",
+    "They form a geometric progression from 2π to 10000 · 2π",
+    "They are all equal to 2π · d_model",
+    "They form a geometric progression from 1 to d_model"
+   ],
+   "answer": 1,
+   "explain": "The angle is pos / 10000^(2i/d), so the wavelength 2π · 10000^(2i/d) grows geometrically with the pair index."
+  },
+  {
+   "id": "ai-p3-pos-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In one batch token id 7 is looked up three times and no other id is looked up more than once. What is the gradient of the loss with respect to row 7 of the embedding table?",
+   "options": [
+    "The mean of the three upstream gradients",
+    "The upstream gradient of the last occurrence only",
+    "The sum of the three upstream gradients for those three positions",
+    "Zero, because repeated lookups cancel"
+   ],
+   "answer": 2,
+   "explain": "Each lookup contributes its own path to the loss, and gradients of shared parameters add. An implementation that assigns instead of accumulating keeps only the last occurrence."
+  },
+  {
+   "id": "ai-p3-pos-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A RoPE module keeps its precomputed cos/sin tables as non-persistent buffers. What follows for checkpoints?",
+   "options": [
+    "The tables are saved and must match `max_seq_len` exactly on load",
+    "The tables are trained, so they must be passed to the optimizer",
+    "The checkpoint cannot be loaded on another device",
+    "The tables are not in `state_dict`, so a checkpoint loads into a model built with a different `max_seq_len`"
+   ],
+   "answer": 3,
+   "explain": "RoPE has no learnable parameters; the tables are a cache that can be rebuilt from theta and the head width. Keeping them out of `state_dict` keeps checkpoints independent of the context length."
+  },
+  {
+   "id": "ai-p3-pos-15",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Greedy decoding with a KV cache and RoPE: the prompt has 10 tokens and you now feed the single new token. Which positions must be used for the rotation?",
+   "options": [
+    "The new token's query and key use absolute position 10; cached keys keep the rotation they were stored with",
+    "The new token uses position 0, because it is the only token in this forward pass",
+    "All cached keys must be re-rotated by one step for every new token",
+    "No rotation is needed after the prompt, because the cache already encodes position"
+   ],
+   "answer": 0,
+   "explain": "Cached keys were rotated with their own absolute positions when they were computed. The new query must be rotated with its true position so that offsets come out right; passing position 0 is the classic cache bug, visible as divergence from a full recompute from the second generated token on."
+  },
+  {
+   "id": "ai-p3-pos-16",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "An embedding layer with weight of shape (V, C) is applied to a token id t. Which operation is it equivalent to?",
+   "options": [
+    "Multiplying the weight matrix by the scalar t",
+    "Multiplying the one-hot row vector for t by the weight matrix, which selects row t",
+    "Taking column t of the weight matrix",
+    "A linear layer with bias applied to the integer t"
+   ],
+   "answer": 1,
+   "explain": "A lookup is the product of a one-hot vector with the table, implemented as indexing because the product would waste V multiplications per token."
+  },
+  {
+   "id": "ai-p3-pos-17",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Show that with sinusoidal encodings the pair of values for position pos + k is a linear function of the pair for position pos, with a matrix that depends only on k. Then say what this gives the model and what it does not.",
+   "model_answer": "Take one frequency w. The pair at pos is (sin(w pos), cos(w pos)). By the angle-addition formulas sin(w(pos + k)) = sin(w pos) cos(w k) + cos(w pos) sin(w k) and cos(w(pos + k)) = cos(w pos) cos(w k) - sin(w pos) sin(w k). So PE(pos + k) = M_k PE(pos) with M_k = [[cos wk, sin wk], [-sin wk, cos wk]], a rotation that depends on k and w but not on pos; the full encoding is block-diagonal in such rotations. This means a fixed linear map can shift attention by a fixed offset, so relative offsets are in principle easy to express. But the encoding is added to the token embedding once at the input, so content and position are mixed in the same vector and the model has to learn to use the property; nothing in the attention score is guaranteed to depend only on the offset. RoPE applies the same rotations directly to queries and keys in every layer, which makes the score a function of the offset by construction.",
+   "rubric": [
+    "Uses the angle-addition identities for sin and cos",
+    "Writes PE(pos + k) = M_k PE(pos) with M_k a 2x2 rotation per frequency",
+    "Notes M_k depends on k (and the frequency) but not on pos",
+    "Interprets it: a fixed linear map can represent a relative shift",
+    "States the limit: added once at the input and mixed with content, so relative behaviour must be learned; RoPE builds it into the score"
+   ],
+   "explain": "The same rotation structure underlies both schemes; they differ in where it is applied."
+  },
+  {
+   "id": "ai-p3-pos-18",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Compare learned absolute embeddings, sinusoidal encodings and RoPE on: parameters, where position enters the network, behaviour beyond the training length, and interaction with a KV cache.",
+   "model_answer": "Learned absolute embeddings add context_length x d_model parameters, are added to token embeddings at the input, and cannot represent a position beyond the table. Sinusoidal encodings add no parameters and are also added at the input; any position can be computed, but the model has only seen the trained range, so extrapolation is weak in practice. RoPE adds no parameters and is applied to queries and keys in every attention layer; the score depends on relative offset by construction, positions beyond the trained length can be computed, and quality degrades more gracefully though not for free. With a KV cache, absolute schemes need the new token's absolute index for its embedding, and RoPE needs the new token's absolute position for its rotation while cached keys stay as stored; a wrong start position silently breaks both. RoPE also changes nothing in the residual stream, so tying or reusing embeddings is unaffected.",
+   "rubric": [
+    "Parameter cost: learned = context_length x d_model, sinusoidal and RoPE = 0",
+    "Injection point: learned and sinusoidal added at the input, RoPE applied to q and k in every layer",
+    "Absolute versus relative: only RoPE makes the attention score a function of the offset by construction",
+    "Beyond training length: learned cannot index, the other two can compute but are not guaranteed to generalise",
+    "KV cache: the new token needs its true absolute position; cached keys are not re-rotated"
+   ],
+   "explain": "Modern LLMs use RoPE mainly for the relative property and the zero parameter cost."
+  }
+ ]
+}

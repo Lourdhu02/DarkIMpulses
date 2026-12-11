@@ -1,0 +1,447 @@
+{
+  "track": "ai",
+  "phase": "Phase 2 · Deep learning core",
+  "order": 11,
+  "title": "MLPs, initialisation and backprop by hand",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p2-mlp-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A network stacks 20 `Linear` layers with no activation function between them. What can it represent?",
+      "options": [
+        "Only affine functions of the input: the composition of affine maps is one affine map",
+        "Any continuous function, given enough width",
+        "Any piecewise-linear function with up to 20 pieces",
+        "Polynomials of degree up to 20"
+      ],
+      "answer": 0,
+      "explain": "W₂(W₁x + b₁) + b₂ = (W₂W₁)x + (W₂b₁ + b₂): the stack collapses to a single affine layer, so it cannot even represent XOR. Depth adds expressive power only through the non-linearities between the layers."
+    },
+    {
+      "id": "ai-p2-mlp-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many learnable scalars does an MLP with layer sizes `[784, 128, 10]` have (two `Linear` layers, both with bias)?",
+      "match": "number",
+      "accept": [
+        101770
+      ],
+      "tol": 0,
+      "explain": "Layer 1: 784·128 weights + 128 biases = 100 480. Layer 2: 128·10 + 10 = 1 290. Total 101 770. Each layer contributes in·out + out."
+    },
+    {
+      "id": "ai-p2-mlp-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Xavier (Glorot) uniform initialisation with gain 1 for a layer with fan_in = 256 and fan_out = 512 samples weights from U(−a, a). What is `a`? Give 4 decimals.",
+      "match": "number",
+      "accept": [
+        0.08838834764831845
+      ],
+      "tol": 5e-05,
+      "explain": "a = gain · sqrt(6 / (fan_in + fan_out)) = sqrt(6 / 768) ≈ 0.0884. A uniform on (−a, a) has variance a²/3 = 2 / (fan_in + fan_out), the compromise between keeping forward variance (1/fan_in) and backward variance (1/fan_out) constant."
+    },
+    {
+      "id": "ai-p2-mlp-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "He (Kaiming) normal initialisation for a ReLU layer, mode `fan_in`, with fan_in = 800. What is the standard deviation of the weights?",
+      "match": "number",
+      "accept": [
+        0.05
+      ],
+      "tol": 1e-06,
+      "explain": "std = gain / sqrt(fan_in) with gain sqrt(2) for ReLU: sqrt(2 / 800) = 0.05. The 2 compensates for ReLU zeroing half of its inputs."
+    },
+    {
+      "id": "ai-p2-mlp-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does He initialisation use variance 2 / fan_in for ReLU layers where Xavier would use roughly 1 / fan_in?",
+      "options": [
+        "ReLU zeroes the negative half of a symmetric pre-activation, halving E[h²]; doubling the weight variance keeps the pre-activation variance constant from layer to layer",
+        "ReLU's derivative is 2 on the positive side, so the backward signal must be halved",
+        "ReLU outputs have mean zero, so the variance must be doubled to compensate for the lost mean",
+        "The factor 2 makes the weights large enough to avoid dead units, at the price of exploding activations"
+      ],
+      "answer": 0,
+      "explain": "For z = Σ wᵢhᵢ with independent zero-mean weights, Var(z) = fan_in · Var(w) · E[h²]. With h = relu(z_prev) and z_prev symmetric, E[h²] = Var(z_prev)/2. Setting Var(w) = 2/fan_in makes Var(z) = Var(z_prev). Note it is E[h²], not Var(h), that enters, because ReLU outputs do not have zero mean."
+    },
+    {
+      "id": "ai-p2-mlp-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Every weight and bias of a one-hidden-layer MLP is initialised to the same constant 0.5, and it is trained with plain SGD. What happens to the hidden units?",
+      "options": [
+        "They stay identical forever: every hidden unit computes the same value and receives the same gradient, so the layer acts like a single unit",
+        "They diverge after the first step because the loss gradient differs per unit",
+        "Training fails at step 0 with a zero gradient everywhere",
+        "They become identical only if the activation is ReLU; tanh breaks the symmetry"
+      ],
+      "answer": 0,
+      "explain": "With identical incoming weights every hidden unit has the same activation; with identical outgoing weights each receives the same upstream gradient, so their updates are equal and the symmetry is never broken. Random initialisation exists to break this symmetry; the biases can safely start at zero once the weights are random."
+    },
+    {
+      "id": "ai-p2-mlp-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A one-hidden-layer tanh MLP with softmax cross-entropy has **all** weights and biases initialised to exactly 0 (W1, b1, W2, b2). After any number of plain SGD steps, which parameters have changed?",
+      "options": [
+        "Only b2",
+        "b1 and b2",
+        "W2 and b2",
+        "All of them, but every hidden unit stays identical"
+      ],
+      "answer": 0,
+      "explain": "h = tanh(0) = 0, so dW2 = dz2 hᵀ = 0. The gradient reaching the hidden layer is W2ᵀ dz2 = 0 because W2 = 0, so dW1 = db1 = 0. Only b2 receives a gradient (dz2 = p − y). Since W1 and b1 never move, h stays 0 and W2 never gets a gradient either: the model can learn only the class prior."
+    },
+    {
+      "id": "ai-p2-mlp-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "The inputs to a linear layer are 100 independent N(0, 1) values and its weights are independent N(0, 1) (no scaling). What is the standard deviation of one pre-activation (bias 0)?",
+      "match": "number",
+      "accept": [
+        10.0
+      ],
+      "tol": 1e-06,
+      "explain": "Var(Σ wᵢxᵢ) = 100 · Var(w) · E[x²] = 100, so the standard deviation is 10. With tanh after it, almost every unit is saturated at ±1, where the derivative is near 0. Scaling the weights by 1/sqrt(fan_in) brings it back to 1."
+    },
+    {
+      "id": "ai-p2-mlp-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A layer computes `Z = X @ W.T + b` with `X` of shape (N, D), `W` of shape (H, D) and `b` of shape (H,). Backprop provides `dZ` of shape (N, H). Which set of gradients is right?",
+      "options": [
+        "dW = dZ.T @ X (H, D); db = dZ.sum(axis=0) (H,); dX = dZ @ W (N, D)",
+        "dW = X.T @ dZ (D, H); db = dZ.mean(axis=0) (H,); dX = dZ @ W.T (N, D)",
+        "dW = dZ.T @ X (H, D); db = dZ.sum(axis=1) (N,); dX = dZ @ W (N, D)",
+        "dW = dZ @ X.T (N, N); db = dZ.sum(axis=0) (H,); dX = W @ dZ (H, H)"
+      ],
+      "answer": 0,
+      "explain": "Every gradient has the shape of its variable, which fixes the products: dW must be (H, D), so dZᵀX. The bias is broadcast over the batch, so its gradient sums over axis 0 (a mean would be wrong unless the loss itself is a mean, which is already inside dZ). dX = dZ W has shape (N, D)."
+    },
+    {
+      "id": "ai-p2-mlp-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A tiny ReLU network: `x = [1, 2]`, `W1 = [[1, -1], [0.5, 0.5]]`, `b1 = [0, 0]`, `h = relu(W1 @ x + b1)`, `y = w2 · h + b2` with `w2 = [2, -1]`, `b2 = 0.5`. The loss is `L = 0.5 · (y − 1)²`. What is ∂L/∂W1[1][0] (row 1, column 0)?",
+      "match": "number",
+      "accept": [
+        2.0
+      ],
+      "tol": 1e-09,
+      "explain": "z1 = (−1, 1.5), h = (0, 1.5), y = 0·2 − 1.5 + 0.5 = −1, ∂L/∂y = y − 1 = −2. For unit 1: ∂L/∂z1[1] = −2 · w2[1] · relu'(1.5) = −2 · −1 · 1 = 2, and ∂L/∂W1[1][0] = 2 · x[0] = 2. Unit 0 has z < 0, so its whole row of W1 gets gradient 0 for this example."
+    },
+    {
+      "id": "ai-p2-mlp-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A 10-layer tanh MLP of width 512 is initialised with N(0, 1) weights. Training barely moves the loss. What does the first layer's gradient look like, and why?",
+      "options": [
+        "Tiny: pre-activations have std around sqrt(512) ≈ 23, tanh saturates at ±1 where 1 − tanh² ≈ 0, and those near-zero factors multiply through the layers",
+        "Huge: N(0, 1) weights make every layer's Jacobian norm about 23, so the gradient explodes",
+        "Normal-sized, but the loss is flat because tanh has zero mean",
+        "Exactly zero, because tanh(z) = ±1 makes the forward pass constant"
+      ],
+      "answer": 0,
+      "explain": "Backprop multiplies each upstream gradient by diag(1 − h²) Wᵀ. Saturated units make the diagonal near zero, which beats the large weights, so the signal dies on the way back. Inspecting the histogram of activations (piled at ±1) shows it immediately. Xavier initialisation, std 1/sqrt(512), fixes it."
+    },
+    {
+      "id": "ai-p2-mlp-12",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `mlp_forward(x, W1, b1, W2, b2, activation=\"tanh\")` for one example on plain lists: `x` has length D, `W1` is H rows of length D, `b1` length H, `W2` is C rows of length H, `b2` length C. Compute `h = act(W1 x + b1)` and return the logits `W2 h + b2` as a list. `activation` is `\"tanh\"` or `\"relu\"`; anything else raises `ValueError`.",
+      "starter": "def mlp_forward(x, W1, b1, W2, b2, activation=\"tanh\"):\n    pass\n",
+      "solution": "import math\n\ndef mlp_forward(x, W1, b1, W2, b2, activation=\"tanh\"):\n    if activation == \"tanh\":\n        act = math.tanh\n    elif activation == \"relu\":\n        act = lambda z: z if z > 0 else 0.0\n    else:\n        raise ValueError(activation)\n    h = [act(sum(w * xi for w, xi in zip(row, x)) + b) for row, b in zip(W1, b1)]\n    return [sum(w * hi for w, hi in zip(row, h)) + b for row, b in zip(W2, b2)]\n",
+      "setup": "W1 = [[0.5, -1.0], [2.0, 0.25], [-0.5, 0.5]]\nb1 = [0.1, -0.2, 0.0]\nW2 = [[1.0, -1.0, 0.5], [0.0, 2.0, -3.0]]\nb2 = [0.0, 0.5]\n\ndef _raises():\n    try:\n        mlp_forward([1.0, 1.0], W1, b1, W2, b2, \"gelu\")\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "mlp_forward([1.0, 2.0], W1, b1, W2, b2)",
+          "expected": [
+            -1.634389465838449,
+            1.0738413207523536
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mlp_forward([1.0, 2.0], W1, b1, W2, b2, activation='relu')",
+          "expected": [
+            -2.05,
+            3.5999999999999996
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mlp_forward([0.0, 0.0], W1, b1, W2, b2, activation='relu')",
+          "expected": [
+            0.1,
+            0.5
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mlp_forward([-3.0, 1.0], W1, b1, W2, b2)",
+          "expected": [
+            0.498325351626832,
+            -4.392055578792658
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mlp_forward([1.0], [[2.0]], [0.0], [[1.0], [-1.0], [0.5]], [0.0, 0.0, 0.0], 'relu')",
+          "expected": [
+            2.0,
+            -2.0,
+            1.0
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "_raises()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Each layer is a list of dot products, one per output row, plus the bias. The tests include a ReLU case where some units are negative before the activation and a non-square layer (1 input, 1 hidden, 3 outputs) that catches swapped indices."
+    },
+    {
+      "id": "ai-p2-mlp-13",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `mlp_loss_grads(x, t, W1, b1, W2, b2)` for one example: `h = tanh(W1 x + b1)`, `z = W2 h + b2`, loss = softmax cross-entropy of `z` with integer target `t` (natural log). Return `(loss, dW1, db1, dW2, db2)` with each gradient shaped like its parameter (lists of rows for matrices). Compute every gradient by hand. It must stay finite for logits of magnitude 1000.",
+      "starter": "def mlp_loss_grads(x, t, W1, b1, W2, b2):\n    pass\n",
+      "solution": "import math\n\ndef mlp_loss_grads(x, t, W1, b1, W2, b2):\n    z1 = [sum(w * xi for w, xi in zip(row, x)) + b for row, b in zip(W1, b1)]\n    h = [math.tanh(z) for z in z1]\n    z2 = [sum(w * hi for w, hi in zip(row, h)) + b for row, b in zip(W2, b2)]\n    m = max(z2)\n    e = [math.exp(z - m) for z in z2]\n    s = sum(e)\n    loss = m + math.log(s) - z2[t]\n    dz2 = [v / s - (1.0 if i == t else 0.0) for i, v in enumerate(e)]\n    dW2 = [[g * hi for hi in h] for g in dz2]\n    db2 = list(dz2)\n    dh = [sum(W2[i][j] * dz2[i] for i in range(len(dz2))) for j in range(len(h))]\n    dz1 = [g * (1.0 - hi * hi) for g, hi in zip(dh, h)]\n    dW1 = [[g * xi for xi in x] for g in dz1]\n    db1 = list(dz1)\n    return loss, dW1, db1, dW2, db2\n",
+      "setup": "A = ([[0.5, -1.0], [2.0, 0.25], [-0.5, 0.5]], [0.1, -0.2, 0.0],\n     [[1.0, -1.0, 0.5], [0.0, 2.0, -3.0]], [0.0, 0.5])\nB = ([[0.2, -0.4, 0.1], [0.3, 0.3, -0.6]], [0.0, 0.1],\n     [[1.0, 0.0], [-1.0, 2.0], [0.5, -0.5]], [0.0, 0.0, 0.2])\nBIG = ([[3.0, 0.0], [0.0, 3.0]], [0.0, 0.0],\n       [[500.0, 500.0], [-500.0, -500.0]], [0.0, 0.0])\n",
+      "tests": [
+        {
+          "expr": "mlp_loss_grads([0.5, -1.0], 1, *A)",
+          "expected": [
+            0.034465009855682904,
+            [
+              [
+                0.003998109590739182,
+                -0.007996219181478364
+              ],
+              [
+                -0.03808613895880753,
+                0.07617227791761506
+              ],
+              [
+                0.03536933434140191,
+                -0.07073866868280382
+              ]
+            ],
+            [
+              0.007996219181478364,
+              -0.07617227791761506,
+              0.07073866868280382
+            ],
+            [
+              [
+                0.029611051555902407,
+                0.016956551715709745,
+                -0.021517484843864815
+              ],
+              [
+                -0.029611051555902313,
+                -0.016956551715709693,
+                0.02151748484386475
+              ]
+            ],
+            [
+              0.033877856151676926,
+              -0.03387785615167682
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mlp_loss_grads([1.0, 2.0], 0, *A)",
+          "expected": [
+            2.77275802209069,
+            [
+              [
+                -0.2026452173040369,
+                -0.4052904346080738
+              ],
+              [
+                0.1108448403958435,
+                0.221689680791687
+              ],
+              [
+                -2.5805607469037226,
+                -5.161121493807445
+              ]
+            ],
+            [
+              -0.2026452173040369,
+              0.1108448403958435,
+              -2.5805607469037226
+            ],
+            [
+              [
+                0.8300265375155329,
+                -0.9188507412575907,
+                -0.4332397242902277
+              ],
+              [
+                -0.830026537515533,
+                0.9188507412575908,
+                0.4332397242902278
+              ]
+            ],
+            [
+              -0.9375105803450311,
+              0.9375105803450312
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mlp_loss_grads([0.3, -0.7, 1.1], 2, *B)",
+          "expected": [
+            0.6158637372635785,
+            [
+              [
+                0.030295518922980907,
+                -0.07068954415362212,
+                0.11108356938426334
+              ],
+              [
+                0.06572036574902396,
+                -0.1533475200810559,
+                0.2409746744130879
+              ]
+            ],
+            [
+              0.10098506307660303,
+              0.21906788583007988
+            ],
+            [
+              [
+                0.17141577343763745,
+                -0.24033181735335848
+              ],
+              [
+                0.02258430571426978,
+                -0.031664106092015795
+              ],
+              [
+                -0.19400007915190726,
+                0.2719959234453743
+              ]
+            ],
+            [
+              0.4062957516006948,
+              0.05353012316510874,
+              -0.4598258747658036
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mlp_loss_grads([1.0, 1.0], 1, *BIG)",
+          "expected": [
+            1990.109507373461,
+            [
+              [
+                9.866037165440211,
+                9.866037165440211
+              ],
+              [
+                9.866037165440211,
+                9.866037165440211
+              ]
+            ],
+            [
+              9.866037165440211,
+              9.866037165440211
+            ],
+            [
+              [
+                0.9950547536867305,
+                0.9950547536867305
+              ],
+              [
+                -0.9950547536867305,
+                -0.9950547536867305
+              ]
+            ],
+            [
+              1.0,
+              -1.0
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "mlp_loss_grads([0.0, 0.0], 0, *A)[0]",
+          "expected": 0.6018412877517626,
+          "tol": 1e-09
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Backward runs the forward in reverse: dz = p − onehot(t); dW2 = dz hᵀ, db2 = dz; dh = W2ᵀ dz; through tanh dz1 = dh ⊙ (1 − h²) using the cached output h; dW1 = dz1 xᵀ, db1 = dz1. The loss is computed as max + log Σ exp(z − max) − z[t] so the test with logits near ±1000 neither overflows nor takes log(0). These values agree with autograd in float64."
+    },
+    {
+      "id": "ai-p2-mlp-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Xavier (Glorot) **normal** initialisation with gain 1 for fan_in = 300 and fan_out = 100. What is the standard deviation? Give 4 decimals.",
+      "match": "number",
+      "accept": [
+        0.07071067811865475
+      ],
+      "tol": 5e-05,
+      "explain": "std = gain · sqrt(2 / (fan_in + fan_out)) = sqrt(2 / 400) ≈ 0.0707. The uniform and normal variants have the same variance; only the shape of the distribution differs."
+    },
+    {
+      "id": "ai-p2-mlp-15",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does the universal approximation theorem for one-hidden-layer networks guarantee?",
+      "options": [
+        "That some finite width can approximate any continuous function on a compact set to any accuracy; it says nothing about how wide, or whether gradient descent will find those weights",
+        "That gradient descent from a random initialisation converges to the best approximation",
+        "That a hidden layer as wide as the input dimension suffices for any continuous function",
+        "That deeper networks need exponentially fewer units than shallow ones for every function"
+      ],
+      "answer": 0,
+      "explain": "It is an existence result. The width needed can be enormous, and trainability and generalisation are separate questions. Depth-efficiency results exist for particular function families, not as part of this theorem."
+    },
+    {
+      "id": "ai-p2-mlp-16",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "PyTorch documents that `nn.Linear(in_features, out_features)` initialises its weight from U(−√k, √k) with k = 1 / in_features. What is √k for `nn.Linear(256, 64)`?",
+      "match": "number",
+      "accept": [
+        0.0625
+      ],
+      "tol": 1e-09,
+      "explain": "√(1/256) = 1/16 = 0.0625. That uniform has variance 1/(3 · fan_in), a third of the He variance for ReLU, so very deep ReLU stacks with the default initialisation shrink their activations layer by layer."
+    },
+    {
+      "id": "ai-p2-mlp-17",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "For a one-hidden-layer MLP on a batch, `H = tanh(X W1ᵀ + b1)`, `Z = H W2ᵀ + b2`, loss = mean softmax cross-entropy over N examples, derive the gradients with respect to Z, W2, b2, H, the hidden pre-activation, W1 and b1, giving the shape of each and saying which forward values must be cached.",
+      "model_answer": "Let X be (N, D), W1 (H, D), W2 (C, H), Y the one-hot targets (N, C) and P = softmax(Z) row-wise. For the mean cross-entropy, dZ = (P − Y) / N, shape (N, C): the softmax Jacobian and the derivative of −log combine into this simple form, and the 1/N comes from the mean. Since Z = H W2ᵀ + b2: dW2 = dZᵀ H, shape (C, H); db2 = sum of dZ over the batch axis, shape (C,); dH = dZ W2, shape (N, H). The hidden pre-activation A = X W1ᵀ + b1 goes through tanh elementwise, whose derivative is 1 − tanh² = 1 − H², so dA = dH ⊙ (1 − H²), shape (N, H). Then dW1 = dAᵀ X, shape (H, D), and db1 = dA summed over axis 0, shape (H,). If needed, dX = dA W1, shape (N, D). The backward pass needs the cached input X, the hidden output H (to get both dW2 and the tanh derivative without recomputing tanh) and the probabilities P. Every gradient has the shape of its variable, which is the quickest check on transposes. The result can be confirmed with finite differences in float64 on a tiny instance.",
+      "rubric": [
+        "dZ = (P − Y) / N, with the 1/N from the mean and no separate softmax Jacobian left over",
+        "dW2 = dZᵀ H (C, H) and db2 = column sums of dZ (C,)",
+        "dH = dZ W2 (N, H), then dA = dH ⊙ (1 − H²) using the cached output of tanh",
+        "dW1 = dAᵀ X (H, D) and db1 = column sums of dA (H,)",
+        "Names the cached values (X, H, P) and uses shapes or a gradient check to verify"
+      ],
+      "explain": "Backprop through an MLP is three rules applied in reverse: affine layers give an outer-product weight gradient and a transposed-matrix input gradient, elementwise activations multiply by their derivative, and softmax with cross-entropy collapses to P − Y."
+    }
+  ]
+}

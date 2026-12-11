@@ -1,0 +1,347 @@
+{
+ "track": "ai",
+ "phase": "Phase 7 · Frontier electives",
+ "order": 52,
+ "title": "Efficient architectures and reasoning",
+ "est_hours": 12,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p7-eff-01",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `route(logits, k)` for one token: softmax over expert logits, choose the top-k experts (ties to the lower index), renormalise their probabilities to sum to 1, and return `[[expert, gate], ...]` sorted by expert index.",
+   "starter": "def route(logits, k):\n    pass\n",
+   "solution": "import math\n\n\ndef route(logits, k):\n    m = max(logits)\n    e = [math.exp(x - m) for x in logits]\n    s = sum(e)\n    p = [x / s for x in e]\n    idx = sorted(range(len(p)), key=lambda i: (-p[i], i))[:k]\n    tot = sum(p[i] for i in idx)\n    return [[i, p[i] / tot] for i in sorted(idx)]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "route([1.0, 2.0, 3.0], 1)",
+     "expected": [
+      [
+       2,
+       1.0
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "route([1.0, 2.0, 3.0], 2)",
+     "expected": [
+      [
+       1,
+       0.26894142136999516
+      ],
+      [
+       2,
+       0.7310585786300048
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "route([0.0, 0.0, 0.0, 0.0], 2)",
+     "expected": [
+      [
+       0,
+       0.5
+      ],
+      [
+       1,
+       0.5
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "route([5.0, -1.0, 5.0, 0.0], 2)",
+     "expected": [
+      [
+       0,
+       0.5
+      ],
+      [
+       2,
+       0.5
+      ]
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "route([1000.0, 0.0], 2)",
+     "expected": [
+      [
+       0,
+       1.0
+      ],
+      [
+       1,
+       0.0
+      ]
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "With k = 1 the gate is always 1 after renormalisation, as in Switch; Switch actually multiplies by the unnormalised router probability so the router still gets a gradient. Renormalising over the chosen k is the common top-2 convention."
+  },
+  {
+   "id": "ai-p7-eff-02",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `switch_aux(probs, assign, n)`: the Switch Transformer load-balancing loss without its coefficient, n · Σ_i f_i P_i, where f_i is the fraction of tokens dispatched to expert i (`assign[t]` is the chosen expert of token t) and P_i is the mean router probability for expert i (`probs[t]` is token t's probability list).",
+   "starter": "def switch_aux(probs, assign, n):\n    pass\n",
+   "solution": "def switch_aux(probs, assign, n):\n    T = len(assign)\n    f = [sum(1 for a in assign if a == i) / T for i in range(n)]\n    P = [sum(p[i] for p in probs) / T for i in range(n)]\n    return n * sum(fi * pi for fi, pi in zip(f, P))\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "switch_aux([[0.5, 0.5], [0.5, 0.5]], [0, 1], 2)",
+     "expected": 1.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "switch_aux([[0.9, 0.1], [0.8, 0.2]], [0, 0], 2)",
+     "expected": 1.7000000000000002,
+     "tol": 1e-09
+    },
+    {
+     "expr": "switch_aux([[0.25] * 4] * 4, [0, 1, 2, 3], 4)",
+     "expected": 1.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "switch_aux([[0.6, 0.4], [0.3, 0.7]], [0, 1], 2)",
+     "expected": 1.0,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Under perfect balance f_i = P_i = 1/n and the loss is 1; collapse onto one expert drives it towards n. f is not differentiable, so the gradient flows through P (Fedus et al. 2021)."
+  },
+  {
+   "id": "ai-p7-eff-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Switch-style routing: 4,096 tokens per batch, 64 experts, capacity factor 1.25. How many tokens can each expert take?",
+   "match": "number",
+   "accept": [
+    80
+   ],
+   "tol": 0,
+   "explain": "Capacity = tokens per expert under perfect balance x capacity factor = 64 x 1.25 = 80. Tokens beyond capacity are dropped by that layer and carried on by the residual connection."
+  },
+  {
+   "id": "ai-p7-eff-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A sparse MoE model has many more total parameters than active parameters per token. Which statement is right?",
+   "options": [
+    "FLOPs and memory both scale with total parameters",
+    "FLOPs per token scale with active parameters, while memory to hold the weights scales with total parameters",
+    "Both scale with active parameters only",
+    "Memory scales with active parameters"
+   ],
+   "answer": 1,
+   "explain": "That is the MoE bargain: capacity of a large model at the compute of a small one, paid for in memory and communication (experts spread across GPUs need all-to-all routing)."
+  },
+  {
+   "id": "ai-p7-eff-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The DeepSeek-V3 report (2024) describes a model with how many total and activated parameters, and how does it balance expert load?",
+   "options": [
+    "67B total, 7B active; a large auxiliary loss",
+    "671B total, 37B activated per token; an auxiliary-loss-free strategy that adds a per-expert bias to routing scores, adjusted to steer load",
+    "175B dense",
+    "1T total, 100B active; random routing"
+   ],
+   "answer": 1,
+   "explain": "Auxiliary losses balance load but hurt quality when strong. The bias only affects which experts are selected, not the gating weights; a very small sequence-wise auxiliary loss is kept as a safeguard."
+  },
+  {
+   "id": "ai-p7-eff-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What makes Mamba's state-space layer 'selective' (Gu and Dao 2023)?",
+   "options": [
+    "It selects which layers to skip",
+    "The SSM parameters Δ, B and C are functions of the input, so the recurrence can choose what to store or forget per token",
+    "It selects the top-k tokens to attend to",
+    "It uses a learned sparse mask"
+   ],
+   "answer": 1,
+   "explain": "Earlier SSMs were time-invariant, which allowed convolution-based training but could not do content-based selection. Input dependence breaks the convolution, so Mamba uses a hardware-aware parallel scan."
+  },
+  {
+   "id": "ai-p7-eff-07",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `ssm_scan(a, b, c, x)` for a scalar selective SSM: h_0 = 0, h_t = a_t h_{t-1} + b_t x_t, y_t = c_t h_t. All inputs are lists of equal length; return the list of y.",
+   "starter": "def ssm_scan(a, b, c, x):\n    pass\n",
+   "solution": "def ssm_scan(a, b, c, x):\n    h = 0.0\n    out = []\n    for at, bt, ct, xt in zip(a, b, c, x):\n        h = at * h + bt * xt\n        out.append(ct * h)\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "ssm_scan([0.5, 0.5, 0.5], [1.0, 1.0, 1.0], [1.0, 1.0, 1.0], [1.0, 0.0, 0.0])",
+     "expected": [
+      1.0,
+      0.5,
+      0.25
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "ssm_scan([1.0, 0.0, 1.0], [1.0, 1.0, 1.0], [1.0, 1.0, 2.0], [1.0, 2.0, 3.0])",
+     "expected": [
+      1.0,
+      2.0,
+      10.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "ssm_scan([], [], [], [])",
+     "expected": [],
+     "tol": 1e-09
+    },
+    {
+     "expr": "ssm_scan([0.9], [2.0], [0.5], [4.0])",
+     "expected": [
+      4.0
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Each step costs O(1) and the state has fixed size, so generation needs no growing cache. The second test shows selectivity: a_t = 0 wipes the state at step 2."
+  },
+  {
+   "id": "ai-p7-eff-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Compared with attention plus a KV cache, what does a recurrent SSM give up for its constant-size state?",
+   "options": [
+    "Nothing",
+    "Exact access to arbitrary earlier tokens: everything must be compressed into the state, so tasks like copying or recalling a specific earlier token are harder",
+    "Parallel training",
+    "Causal masking"
+   ],
+   "answer": 1,
+   "explain": "Attention keeps every past key and value, at memory linear in length. Hybrids that mix a few attention layers with SSM layers aim to get both."
+  },
+  {
+   "id": "ai-p7-eff-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What did Wei et al. 2022 (*Chain-of-Thought Prompting Elicits Reasoning in Large Language Models*) find about model scale?",
+   "options": [
+    "Chain-of-thought helps all model sizes equally",
+    "Chain-of-thought prompting gave gains mainly for large models (around 100B parameters); smaller models often did no better or worse",
+    "Only small models benefit",
+    "Scale did not matter"
+   ],
+   "answer": 1,
+   "explain": "They describe it as an emergent ability of scale: small models produce fluent but illogical chains."
+  },
+  {
+   "id": "ai-p7-eff-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What is self-consistency (Wang et al. 2022)?",
+   "options": [
+    "Training the model to agree with itself",
+    "Sampling several reasoning chains at nonzero temperature and taking the majority final answer",
+    "Beam search over chains",
+    "Asking the model to check its answer once"
+   ],
+   "answer": 1,
+   "explain": "Different chains make different mistakes; the correct answer is often the one most paths reach. It spends more inference compute for accuracy."
+  },
+  {
+   "id": "ai-p7-eff-11",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Five independent samples are each correct with probability 0.6, and all wrong samples give the same wrong answer. What is the probability that the majority vote is correct? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    0.68256
+   ],
+   "tol": 0.0001,
+   "explain": "P(at least 3 of 5) = 0.6826. With wrong answers spread across many values, majority voting does even better; with p below 0.5 for a single shared wrong answer it does worse."
+  },
+  {
+   "id": "ai-p7-eff-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Lightman et al. 2023 (*Let's Verify Step by Step*) compared outcome and process supervision for reward models on MATH. What did they find?",
+   "options": [
+    "Outcome supervision was better",
+    "Process-supervised reward models, trained on step-level human labels, outperformed outcome-supervised ones for selecting correct solutions",
+    "Both were equal",
+    "Neither beat majority voting"
+   ],
+   "answer": 1,
+   "explain": "Step-level feedback points to where a solution goes wrong. They released the step-label dataset PRM800K."
+  },
+  {
+   "id": "ai-p7-eff-13",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Best-of-N sampling with a learned reward model improves quality up to some N and then gets worse as N grows. Why?",
+   "options": [
+    "More samples always help",
+    "Larger N searches harder for outputs the reward model overrates, so its errors get selected (over-optimisation of a proxy)",
+    "Sampling becomes deterministic",
+    "The reward model is retrained"
+   ],
+   "answer": 1,
+   "explain": "Best-of-N is optimisation against the reward model; like RL it exploits its mistakes. A verifier that checks the answer exactly does not degrade this way."
+  },
+  {
+   "id": "ai-p7-eff-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does self-attention become the bottleneck for very long contexts, and what do sliding-window attention layers trade away?",
+   "options": [
+    "Attention cost is linear; nothing is traded",
+    "Attention compute grows quadratically and the KV cache linearly with length; a sliding window caps both per layer but a token can only see far back through several stacked layers",
+    "Windows remove the need for positions",
+    "Windows make attention exact"
+   ],
+   "answer": 1,
+   "explain": "With window w and L layers, information can travel at most about L x w tokens. Many models interleave windowed and full-attention layers."
+  },
+  {
+   "id": "ai-p7-eff-15",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Test-time compute scaling refers to which idea?",
+   "options": [
+    "Training longer",
+    "Spending more inference compute per problem (longer reasoning chains, more samples, search with a verifier) to raise accuracy, as an alternative or complement to a larger model",
+    "Running on more GPUs for lower latency",
+    "Quantising at test time"
+   ],
+   "answer": 1,
+   "explain": "Reasoning models trained with RL learn to use long chains; sampling and verification add further gains. The cost is latency and tokens per answer."
+  },
+  {
+   "id": "ai-p7-eff-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A team wants better maths accuracy at a fixed serving budget. Compare three options: a larger dense model, a mixture-of-experts model with similar active parameters, and spending more test-time compute on the current model.",
+   "model_answer": "A larger dense model raises quality on everything but costs more FLOPs and memory per token, so fewer requests fit in the budget. An MoE model with similar active parameters keeps FLOPs per token roughly fixed while adding capacity; its costs are memory for all experts (often needing more GPUs), all-to-all communication, and load-balancing engineering; it helps knowledge-heavy tasks more clearly than it guarantees reasoning gains. More test-time compute (longer chain-of-thought, self-consistency voting, best-of-N with a verifier) needs no new model and targets exactly the hard maths problems, but multiplies tokens per answer and latency; gains saturate and, with a learned reward model, can reverse from over-optimisation, while an exact answer checker is safer. The choice depends on the traffic mix: if maths is a small share, spend adaptive test-time compute only on hard maths queries; if latency is strict, a stronger model is better. Measure accuracy versus cost per query on a held-out maths set for each option before deciding.",
+   "rubric": [
+    "Dense: quality gains with higher per-token FLOPs and memory",
+    "MoE: capacity at fixed active FLOPs, paid in memory, communication and balancing",
+    "Test-time compute: no new model, targeted gains, more tokens and latency, saturation and proxy over-optimisation",
+    "Decision depends on traffic mix and latency constraints; adaptive compute",
+    "Compare options on accuracy per unit cost on a held-out set"
+   ],
+   "explain": "These are three different places to spend compute; the answer is an accuracy-per-dollar measurement, not a preference."
+  }
+ ]
+}

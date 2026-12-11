@@ -1,0 +1,392 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 21,
+ "title": "Advanced graphs: Dijkstra, MST, Bellman-Ford",
+ "est_hours": 10.5,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-ag-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A delivery app stores a road map as a directed graph. Every road has a travel time that is zero or positive. You need the fastest time from one depot to every other junction. Which algorithm fits best?",
+   "options": [
+    "Dijkstra's algorithm with a min-heap",
+    "Plain BFS, counting edges",
+    "Kruskal's algorithm",
+    "Topological sort followed by one pass over the edges"
+   ],
+   "answer": 0,
+   "explain": "Single source, weighted, no negative weights: that is exactly Dijkstra's case. BFS ignores weights, Kruskal builds a spanning tree (not shortest paths), and a topological order only exists when the graph has no cycles, which a road map usually has."
+  },
+  {
+   "id": "dsa-ag-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Give the time complexity of Dijkstra's algorithm with a binary heap and an adjacency list. Use `V` for vertices and `E` for edges, in the form `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*\\(?\\s*(e|v\\s*\\+\\s*e|e\\s*\\+\\s*v)\\s*\\)?\\s*[*·x×]?\\s*log\\s*\\(?\\s*[ve]\\s*\\)?\\s*\\)"
+   ],
+   "explain": "Each edge can push one entry on the heap, so there are at most E pushes and pops, each O(log E) = O(log V). Total O(E log V), often written O((V + E) log V)."
+  },
+  {
+   "id": "dsa-ag-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Give the time complexity of Bellman-Ford on a graph with `V` vertices and `E` edges, in the form `O(...)`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*(v\\s*[*·x×]?\\s*e|e\\s*[*·x×]?\\s*v)\\s*\\)",
+    "O\\(\\s*\\|v\\|\\s*[*·x×]?\\s*\\|e\\|\\s*\\)"
+   ],
+   "explain": "It relaxes every edge in each of V - 1 rounds: (V - 1) * E relaxations, which is O(V * E)."
+  },
+  {
+   "id": "dsa-ag-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This function should return shortest distances from `src` in a graph with non-negative weights. What is wrong with it?\n\n```python\ndef dijkstra(adj, src):\n    dist = {src: 0}\n    seen = {src}\n    heap = [(0, src)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        for v, w in adj[u]:\n            if v not in seen:\n                seen.add(v)\n                dist[v] = d + w\n                heapq.heappush(heap, (d + w, v))\n    return dist\n```",
+   "options": [
+    "A vertex is fixed the first time it is discovered, so a cheaper path found later is ignored",
+    "The heap must hold `(vertex, distance)` pairs, not `(distance, vertex)`",
+    "It never terminates on a graph that has a cycle",
+    "It should pop the largest distance first"
+   ],
+   "answer": 0,
+   "explain": "A distance is only final when the vertex is popped from the heap, not when it is first pushed. With edges A->B (10), A->C (1), C->B (1) this code records B = 10 on discovery and then refuses to improve it to 2. The fix: update `dist[v]` whenever `d + w` is smaller, and skip stale heap entries on pop."
+  },
+  {
+   "id": "dsa-ag-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A directed graph has edges `A->B` (weight 2), `A->C` (weight 5) and `C->B` (weight -4). You run a standard Dijkstra from `A` that never revisits a popped vertex. What does it report for `B`, and what is the true shortest distance?",
+   "options": [
+    "It reports 2; the true distance is 1",
+    "It reports 1; the true distance is 1",
+    "It reports 5; the true distance is 1",
+    "It loops forever because of the negative edge"
+   ],
+   "answer": 0,
+   "explain": "B is popped first with distance 2 and treated as final. Later C is popped with 5, and 5 + (-4) = 1 would be better, but B is already closed. Dijkstra's guarantee depends on weights being non-negative; with negative edges use Bellman-Ford."
+  },
+  {
+   "id": "dsa-ag-06",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A currency desk lists conversions as directed edges `(a, b, w)` between currencies `0..n-1`, where `w` is a (possibly negative) fee in log units. A loop whose fees sum to less than zero is a money machine.\n\nWrite `has_money_loop(n, edges)` returning `True` if the graph contains any cycle with negative total weight, anywhere in the graph, else `False`. A self-loop with negative weight counts.",
+   "starter": "def has_money_loop(n, edges):\n    pass\n",
+   "solution": "def has_money_loop(n, edges):\n    dist = [0] * n\n    for _ in range(n):\n        changed = False\n        for a, b, w in edges:\n            if dist[a] + w < dist[b]:\n                dist[b] = dist[a] + w\n                changed = True\n        if not changed:\n            return False\n    return True\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "has_money_loop(3, [(0, 1, 1), (1, 2, -1), (2, 0, -1)])",
+     "expected": true
+    },
+    {
+     "expr": "has_money_loop(3, [(0, 1, 1), (1, 2, -1), (2, 0, 0)])",
+     "expected": false
+    },
+    {
+     "expr": "has_money_loop(1, [])",
+     "expected": false
+    },
+    {
+     "expr": "has_money_loop(2, [(0, 0, -1)])",
+     "expected": true
+    },
+    {
+     "expr": "has_money_loop(4, [(0, 1, 5), (2, 3, 1), (3, 2, -2)])",
+     "expected": true
+    },
+    {
+     "expr": "has_money_loop(3, [(0, 1, -5), (1, 2, -5)])",
+     "expected": false
+    },
+    {
+     "expr": "has_money_loop(4, [(0, 1, -1), (1, 2, -1), (2, 3, -1), (3, 1, 3)])",
+     "expected": false
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Bellman-Ford with every distance starting at 0, which acts like a virtual source connected to all vertices, so cycles in any part of the graph are found. Without a negative cycle the values settle within n - 1 rounds; a change in round n proves a cycle."
+  },
+  {
+   "id": "dsa-ag-11",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Towns `0..n-1` are joined by two-way toll roads `(a, b, toll)`. A nervous driver does not care about the total: she wants the route from `a` to `b` whose **most expensive single toll** is as small as possible.\n\nWrite `worst_toll(n, roads, a, b)` returning that smallest possible largest toll, `0` if `a == b`, or `-1` if `b` cannot be reached. `n` and `len(roads)` can be 40 000.",
+   "starter": "def worst_toll(n, roads, a, b):\n    pass\n",
+   "solution": "def worst_toll(n, roads, a, b):\n    if a == b:\n        return 0\n    parent = list(range(n))\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    for u, v, t in sorted(roads, key=lambda r: r[2]):\n        parent[find(u)] = find(v)\n        if find(a) == find(b):\n            return t\n    return -1\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "worst_toll(4, [(0, 1, 4), (1, 3, 6), (0, 2, 5), (2, 3, 5)], 0, 3)",
+     "expected": 5
+    },
+    {
+     "expr": "worst_toll(2, [(0, 1, 9)], 0, 1)",
+     "expected": 9
+    },
+    {
+     "expr": "worst_toll(3, [(0, 1, 2)], 1, 1)",
+     "expected": 0
+    },
+    {
+     "expr": "worst_toll(3, [(0, 1, 2)], 0, 2)",
+     "expected": -1
+    },
+    {
+     "expr": "worst_toll(4, [(0, 1, 1), (1, 2, 1), (2, 3, 1), (0, 3, 2)], 0, 3)",
+     "expected": 1
+    },
+    {
+     "expr": "worst_toll(3, [(0, 1, 7), (0, 1, 3), (1, 2, 3)], 2, 0)",
+     "expected": 3
+    },
+    {
+     "expr": "worst_toll(40000, [(i, i + 1, (i * 7919) % 1009 + 1) for i in range(39999)] + [(i, (i * 31 + 7) % 40000, (i * 13) % 997 + 1) for i in range(0, 40000, 3)], 0, 39999)",
+     "expected": 591
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Add roads from cheapest to most expensive with union-find; the toll of the road that first puts `a` and `b` in the same group is the answer (the Kruskal idea). A Dijkstra variant that keys the heap on the largest toll so far also works. Trying every route is exponential."
+  },
+  {
+   "id": "dsa-ag-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Bellman-Ford has run its `V - 1` rounds from a source. How do you detect a negative cycle reachable from that source?",
+   "options": [
+    "Run one more round: if any edge can still be relaxed, there is a negative cycle",
+    "Check whether any distance is below zero",
+    "Check whether the graph has any negative edge",
+    "Check whether any vertex still has distance infinity"
+   ],
+   "answer": 0,
+   "explain": "Without negative cycles every shortest path uses at most V - 1 edges, so V - 1 rounds settle everything. A further improvement means some path keeps getting cheaper with more edges, which only a negative cycle allows. Negative distances or negative edges alone are fine."
+  },
+  {
+   "id": "dsa-ag-08",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A connected undirected graph has 12 vertices and 30 edges. How many edges does any minimum spanning tree of it have?",
+   "match": "number",
+   "accept": [
+    11
+   ],
+   "explain": "A spanning tree on V vertices always has V - 1 edges, whatever the number of edges in the graph: 12 - 1 = 11."
+  },
+  {
+   "id": "dsa-ag-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "`cheapest(n, edges, src, dst, k)` should return the cheapest cost from `src` to `dst` using **at most `k` edges**. What is the bug?\n\n```python\ndef cheapest(n, edges, src, dst, k):\n    dist = [math.inf] * n\n    dist[src] = 0\n    for _ in range(k):\n        for u, v, w in edges:\n            if dist[u] + w < dist[v]:\n                dist[v] = dist[u] + w\n    return dist[dst]\n```",
+   "options": [
+    "Updates made earlier in a round are reused in the same round, so one round can extend a path by several edges",
+    "The outer loop must run `n - 1` times, not `k` times",
+    "The comparison must be `<=`, or equal-cost paths are lost",
+    "`dist[src]` must start at infinity like the others"
+   ],
+   "answer": 0,
+   "explain": "Round i is supposed to compute the best cost with at most i edges from the round i - 1 values. Writing into the same array lets `0->1` then `1->2` both apply in one round. With edges `(0,1,1), (1,2,1), (0,2,5)` and k = 1 this returns 2, but the only one-edge route costs 5. Fix: read from a copy of the previous round (`prev = dist[:]`)."
+  },
+  {
+   "id": "dsa-ag-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You must connect `n` weather stations with cables so that every station can reach every other, at minimum total cable cost. Costs are given for some pairs. Which technique is this?",
+   "options": [
+    "Minimum spanning tree (Kruskal or Prim)",
+    "Dijkstra from the first station",
+    "Bellman-Ford with a negative-cycle check",
+    "Topological sort"
+   ],
+   "answer": 0,
+   "explain": "\"Connect everything at minimum total cost\" is the MST problem. Dijkstra minimises each distance from one source, and the tree of those shortest paths can cost more in total than the MST."
+  },
+  {
+   "id": "dsa-ag-12",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain why, in Dijkstra's algorithm with non-negative edge weights, the distance of a vertex is final at the moment it is popped from the min-heap. Say where the argument breaks if a negative edge exists.",
+   "model_answer": "Let u be the vertex popped with tentative distance d, and suppose every vertex popped earlier already has its true distance. Any other path from the source to u must leave the set of popped vertices at some point, through an edge into a vertex y that is still in the heap. The tentative distance of y is at least d, because the heap gave us u as the minimum. The rest of that path from y to u has weight at least 0, since all edges are non-negative. So the whole path costs at least d, and no path beats d. By induction every popped distance is the true shortest distance. With a negative edge the step \"the rest of the path adds at least 0\" fails: a path through a farther vertex y can come back cheaper, so a popped distance may later turn out too large.",
+   "rubric": [
+    "Uses induction or an invariant: all previously popped vertices already hold true distances",
+    "Any alternative path must pass through some vertex still in the heap, whose tentative distance is at least the popped one",
+    "The remainder of that path cannot reduce the cost because every edge weight is at least zero",
+    "Concludes no other path is shorter, so the popped distance is final",
+    "States that a negative edge breaks the 'remainder adds at least zero' step"
+   ],
+   "explain": "The proof is the reason for the non-negative restriction: the heap minimum is only a lower bound for all remaining paths when extending a path can never make it cheaper."
+  },
+  {
+   "id": "dsa-ag-13",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Kruskal's algorithm always adds the lightest remaining edge that joins two different components. Explain why that edge is safe, that is, why some minimum spanning tree contains it.",
+   "model_answer": "Take the lightest edge e = (u, v) that joins two different components, and let S be the component containing u. Suppose a minimum spanning tree T does not contain e. T connects u and v by some path, and that path must cross from S to outside S over some edge f. Kruskal has not yet used f and f joins two different components, so f was also a candidate, hence weight(f) >= weight(e). Remove f from T and add e: the result is still connected and has the same number of edges, so it is a spanning tree, and its weight is not larger. So a minimum spanning tree containing e exists. Repeating the argument for every chosen edge shows the final tree is minimum.",
+   "rubric": [
+    "Considers the cut between one component and the rest of the graph",
+    "Assumes an MST without the edge and finds another edge of it crossing the same cut",
+    "That crossing edge is at least as heavy as the chosen edge",
+    "Swapping the two edges keeps a spanning tree and does not increase total weight"
+   ],
+   "explain": "This is the cut property proved by an exchange argument, the same proof shape used for most greedy algorithms."
+  },
+  {
+   "id": "dsa-ag-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Junctions are numbered `0..n-1`. `roads` is a list of one-way roads `(u, v, minutes)` with `minutes >= 0`; there may be several roads between the same pair.\n\nWrite `delivery_times(n, roads, depot)` returning a list where item `i` is the fewest minutes from `depot` to junction `i`, or `-1` if it cannot be reached. `n` can be 30 000 with 60 000 roads.",
+   "starter": "def delivery_times(n, roads, depot):\n    pass\n",
+   "solution": "import heapq\n\ndef delivery_times(n, roads, depot):\n    adj = [[] for _ in range(n)]\n    for u, v, w in roads:\n        adj[u].append((v, w))\n    dist = [-1] * n\n    heap = [(0, depot)]\n    while heap:\n        d, u = heapq.heappop(heap)\n        if dist[u] != -1:\n            continue\n        dist[u] = d\n        for v, w in adj[u]:\n            if dist[v] == -1:\n                heapq.heappush(heap, (d + w, v))\n    return dist\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "delivery_times(4, [(0, 1, 4), (0, 2, 1), (2, 1, 2), (1, 3, 5)], 0)",
+     "expected": [
+      0,
+      3,
+      1,
+      8
+     ]
+    },
+    {
+     "expr": "delivery_times(3, [(0, 1, 7)], 0)",
+     "expected": [
+      0,
+      7,
+      -1
+     ]
+    },
+    {
+     "expr": "delivery_times(1, [], 0)",
+     "expected": [
+      0
+     ]
+    },
+    {
+     "expr": "delivery_times(3, [(0, 1, 2), (1, 2, 2), (0, 2, 10), (0, 2, 3)], 0)",
+     "expected": [
+      0,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "delivery_times(3, [(0, 1, 1), (1, 2, 1)], 2)",
+     "expected": [
+      -1,
+      -1,
+      0
+     ]
+    },
+    {
+     "expr": "delivery_times(3, [(0, 1, 0), (1, 2, 0)], 0)",
+     "expected": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "expr": "sum(delivery_times(30000, [(i, i + 1, 1) for i in range(29999)] + [(i, (i * 7 + 3) % 30000, 5) for i in range(30000)], 0))",
+     "expected": 1041512
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Dijkstra with a heap: a junction's time is fixed when it is first popped, and later heap entries for it are skipped. Scanning all junctions for the minimum each step would be O(V^2), too slow at this size."
+  },
+  {
+   "id": "dsa-ag-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`n >= 1` villages are numbered `0..n-1`. `links` lists possible two-way cables `(a, b, cost)`; costs may be negative (a subsidy), and the list may contain repeated pairs or a cable from a village to itself.\n\nWrite `cable_cost(n, links)` returning the smallest total cost of a set of cables that connects all villages, or `-1` if they cannot all be connected.",
+   "starter": "def cable_cost(n, links):\n    pass\n",
+   "solution": "def cable_cost(n, links):\n    parent = list(range(n))\n\n    def find(x):\n        while parent[x] != x:\n            parent[x] = parent[parent[x]]\n            x = parent[x]\n        return x\n\n    total = 0\n    used = 0\n    for a, b, c in sorted(links, key=lambda e: e[2]):\n        ra, rb = find(a), find(b)\n        if ra != rb:\n            parent[ra] = rb\n            total += c\n            used += 1\n    return total if used == n - 1 else -1\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "cable_cost(4, [(0, 1, 1), (1, 2, 2), (2, 3, 3), (0, 3, 4), (0, 2, 5)])",
+     "expected": 6
+    },
+    {
+     "expr": "cable_cost(1, [])",
+     "expected": 0
+    },
+    {
+     "expr": "cable_cost(3, [(0, 1, 5)])",
+     "expected": -1
+    },
+    {
+     "expr": "cable_cost(3, [(0, 1, 2), (0, 1, 1), (1, 2, 3), (0, 2, 3)])",
+     "expected": 4
+    },
+    {
+     "expr": "cable_cost(3, [(0, 1, -2), (1, 2, -3), (0, 2, 1)])",
+     "expected": -5
+    },
+    {
+     "expr": "cable_cost(2, [(0, 0, 1)])",
+     "expected": -1
+    },
+    {
+     "expr": "cable_cost(20000, [(i, (i + 1) % 20000, (i * 37) % 101) for i in range(20000)] + [(i, (i * 13 + 5) % 20000, (i * 17) % 89) for i in range(20000)])",
+     "expected": 474108
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Kruskal: sort the links by cost and keep each one that joins two different groups (union-find). A spanning tree needs exactly n - 1 links; fewer means the villages are not all connected."
+  },
+  {
+   "id": "dsa-ag-16",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "`flights` is a list of one-way flights `(a, b, price)` between airports `0..n-1`, with `price >= 0`.\n\nWrite `cheapest_trip(n, flights, src, dst, max_flights)` returning the lowest total price of a trip from `src` to `dst` that uses **at most `max_flights` flights**, or `-1` if there is none. A trip from an airport to itself costs 0.",
+   "starter": "def cheapest_trip(n, flights, src, dst, max_flights):\n    pass\n",
+   "solution": "def cheapest_trip(n, flights, src, dst, max_flights):\n    inf = float(\"inf\")\n    dist = [inf] * n\n    dist[src] = 0\n    for _ in range(max_flights):\n        prev = dist[:]\n        changed = False\n        for a, b, p in flights:\n            if prev[a] + p < dist[b]:\n                dist[b] = prev[a] + p\n                changed = True\n        if not changed:\n            break\n    return -1 if dist[dst] == inf else dist[dst]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "cheapest_trip(4, [(0, 1, 1), (1, 2, 1), (2, 3, 1), (0, 3, 10)], 0, 3, 1)",
+     "expected": 10
+    },
+    {
+     "expr": "cheapest_trip(4, [(0, 1, 1), (1, 2, 1), (2, 3, 1), (0, 3, 10)], 0, 3, 2)",
+     "expected": 10
+    },
+    {
+     "expr": "cheapest_trip(4, [(0, 1, 1), (1, 2, 1), (2, 3, 1), (0, 3, 10)], 0, 3, 3)",
+     "expected": 3
+    },
+    {
+     "expr": "cheapest_trip(3, [(0, 1, 1), (1, 2, 1), (0, 2, 5)], 0, 2, 1)",
+     "expected": 5
+    },
+    {
+     "expr": "cheapest_trip(3, [(0, 1, 5)], 0, 2, 5)",
+     "expected": -1
+    },
+    {
+     "expr": "cheapest_trip(2, [(0, 1, 3)], 0, 0, 0)",
+     "expected": 0
+    },
+    {
+     "expr": "cheapest_trip(2, [(0, 1, 3)], 0, 1, 0)",
+     "expected": -1
+    },
+    {
+     "expr": "cheapest_trip(3, [(1, 2, 1), (0, 1, 1)], 0, 2, 50)",
+     "expected": 2
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Bellman-Ford limited to `max_flights` rounds. Round i must read the values of round i - 1 (the copy `prev`), otherwise a single round could chain several flights and break the limit."
+  }
+ ]
+}

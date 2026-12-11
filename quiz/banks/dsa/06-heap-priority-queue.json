@@ -1,0 +1,487 @@
+{
+ "track": "dsa",
+ "phase": "Phase 1 · Build it yourself",
+ "order": 6,
+ "title": "Binary heap and priority queue",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-hp-01",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A binary heap is stored in a list with the root at index 0. What is the index of the\nparent of the item at index 9?",
+   "match": "number",
+   "accept": [
+    4
+   ],
+   "explain": "The parent of index i is (i - 1) // 2, so (9 - 1) // 2 = 4. Check: the children of 4 are 9 and 10."
+  },
+  {
+   "id": "dsa-hp-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A binary heap is stored in a list with the root at index 0. Where are the children of the\nitem at index `i`?",
+   "options": [
+    "`2 * i + 1` and `2 * i + 2`",
+    "`2 * i` and `2 * i + 1`",
+    "`i + 1` and `i + 2`",
+    "`(i - 1) // 2` and `i // 2`"
+   ],
+   "answer": 0,
+   "explain": "With the root at index 0 the children are at 2i + 1 and 2i + 2. The pair 2i and 2i + 1 belongs to the layout that starts at index 1."
+  },
+  {
+   "id": "dsa-hp-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which list satisfies the min-heap property (every item is less than or equal to its\nchildren at `2i + 1` and `2i + 2`)?",
+   "options": [
+    "`[1, 3, 2, 7, 4, 5]`",
+    "`[1, 5, 2, 4, 6, 3]`",
+    "`[2, 3, 1, 4, 5, 6]`",
+    "`[1, 2, 3, 4, 5, 0]`"
+   ],
+   "answer": 0,
+   "explain": "In `[1, 3, 2, 7, 4, 5]`: 1 <= 3 and 2; 3 <= 7 and 4; 2 <= 5. The others break it: 5 above 4, 2 above 1, and 3 above 0. A heap is not a sorted list, only ordered along each root-to-leaf path."
+  },
+  {
+   "id": "dsa-hp-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A `MinHeap` holds `[1, 3, 2, 7, 4, 5]`. What does `to_list()` return after `push(0)`?",
+   "options": [
+    "`[0, 3, 1, 7, 4, 5, 2]`",
+    "`[0, 1, 3, 2, 7, 4, 5]`",
+    "`[0, 1, 2, 3, 4, 5, 7]`",
+    "`[1, 3, 0, 7, 4, 5, 2]`"
+   ],
+   "answer": 0,
+   "explain": "0 is appended at index 6 and sifts up: its parent is index 2 (value 2), swap; then its parent is index 0 (value 1), swap. Only the items on that path move."
+  },
+  {
+   "id": "dsa-hp-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A `MinHeap` holds `[1, 3, 2, 7, 4, 5]`. What does `to_list()` return after one `pop()`?",
+   "options": [
+    "`[2, 3, 5, 7, 4]`",
+    "`[3, 2, 7, 4, 5]`",
+    "`[2, 3, 4, 5, 7]`",
+    "`[3, 4, 2, 7, 5]`"
+   ],
+   "answer": 0,
+   "explain": "The last item, 5, replaces the root and sifts down: the smaller child of the root is 2, so they swap. Index 2 has no children in a list of 5 items, so it stops. Result `[2, 3, 5, 7, 4]`."
+  },
+  {
+   "id": "dsa-hp-06",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "`MinHeap.from_list(items)` must build a heap of n items without calling `push` n times.\nWhat time cost does the specification require? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\s*\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Bottom-up heapify sifts down every parent, from the last one to the root, and costs O(n) in total. n pushes would be O(n log n)."
+  },
+  {
+   "id": "dsa-hp-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Bottom-up heapify calls sift-down on about n/2 nodes, and one sift-down can cost O(log n).\nWhy is the total O(n) and not O(n log n)?",
+   "options": [
+    "Most nodes are near the bottom and can sink only a few levels; the sum of all node heights is O(n)",
+    "Sift-down is O(1) amortized because of spare capacity in the list",
+    "Only the root is actually sifted; the other calls return at once",
+    "Half the nodes are leaves, and the other half cost exactly one swap each"
+   ],
+   "answer": 0,
+   "explain": "A node can sink at most as far as its height. About n/4 nodes have height 1, n/8 height 2, and so on: n/4·1 + n/8·2 + n/16·3 + ... is less than n. Only the few nodes near the root pay log n."
+  },
+  {
+   "id": "dsa-hp-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Find the bug in this sift-down for a min-heap.\n\n```python\ndef sift_down(a, i):\n    n = len(a)\n    while 2 * i + 1 < n:\n        child = 2 * i + 1\n        if a[child] < a[i]:\n            a[i], a[child] = a[child], a[i]\n            i = child\n        else:\n            break\n```",
+   "options": [
+    "It only looks at the left child; it must compare with the smaller of the two children",
+    "The loop condition must be `2 * i + 2 < n`",
+    "It must swap when the child is larger than the parent",
+    "It must continue from the parent index `(i - 1) // 2` after a swap"
+   ],
+   "answer": 0,
+   "explain": "With `[5, 6, 1]` the left child 6 is not smaller than 5, so the loop stops and 1 stays below 5. The parent must be swapped with the smaller child, which requires checking the right child when it exists. Requiring `2 * i + 2 < n` would skip nodes that have only a left child."
+  },
+  {
+   "id": "dsa-hp-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which loop turns a list `a` of n items into a heap in O(n), given a correct\n`sift_down(a, i, n)`?",
+   "options": [
+    "`for i in range(n // 2 - 1, -1, -1): sift_down(a, i, n)`",
+    "`for i in range(n // 2): sift_down(a, i, n)`",
+    "`for i in range(n - 1, -1, -1): sift_down(a, 0, n)`",
+    "`for i in range(n): sift_down(a, i, n)`"
+   ],
+   "answer": 0,
+   "explain": "Sift-down assumes both subtrees below `i` are already heaps, so the parents must be processed from the last one (index n // 2 - 1) back to the root. Going from the root downwards can leave a small item stranded deep in the tree."
+  },
+  {
+   "id": "dsa-hp-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A priority queue stores `(priority, item)` tuples in a min-heap that compares with `<`.\nWhat happens with `push(0, {\"a\": 1})` followed by `push(0, {\"b\": 2})`, and what is the fix?",
+   "options": [
+    "`TypeError`: equal priorities make the tuples compare the dicts; store `(priority, count, item)` with a counter that increases on every push",
+    "Nothing goes wrong, because tuples with equal first elements count as equal",
+    "`TypeError`: dicts are not hashable; store `(priority, tuple(item))`",
+    "The second push replaces the first; store the items in a list per priority"
+   ],
+   "answer": 0,
+   "explain": "Tuple comparison moves to the next element on a tie, and dicts do not support `<`. A unique insertion counter in second place decides every tie before the item is reached, and it makes equal priorities come out in push order."
+  },
+  {
+   "id": "dsa-hp-11",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `is_min_heap(a)` that returns `True` when the list `a` satisfies the min-heap\nproperty: for every index `i`, `a[i]` is less than or equal to `a[2*i + 1]` and\n`a[2*i + 2]` when those exist.",
+   "starter": "def is_min_heap(a):\n    pass\n",
+   "solution": "def is_min_heap(a):\n    for i in range(1, len(a)):\n        if a[i] < a[(i - 1) // 2]:\n            return False\n    return True\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "is_min_heap([])",
+     "expected": true
+    },
+    {
+     "expr": "is_min_heap([5])",
+     "expected": true
+    },
+    {
+     "expr": "is_min_heap([1, 3, 2, 7, 4, 5])",
+     "expected": true
+    },
+    {
+     "expr": "is_min_heap([1, 5, 2, 4])",
+     "expected": false
+    },
+    {
+     "expr": "is_min_heap([2, 2, 2])",
+     "expected": true
+    },
+    {
+     "expr": "is_min_heap([1, 2, 3, 4, 5, 0])",
+     "expected": false
+    },
+    {
+     "expr": "is_min_heap([-5, -3, -4])",
+     "expected": true
+    },
+    {
+     "expr": "is_min_heap([2, 1])",
+     "expected": false
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Checking every item against its parent at (i - 1) // 2 covers every parent-child pair exactly once. Equal values are allowed."
+  },
+  {
+   "id": "dsa-hp-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `sift_down(a, i, n)` for a min-heap stored in the list `a`, looking only at the\nfirst `n` items. The subtrees below index `i` are already heaps. Move the item at `i` down,\nswapping it with its smaller child, until neither child is smaller. Change `a` in place,\nreturn nothing, and compare items with `<` only.",
+   "starter": "def sift_down(a, i, n):\n    pass\n",
+   "solution": "def sift_down(a, i, n):\n    while True:\n        child = 2 * i + 1\n        if child >= n:\n            return\n        if child + 1 < n and a[child + 1] < a[child]:\n            child += 1\n        if a[child] < a[i]:\n            a[i], a[child] = a[child], a[i]\n            i = child\n        else:\n            return\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "(lambda a: [sift_down(a, 0, len(a)), a][1])([5, 3, 2, 7, 4])",
+     "expected": [
+      2,
+      3,
+      5,
+      7,
+      4
+     ]
+    },
+    {
+     "expr": "(lambda a: [sift_down(a, 0, len(a)), a][1])([9, 1, 2, 3, 4, 5, 6])",
+     "expected": [
+      1,
+      3,
+      2,
+      9,
+      4,
+      5,
+      6
+     ]
+    },
+    {
+     "expr": "(lambda a: [sift_down(a, 0, len(a)), a][1])([1])",
+     "expected": [
+      1
+     ]
+    },
+    {
+     "expr": "(lambda a: [sift_down(a, 0, len(a)), a][1])([1, 2, 3])",
+     "expected": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "(lambda a: [sift_down(a, 0, 2), a][1])([9, 1, 0])",
+     "expected": [
+      1,
+      9,
+      0
+     ]
+    },
+    {
+     "expr": "(lambda a: [sift_down(a, 0, len(a)), a][1])([2, 2, 2])",
+     "expected": [
+      2,
+      2,
+      2
+     ]
+    },
+    {
+     "expr": "(lambda a: [sift_down(a, 1, len(a)), a][1])([0, 8, 1, 3, 2])",
+     "expected": [
+      0,
+      2,
+      1,
+      3,
+      8
+     ]
+    },
+    {
+     "expr": "(lambda a: [sift_down(a, 0, len(a)), a][1])([5, 6, 1])",
+     "expected": [
+      1,
+      6,
+      5
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Pick the smaller child first (the right one only if it exists and is smaller), then swap if it is smaller than the parent. Swapping with the larger child would put it above its smaller sibling and break the heap."
+  },
+  {
+   "id": "dsa-hp-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `heapify(a)` that rearranges the list `a` in place into a min-heap in O(n) time and\nreturns nothing. Do not use `heapq`, `sorted`, `list.sort` or repeated pushes into a new\nlist.\n\nThe tests use `ok_heap(a)`, which checks the heap property.",
+   "starter": "def heapify(a):\n    pass\n",
+   "solution": "def heapify(a):\n    n = len(a)\n    for start in range(n // 2 - 1, -1, -1):\n        i = start\n        while True:\n            child = 2 * i + 1\n            if child >= n:\n                break\n            if child + 1 < n and a[child + 1] < a[child]:\n                child += 1\n            if a[child] < a[i]:\n                a[i], a[child] = a[child], a[i]\n                i = child\n            else:\n                break\n",
+   "setup": "def ok_heap(a):\n    return all(not (a[i] < a[(i - 1) // 2]) for i in range(1, len(a)))\n",
+   "tests": [
+    {
+     "expr": "(lambda a: [heapify(a), ok_heap(a), sorted(a)][1:])([5, 3, 8, 1, 9, 2])",
+     "expected": [
+      true,
+      [
+       1,
+       2,
+       3,
+       5,
+       8,
+       9
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda a: [heapify(a), a][1])([])",
+     "expected": []
+    },
+    {
+     "expr": "(lambda a: [heapify(a), a][1])([7])",
+     "expected": [
+      7
+     ]
+    },
+    {
+     "expr": "(lambda a: [heapify(a), ok_heap(a), sorted(a)][1:])([4, 4, 4, 4])",
+     "expected": [
+      true,
+      [
+       4,
+       4,
+       4,
+       4
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda a: [heapify(a), ok_heap(a), sorted(a)][1:])([3, -1, 0, -7, 2])",
+     "expected": [
+      true,
+      [
+       -7,
+       -1,
+       0,
+       2,
+       3
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda a: [heapify(a), ok_heap(a), a[0], len(a)][1:])(list(range(200000, 0, -1)))",
+     "expected": [
+      true,
+      1,
+      200000
+     ]
+    },
+    {
+     "expr": "(lambda a: [heapify(a), ok_heap(a), a[0]][1:])([2, 1])",
+     "expected": [
+      true,
+      1
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Leaves are already heaps. Sifting down each parent from index n // 2 - 1 back to 0 keeps the rule that everything below the current index is a heap, and the total work is the sum of node heights, O(n)."
+  },
+  {
+   "id": "dsa-hp-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write the class `PriorityQueue`:\n\n- `push(priority, item)`, `pop()` and `peek()` (both give `(priority, item)` with the\n  lowest priority), `len(pq)`, `is_empty()`\n- `pop` and `peek` on an empty queue raise `IndexError`\n- items with equal priority come out in the order they were pushed\n- items are never compared with each other: two dicts at the same priority must work\n\nFor this question only, `heapq` may be used as the underlying heap.",
+   "starter": "class PriorityQueue:\n    pass\n",
+   "solution": "import heapq\n\n\nclass PriorityQueue:\n    def __init__(self):\n        self._heap = []\n        self._count = 0\n\n    def push(self, priority, item):\n        heapq.heappush(self._heap, (priority, self._count, item))\n        self._count += 1\n\n    def pop(self):\n        if not self._heap:\n            raise IndexError(\"pop from an empty priority queue\")\n        priority, _, item = heapq.heappop(self._heap)\n        return priority, item\n\n    def peek(self):\n        if not self._heap:\n            raise IndexError(\"peek at an empty priority queue\")\n        priority, _, item = self._heap[0]\n        return priority, item\n\n    def __len__(self):\n        return len(self._heap)\n\n    def is_empty(self):\n        return not self._heap\n",
+   "setup": "def pq_run(ops):\n    pq = PriorityQueue()\n    out = []\n    for op in ops:\n        if op[0] == \"push\":\n            pq.push(op[1], op[2])\n        elif op[0] == \"pop\":\n            out.append(pq.pop())\n        elif op[0] == \"peek\":\n            out.append(pq.peek())\n        elif op[0] == \"len\":\n            out.append(len(pq))\n        elif op[0] == \"empty\":\n            out.append(pq.is_empty())\n    return out\n\ndef raises(exc, fn, *args):\n    try:\n        fn(*args)\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "pq_run([('push', 2, 'write'), ('push', 1, 'read'), ('push', 2, 'test'), ('push', 1, 'plan'), ('pop',), ('pop',), ('pop',), ('pop',)])",
+     "expected": [
+      [
+       1,
+       "read"
+      ],
+      [
+       1,
+       "plan"
+      ],
+      [
+       2,
+       "write"
+      ],
+      [
+       2,
+       "test"
+      ]
+     ]
+    },
+    {
+     "expr": "pq_run([('push', 0, {'a': 1}), ('push', 0, {'b': 2}), ('pop',), ('pop',)])",
+     "expected": [
+      [
+       0,
+       {
+        "a": 1
+       }
+      ],
+      [
+       0,
+       {
+        "b": 2
+       }
+      ]
+     ]
+    },
+    {
+     "expr": "pq_run([('push', 1, 'a'), ('push', 0, 'x'), ('pop',), ('push', 1, 'b'), ('push', 1, 'c'), ('pop',), ('pop',), ('pop',), ('empty',)])",
+     "expected": [
+      [
+       0,
+       "x"
+      ],
+      [
+       1,
+       "a"
+      ],
+      [
+       1,
+       "b"
+      ],
+      [
+       1,
+       "c"
+      ],
+      true
+     ]
+    },
+    {
+     "expr": "pq_run([('push', 2.5, 'p'), ('push', -1, 'q'), ('peek',), ('len',)])",
+     "expected": [
+      [
+       -1,
+       "q"
+      ],
+      2
+     ]
+    },
+    {
+     "expr": "raises(IndexError, PriorityQueue().pop)",
+     "expected": true
+    },
+    {
+     "expr": "raises(IndexError, PriorityQueue().peek)",
+     "expected": true
+    },
+    {
+     "expr": "pq_run([('push', 3, 7), ('push', 3, 'seven'), ('pop',), ('pop',), ('len',)])",
+     "expected": [
+      [
+       3,
+       7
+      ],
+      [
+       3,
+       "seven"
+      ],
+      0
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Each heap entry is `(priority, count, item)`. The counter is unique and increasing, so a tie on priority is settled by push order and the comparison never reaches the item."
+  },
+  {
+   "id": "dsa-hp-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "`from_list` builds a heap by calling sift-down on every index from `n // 2 - 1` down to 0.\nExplain why the result is a valid heap (state the invariant), why the loop may skip the\nindices from `n // 2` upwards, and why the order of the loop matters.",
+   "model_answer": "Invariant: after index i has been processed, every subtree rooted at an index >= i is a\nheap. Indices from n // 2 upwards are leaves, and a single item is trivially a heap, so the\ninvariant holds before the loop starts and those indices need no work. Sift-down at index\ni assumes that both child subtrees are heaps: it moves the item at i down by swapping with\nthe smaller child until neither child is smaller, which makes the subtree at i a heap and\nonly disturbs the path it walks. Because the children of i have larger indices than i,\nprocessing indices in decreasing order guarantees they were fixed first. When the loop\nreaches index 0 the whole list is a heap. Going from the root downwards would break the\nassumption: a small item deep in the tree could never rise above the levels already\nprocessed.",
+   "rubric": [
+    "Invariant: all subtrees rooted at indices >= i are heaps after step i",
+    "Indices from n // 2 upwards are leaves, already heaps",
+    "Sift-down is correct only if both child subtrees are already heaps",
+    "Children have larger indices, so going from high to low fixes them first",
+    "At index 0 the invariant covers the whole list"
+   ],
+   "explain": "Bottom-up order is what makes each sift-down's precondition true. The same invariant, summed over node heights, gives the O(n) bound."
+  },
+  {
+   "id": "dsa-hp-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain why `push` and `pop` on a binary heap are O(log n) while `peek` is O(1), and\ndescribe what each of `push` and `pop` does to restore the heap property.",
+   "model_answer": "The heap is a complete binary tree stored in a list, so its height is about log2 n. The\nsmallest item is always at index 0, so `peek` reads it in O(1). `push` appends the new item\nat the end, then sifts it up: while it is smaller than its parent at (i - 1) // 2, the two\nare swapped. `pop` saves the root, moves the last item to index 0, shrinks the list, and\nsifts that item down: it is swapped with its smaller child while that child is smaller.\nEach walk follows a single root-to-leaf path, so it makes at most height many swaps, which\nis O(log n).",
+   "rubric": [
+    "The tree is complete, so its height is about log n",
+    "The minimum is at index 0, so `peek` is O(1)",
+    "`push`: append at the end, then sift up by swapping with the parent",
+    "`pop`: move the last item to the root, then sift down by swapping with the smaller child",
+    "Each operation walks one path of length at most the height"
+   ],
+   "explain": "Both repairs touch one path between the root and a leaf. Keeping the tree complete, by always adding and removing at the end of the list, is what keeps that path short."
+  }
+ ]
+}

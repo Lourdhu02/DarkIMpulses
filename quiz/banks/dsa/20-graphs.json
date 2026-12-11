@@ -1,0 +1,423 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 20,
+ "title": "Graphs: BFS, DFS, union-find, topological sort",
+ "est_hours": 14,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-gr-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Every edge of a graph has the same cost. Which traversal finds a path with the fewest edges from a start vertex to a target?",
+   "options": [
+    "Breadth-first search",
+    "Depth-first search",
+    "Topological sort",
+    "Any traversal: they all find the same path"
+   ],
+   "answer": 0,
+   "explain": "BFS reaches vertices in order of their distance from the start, so the first time it reaches the target is along a shortest path. DFS finds some path, not necessarily a shortest one."
+  },
+  {
+   "id": "dsa-gr-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the time of BFS or DFS on a graph with `V` vertices and `E` edges stored as an adjacency list? Answer in Big-O using `V` and `E`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*\\|?V\\|?\\s*\\+\\s*\\|?E\\|?\\s*\\)",
+    "O\\(\\s*\\|?E\\|?\\s*\\+\\s*\\|?V\\|?\\s*\\)"
+   ],
+   "explain": "Each vertex is taken from the queue or stack once, and each adjacency list is scanned once, which touches every edge once (twice if undirected)."
+  },
+  {
+   "id": "dsa-gr-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "How much memory does an adjacency matrix need for a graph with `V` vertices? Answer in Big-O using `V`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*V\\s*(\\^|\\*\\*)\\s*2\\s*\\)",
+    "O\\(\\s*V²\\s*\\)",
+    "O\\(\\s*V\\s*\\*\\s*V\\s*\\)"
+   ],
+   "explain": "One cell per ordered pair of vertices, whether or not an edge exists. An adjacency list needs O(V + E), which is much less for sparse graphs."
+  },
+  {
+   "id": "dsa-gr-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef reach(adj, s):\n    seen = set()\n    stack = [s]\n    out = []\n    while stack:\n        v = stack.pop()\n        out.append(v)\n        for w in adj[v]:\n            if w not in seen:\n                stack.append(w)\n    return out\n```\n\n`adj = {0: [1], 1: [0]}` (one undirected edge). What does `reach(adj, 0)` do?",
+   "options": [
+    "It never finishes: nothing is ever added to `seen`, so 0 and 1 keep pushing each other",
+    "It returns `[0, 1]`",
+    "It returns `[0, 1, 0]`",
+    "It raises `KeyError`"
+   ],
+   "answer": 0,
+   "explain": "The set is checked but never filled. A vertex must be marked (when pushed, or when popped with a re-check) or any cycle, including a single undirected edge, loops forever."
+  },
+  {
+   "id": "dsa-gr-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A robot moves on a grid with walls, one cell up, down, left or right per move. You need the minimum number of moves from A to B. Which approach fits?",
+   "options": [
+    "BFS from A over the cells, counting levels",
+    "DFS from A, returning the length of the first path found",
+    "Sort the cells by distance in a straight line to B",
+    "Union-find over the open cells"
+   ],
+   "answer": 0,
+   "explain": "The grid is an unweighted graph: cells are vertices, moves are edges. BFS explores in rings of increasing move count. DFS finds a path but not the shortest; union-find only says whether A and B are connected."
+  },
+  {
+   "id": "dsa-gr-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Cables between computers are added one at a time. After each addition you must answer 'are computers u and v connected now?'. Which structure fits best?",
+   "options": [
+    "Union-find: union on each new cable, compare `find(u)` and `find(v)` for a query",
+    "Run a fresh BFS for every query",
+    "A topological order of the computers",
+    "A min-heap of the cables"
+   ],
+   "answer": 0,
+   "explain": "Union-find handles edge insertions and connectivity queries in near-constant amortized time. BFS per query is correct but costs O(V + E) each time."
+  },
+  {
+   "id": "dsa-gr-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Kahn's algorithm repeatedly removes a vertex with in-degree 0. On a directed graph with `n` vertices it stops after outputting fewer than `n` vertices. What does that mean?",
+   "options": [
+    "The graph has a cycle, so no topological order exists",
+    "The graph is disconnected",
+    "The remaining vertices have no edges",
+    "The output is still a valid topological order of the whole graph"
+   ],
+   "answer": 0,
+   "explain": "Vertices on a cycle each wait for another vertex of the cycle, so their in-degree never reaches 0 and they are never output. A disconnected acyclic graph is not a problem: every component has its own in-degree-0 vertices."
+  },
+  {
+   "id": "dsa-gr-08",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A DFS on a DIRECTED graph reports a cycle whenever it meets an already visited vertex:\n\n```python\ndef has_cycle(v):\n    if v in visited:\n        return True\n    visited.add(v)\n    return any(has_cycle(w) for w in adj[v])\n```\n\nOn which graph does it give a wrong answer?",
+   "options": [
+    "Edges 0→1, 0→2, 1→3, 2→3 (two routes to vertex 3, no cycle)",
+    "Edges 0→1, 1→2, 2→0",
+    "Edges 0→1, 1→2",
+    "A single edge 0→0"
+   ],
+   "answer": 0,
+   "explain": "Vertex 3 is reached twice by different routes, and the second visit is reported as a cycle although no path returns to an ancestor. A directed cycle exists only when the DFS meets a vertex that is still on the current recursion path; that needs a separate 'in progress' state besides 'finished'."
+  },
+  {
+   "id": "dsa-gr-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A grid has several fire cells. Each minute fire spreads to the four neighbours. You need, for every cell, the minute at which it starts to burn. What is the standard approach?",
+   "options": [
+    "One BFS whose queue starts with all fire cells at time 0",
+    "One BFS per fire cell, keeping the minimum per cell",
+    "DFS from each fire cell",
+    "Sort the cells by row and column and sweep once"
+   ],
+   "answer": 0,
+   "explain": "Starting the queue with every source is the same as a BFS from one imaginary vertex joined to all sources. Each cell is reached first by its nearest source, and the total cost is O(cells) instead of O(sources * cells)."
+  },
+  {
+   "id": "dsa-gr-10",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`n` computers are numbered `0` to `n - 1`, and `links` is a list of pairs `(a, b)` joined\nby a cable (two-way). Pairs may repeat, and a pair may join a computer to itself.\n\nWrite `largest_group(n, links)` returning the size of the biggest set of computers that\ncan all reach each other. Return `0` when `n` is 0. `n` can be 200,000, so deep recursion\nis not an option.",
+   "starter": "def largest_group(n, links):\n    pass\n",
+   "solution": "def largest_group(n, links):\n    adj = [[] for _ in range(n)]\n    for a, b in links:\n        adj[a].append(b)\n        adj[b].append(a)\n    seen = [False] * n\n    best = 0\n    for s in range(n):\n        if seen[s]:\n            continue\n        seen[s] = True\n        stack = [s]\n        size = 0\n        while stack:\n            v = stack.pop()\n            size += 1\n            for w in adj[v]:\n                if not seen[w]:\n                    seen[w] = True\n                    stack.append(w)\n        best = max(best, size)\n    return best\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "largest_group(5, [(0, 1), (1, 2), (3, 4)])",
+     "expected": 3
+    },
+    {
+     "expr": "largest_group(0, [])",
+     "expected": 0
+    },
+    {
+     "expr": "largest_group(3, [])",
+     "expected": 1
+    },
+    {
+     "expr": "largest_group(4, [(0, 1), (0, 1), (2, 2)])",
+     "expected": 2
+    },
+    {
+     "expr": "largest_group(6, [(0, 1), (2, 3), (4, 5), (1, 2)])",
+     "expected": 4
+    },
+    {
+     "expr": "largest_group(200000, [(i, i + 1) for i in range(199999)])",
+     "expected": 200000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Start a traversal from every vertex not seen yet; each traversal covers exactly one component and counts it. An explicit stack (or union-find with sizes) avoids the recursion limit on the long chain."
+  },
+  {
+   "id": "dsa-gr-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A map has `n` towns numbered `0` to `n - 1` and two-way `roads`, a list of pairs.\nWrite `fewest_roads(n, roads, src, dst)` returning the smallest number of roads on a route\nfrom `src` to `dst`, or `-1` if there is no route.",
+   "starter": "def fewest_roads(n, roads, src, dst):\n    pass\n",
+   "solution": "def fewest_roads(n, roads, src, dst):\n    from collections import deque\n    adj = [[] for _ in range(n)]\n    for a, b in roads:\n        adj[a].append(b)\n        adj[b].append(a)\n    dist = [-1] * n\n    dist[src] = 0\n    queue = deque([src])\n    while queue:\n        v = queue.popleft()\n        if v == dst:\n            return dist[v]\n        for w in adj[v]:\n            if dist[w] == -1:\n                dist[w] = dist[v] + 1\n                queue.append(w)\n    return -1\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "fewest_roads(5, [(0, 1), (1, 2), (2, 3), (0, 3)], 0, 2)",
+     "expected": 2
+    },
+    {
+     "expr": "fewest_roads(2, [], 0, 1)",
+     "expected": -1
+    },
+    {
+     "expr": "fewest_roads(1, [], 0, 0)",
+     "expected": 0
+    },
+    {
+     "expr": "fewest_roads(4, [(0, 1), (1, 2), (2, 3), (0, 3)], 0, 3)",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_roads(3, [(0, 1)], 1, 0)",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_roads(6, [(0, 1), (1, 2), (2, 5), (0, 3), (3, 4), (4, 5), (0, 5)], 0, 5)",
+     "expected": 1
+    },
+    {
+     "expr": "fewest_roads(100000, [(i, i + 1) for i in range(99999)], 0, 99999)",
+     "expected": 99999
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "BFS with a distance array. A town gets its distance the first time it is reached, which is along a shortest route; marking at that moment also keeps each town in the queue at most once."
+  },
+  {
+   "id": "dsa-gr-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A project has `n` steps numbered `0` to `n - 1`. `deps` is a list of pairs `(a, b)`\nmeaning step `a` must be finished before step `b` starts.\n\nWrite `build_order(n, deps)` returning an order of all the steps that respects every pair.\nWhen several steps are available, take the one with the smallest number first. Return `[]`\nif no valid order exists.",
+   "starter": "def build_order(n, deps):\n    pass\n",
+   "solution": "def build_order(n, deps):\n    import heapq\n    adj = [[] for _ in range(n)]\n    indeg = [0] * n\n    for a, b in deps:\n        adj[a].append(b)\n        indeg[b] += 1\n    ready = [v for v in range(n) if indeg[v] == 0]\n    heapq.heapify(ready)\n    order = []\n    while ready:\n        v = heapq.heappop(ready)\n        order.append(v)\n        for w in adj[v]:\n            indeg[w] -= 1\n            if indeg[w] == 0:\n                heapq.heappush(ready, w)\n    return order if len(order) == n else []\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "build_order(4, [(0, 1), (0, 2), (1, 3), (2, 3)])",
+     "expected": [
+      0,
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "build_order(3, [(2, 0)])",
+     "expected": [
+      1,
+      2,
+      0
+     ]
+    },
+    {
+     "expr": "build_order(2, [(0, 1), (1, 0)])",
+     "expected": []
+    },
+    {
+     "expr": "build_order(0, [])",
+     "expected": []
+    },
+    {
+     "expr": "build_order(1, [])",
+     "expected": [
+      0
+     ]
+    },
+    {
+     "expr": "build_order(3, [(2, 1), (1, 0)])",
+     "expected": [
+      2,
+      1,
+      0
+     ]
+    },
+    {
+     "expr": "build_order(4, [(3, 0), (1, 2), (2, 1)])",
+     "expected": []
+    },
+    {
+     "expr": "build_order(5, [(4, 0), (4, 1), (3, 2)])",
+     "expected": [
+      3,
+      2,
+      4,
+      0,
+      1
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Kahn's algorithm: keep the steps whose prerequisites are all done, take one, and release the steps that depended on it. A min-heap of ready steps gives the smallest-number rule. If some steps are never released they lie on a cycle."
+  },
+  {
+   "id": "dsa-gr-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`grid` is a list of equal-length strings. Two cells belong to the same region when they\nhold the same character and are joined by a chain of up/down/left/right steps through\ncells with that character.\n\nWrite `region_size(grid, r, c)` returning the number of cells in the region containing\nrow `r`, column `c`. The grid can be 300 by 300 with a single region.",
+   "starter": "def region_size(grid, r, c):\n    pass\n",
+   "solution": "def region_size(grid, r, c):\n    rows, cols = len(grid), len(grid[0])\n    colour = grid[r][c]\n    seen = {(r, c)}\n    stack = [(r, c)]\n    while stack:\n        y, x = stack.pop()\n        for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):\n            if 0 <= ny < rows and 0 <= nx < cols and grid[ny][nx] == colour and (ny, nx) not in seen:\n                seen.add((ny, nx))\n                stack.append((ny, nx))\n    return len(seen)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "region_size([\"aab\", \"abb\", \"aaa\"], 0, 0)",
+     "expected": 6
+    },
+    {
+     "expr": "region_size([\"aab\", \"abb\", \"aaa\"], 0, 2)",
+     "expected": 3
+    },
+    {
+     "expr": "region_size([\"x\"], 0, 0)",
+     "expected": 1
+    },
+    {
+     "expr": "region_size([\"ab\", \"ba\"], 0, 0)",
+     "expected": 1
+    },
+    {
+     "expr": "region_size([\"zzz\"], 0, 1)",
+     "expected": 3
+    },
+    {
+     "expr": "region_size([\"aba\", \"bab\", \"aba\"], 1, 1)",
+     "expected": 1
+    },
+    {
+     "expr": "region_size([\"a\" * 300] * 300, 150, 150)",
+     "expected": 90000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A flood fill: traverse from the start cell, stepping only onto in-bounds cells with the same character that have not been seen. An explicit stack or queue is needed because a recursive fill would go 90,000 calls deep on the last test."
+  },
+  {
+   "id": "dsa-gr-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "A directed graph has vertices `0` to `n - 1` and `edges`, a list of pairs `(a, b)` meaning\nan edge from `a` to `b`. Write `has_cycle(n, edges)` returning `True` if some non-empty\npath leads from a vertex back to itself (an edge `(a, a)` counts), otherwise `False`.\n\nTwo different routes to the same vertex are not a cycle.",
+   "starter": "def has_cycle(n, edges):\n    pass\n",
+   "solution": "def has_cycle(n, edges):\n    adj = [[] for _ in range(n)]\n    indeg = [0] * n\n    for a, b in edges:\n        adj[a].append(b)\n        indeg[b] += 1\n    stack = [v for v in range(n) if indeg[v] == 0]\n    removed = 0\n    while stack:\n        v = stack.pop()\n        removed += 1\n        for w in adj[v]:\n            indeg[w] -= 1\n            if indeg[w] == 0:\n                stack.append(w)\n    return removed < n\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "has_cycle(3, [(0, 1), (1, 2), (2, 0)])",
+     "expected": true
+    },
+    {
+     "expr": "has_cycle(3, [(0, 1), (1, 2), (0, 2)])",
+     "expected": false
+    },
+    {
+     "expr": "has_cycle(1, [(0, 0)])",
+     "expected": true
+    },
+    {
+     "expr": "has_cycle(0, [])",
+     "expected": false
+    },
+    {
+     "expr": "has_cycle(4, [(0, 1), (2, 3)])",
+     "expected": false
+    },
+    {
+     "expr": "has_cycle(4, [(0, 1), (1, 2), (2, 1)])",
+     "expected": true
+    },
+    {
+     "expr": "has_cycle(4, [(0, 1), (0, 2), (1, 3), (2, 3)])",
+     "expected": false
+    },
+    {
+     "expr": "has_cycle(50000, [(i, i + 1) for i in range(49999)])",
+     "expected": false
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Peel off vertices with in-degree 0 until none are left. Vertices on a cycle can never reach in-degree 0, so a cycle exists exactly when some vertices remain. A three-state DFS (unvisited, in progress, finished) also works, but a plain visited set does not: it mistakes two routes to one vertex for a cycle."
+  },
+  {
+   "id": "dsa-gr-15",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "A network of `n` machines (`0` to `n - 1`) is wired by adding the cables in `cables`, a\nlist of pairs, one after another. A cable is wasted if, at the moment it is added, its two\nends can already reach each other (a cable from a machine to itself is always wasted).\n\nWrite `wasted_cables(n, cables)` returning how many cables are wasted. There can be\n100,000 cables, so do not run a search for every cable.",
+   "starter": "def wasted_cables(n, cables):\n    pass\n",
+   "solution": "def wasted_cables(n, cables):\n    parent = list(range(n))\n    size = [1] * n\n\n    def find(x):\n        root = x\n        while parent[root] != root:\n            root = parent[root]\n        while parent[x] != root:\n            parent[x], x = root, parent[x]\n        return root\n\n    wasted = 0\n    for a, b in cables:\n        ra, rb = find(a), find(b)\n        if ra == rb:\n            wasted += 1\n            continue\n        if size[ra] < size[rb]:\n            ra, rb = rb, ra\n        parent[rb] = ra\n        size[ra] += size[rb]\n    return wasted\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "wasted_cables(4, [(0, 1), (1, 2), (0, 2), (2, 3), (3, 0)])",
+     "expected": 2
+    },
+    {
+     "expr": "wasted_cables(3, [])",
+     "expected": 0
+    },
+    {
+     "expr": "wasted_cables(2, [(0, 1), (0, 1)])",
+     "expected": 1
+    },
+    {
+     "expr": "wasted_cables(1, [(0, 0)])",
+     "expected": 1
+    },
+    {
+     "expr": "wasted_cables(5, [(0, 1), (2, 3)])",
+     "expected": 0
+    },
+    {
+     "expr": "wasted_cables(4, [(0, 1), (2, 3), (1, 2), (0, 3)])",
+     "expected": 1
+    },
+    {
+     "expr": "wasted_cables(100000, [(i, i + 1) for i in range(99999)] + [(i, 0) for i in range(2, 1000)])",
+     "expected": 998
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Union-find: a cable whose ends already have the same representative closes a loop and is wasted; otherwise merge the two groups. Path compression and union by size keep each operation near O(1), and an iterative `find` avoids deep recursion."
+  },
+  {
+   "id": "dsa-gr-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain why breadth-first search, on a graph where every edge counts as one step, assigns\neach vertex its true shortest distance from the start. Your answer should say what is true\nof the queue's contents at all times and why a vertex never needs a second visit.",
+   "model_answer": "BFS takes vertices from the front of a FIFO queue and appends unvisited neighbours with distance one more than the current vertex. Invariant: the distances of the vertices in the queue are in non-decreasing order from front to back and differ by at most one, so the queue holds part of level d followed by part of level d + 1. It holds at the start (only the start vertex, distance 0) and is preserved because every push has distance (front distance + 1), which is at least as large as anything already queued. So vertices leave the queue in order of distance: all of level 0, then level 1, and so on. Claim: when a vertex is first discovered, its recorded distance is the shortest. By induction on levels, suppose every vertex at true distance <= d has been given the right value. A vertex at true distance d + 1 has a neighbour at distance d on a shortest path; that neighbour is processed before any vertex of level d + 1, and when it is processed the vertex is discovered (if not already) with value d + 1. It cannot have been given a smaller value, because that would mean a shorter path exists. Since the first discovery is already optimal, marking a vertex as visited when it is first enqueued and ignoring it afterwards is safe, and each vertex and edge is handled once, giving O(V + E).",
+   "rubric": [
+    "The queue is FIFO and a neighbour gets the current vertex's distance plus one",
+    "Queue invariant: distances in the queue are non-decreasing and span at most two consecutive levels",
+    "Therefore vertices are processed level by level, in order of distance",
+    "Induction: a vertex at distance d + 1 is discovered from a neighbour at distance d before any farther vertex is processed",
+    "The first discovery is already the shortest, so a visited vertex is never revisited",
+    "Cost O(V + E)"
+   ],
+   "explain": "The FIFO queue makes BFS expand in rings of equal distance; the first time a ring touches a vertex is the shortest way to reach it."
+  }
+ ]
+}

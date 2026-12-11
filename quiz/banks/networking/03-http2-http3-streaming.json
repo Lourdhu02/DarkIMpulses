@@ -1,0 +1,300 @@
+{
+  "track": "networking",
+  "phase": "Phase 2 · Application layer",
+  "order": 3,
+  "title": "HTTP/2, HTTP/3 and streaming: WebSocket and Server-Sent Events",
+  "est_hours": 7,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-h23-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the main change HTTP/2 makes compared with HTTP/1.1?",
+      "options": [
+        "New methods and status codes that replace the HTTP/1.1 ones",
+        "It runs over UDP instead of TCP",
+        "Binary frames that multiplex many request/response streams over one TCP connection",
+        "It makes every header and body encrypted at the HTTP layer"
+      ],
+      "answer": 2,
+      "explain": "HTTP/2 keeps the semantics (methods, status codes, headers) and changes how they are carried: binary framing, streams multiplexed on one connection, and header compression."
+    },
+    {
+      "id": "net-h23-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A site moves from HTTP/1.1 (six connections per host) to HTTP/2 (one connection). On a mobile network with 2% packet loss, page loads get slower. What is the most likely reason?",
+      "options": [
+        "HTTP/2 header compression costs too much CPU on phones",
+        "One lost TCP segment now stalls every stream, because TCP delivers a single ordered byte stream",
+        "HTTP/2 needs an extra round trip per request for stream setup",
+        "HTTP/2 disables TCP retransmission"
+      ],
+      "answer": 1,
+      "explain": "HTTP/2 removes head-of-line blocking at the HTTP layer but not at the TCP layer. All streams share one byte stream, so a hole in it holds back data for every stream until the retransmission arrives. Six HTTP/1.1 connections lose only one sixth of their progress."
+    },
+    {
+      "id": "net-h23-03",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which header compression scheme belongs to which protocol?",
+      "options": [
+        "HPACK for HTTP/2, QPACK for HTTP/3",
+        "QPACK for HTTP/2, HPACK for HTTP/3",
+        "gzip for HTTP/2, HPACK for HTTP/3",
+        "HPACK for both"
+      ],
+      "answer": 0,
+      "explain": "HPACK (RFC 7541) depends on headers arriving in order, which TCP gives. QUIC streams are independent, so HTTP/3 uses QPACK (RFC 9204), designed not to reintroduce head-of-line blocking."
+    },
+    {
+      "id": "net-h23-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why was QUIC built on UDP rather than as a new IP protocol or as changes to TCP?",
+      "options": [
+        "UDP has built-in congestion control that QUIC reuses",
+        "UDP packets are routed faster than TCP packets",
+        "UDP guarantees ordering per port, which QUIC streams need",
+        "Middleboxes and OS kernels make TCP nearly impossible to change, and new IP protocols are often dropped; UDP passes almost everywhere and lets QUIC live in user space"
+      ],
+      "answer": 3,
+      "explain": "This is protocol ossification. UDP gives QUIC a thin, widely passed wrapper; reliability, congestion control and encryption are all implemented by QUIC itself."
+    },
+    {
+      "id": "net-h23-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A phone on an HTTP/3 connection moves from Wi-Fi to mobile data and its IP address changes. Why can the connection continue?",
+      "options": [
+        "QUIC keeps the old IP address alive through the Wi-Fi router",
+        "UDP sockets are not bound to an address",
+        "QUIC identifies a connection by connection IDs, not by the IP/port 4-tuple",
+        "HTTP/3 transparently replays all requests on a new connection"
+      ],
+      "answer": 2,
+      "explain": "A TCP connection is its 4-tuple, so a new source IP means a new connection. QUIC packets carry a connection ID; the server matches it and validates the new path (connection migration, RFC 9000)."
+    },
+    {
+      "id": "net-h23-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A client resumes a TLS 1.3 or QUIC session and sends `POST /transfer` as 0-RTT early data. What is the specific risk?",
+      "options": [
+        "The early data is sent unencrypted",
+        "An attacker who recorded the first flight can replay it, and the server may execute the request twice",
+        "The server certificate is never validated on any connection",
+        "The server cannot tell which virtual host the request is for"
+      ],
+      "answer": 1,
+      "explain": "Early data is encrypted with a key derived from the earlier session, but nothing in it is fresh from the server, so a copied first flight is valid again (RFC 8446 section 8). Only replay-safe, idempotent requests belong in 0-RTT."
+    },
+    {
+      "id": "net-h23-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A browser opens an HTTP/3 URL cold (no cached DNS, no session to resume). DNS takes 1 round trip. How many round trips pass before the first byte of the response arrives?",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "tol": 0,
+      "explain": "DNS 1 + QUIC handshake 1 (transport and TLS 1.3 combined) + request/response 1 = 3. Over TCP with TLS 1.3 it is 4."
+    },
+    {
+      "id": "net-h23-08",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What `Content-Type` does a Server-Sent Events response use?",
+      "match": "exact",
+      "accept": [
+        "text/event-stream",
+        "text/event-stream; charset=utf-8",
+        "text/event-stream;charset=utf-8"
+      ],
+      "explain": "`text/event-stream`. The body is a long-lived HTTP response made of `data:` lines, with a blank line ending each event."
+    },
+    {
+      "id": "net-h23-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A chat UI sends one prompt and then displays tokens as the model produces them. Why is SSE usually a better fit than WebSocket here?",
+      "options": [
+        "SSE is binary and so uses fewer bytes per token",
+        "WebSocket cannot run over TLS",
+        "The flow is one request followed by a one-way stream, and SSE is plain HTTP that ordinary proxies and load balancers already handle",
+        "SSE lets the client send messages on the same stream at any time"
+      ],
+      "answer": 2,
+      "explain": "SSE is server-to-client only and is just a streamed HTTP response, so auth, routing, HTTP/2 and curl all work unchanged. WebSocket pays off when the client must also send continuously (voice, live collaboration)."
+    },
+    {
+      "id": "net-h23-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A client asks to open a WebSocket. What does a server that accepts send back?",
+      "options": [
+        "`200 OK` with `Content-Type: application/websocket`",
+        "`101 Switching Protocols` with a `Sec-WebSocket-Accept` header",
+        "`204 No Content` followed by WebSocket frames",
+        "`426 Upgrade Required` with the frames in the body"
+      ],
+      "answer": 1,
+      "explain": "The opening handshake is an HTTP/1.1 GET with `Upgrade: websocket`. The server answers 101 and proves it understood by hashing the client's key into `Sec-WebSocket-Accept`. After that the TCP connection carries WebSocket frames, not HTTP."
+    },
+    {
+      "id": "net-h23-11",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `sse_data(stream)` that parses a Server-Sent Events body given as one `str` and returns the list of event payloads.\n\nRules (a subset of the standard):\n- Lines end with `\\n`. A blank line ends the current event.\n- A line `data: X` or `data:X` adds `X` to the event (one leading space after the colon is removed).\n- Several `data` lines in one event are joined with `\\n`.\n- Lines starting with `:` are comments. Other fields (`event:`, `id:`, `retry:`) are ignored.\n- An event with no `data` lines produces nothing. An unfinished event at the end (no blank line) is dropped.",
+      "starter": "def sse_data(stream):\n    pass\n",
+      "solution": "def sse_data(stream):\n    events = []\n    data = []\n    lines = stream.split(\"\\n\")\n    for line in lines[:-1]:\n        if line == \"\":\n            if data:\n                events.append(\"\\n\".join(data))\n            data = []\n        elif line.startswith(\":\"):\n            continue\n        elif line.startswith(\"data:\"):\n            value = line[5:]\n            if value.startswith(\" \"):\n                value = value[1:]\n            data.append(value)\n    return events\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "sse_data('data: hello\\n\\ndata: world\\n\\n')",
+          "expected": [
+            "hello",
+            "world"
+          ]
+        },
+        {
+          "expr": "sse_data('data:{\"token\": \"a\"}\\n\\n')",
+          "expected": [
+            "{\"token\": \"a\"}"
+          ]
+        },
+        {
+          "expr": "sse_data('data: line one\\ndata: line two\\n\\n')",
+          "expected": [
+            "line one\nline two"
+          ]
+        },
+        {
+          "expr": "sse_data(': keep-alive\\n\\nevent: tick\\nid: 7\\ndata: x\\n\\n')",
+          "expected": [
+            "x"
+          ]
+        },
+        {
+          "expr": "sse_data('data: done\\n\\ndata: cut off')",
+          "expected": [
+            "done"
+          ]
+        },
+        {
+          "expr": "sse_data('data: a\\n\\ndata: b\\n')",
+          "expected": [
+            "a"
+          ]
+        },
+        {
+          "expr": "sse_data('')",
+          "expected": []
+        },
+        {
+          "expr": "sse_data('data:  two spaces\\n\\n')",
+          "expected": [
+            " two spaces"
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "SSE framing is line-based text: the blank line is the only event boundary. That is why a proxy that buffers the response delays whole events, and why a client must keep partial data until the blank line arrives."
+    },
+    {
+      "id": "net-h23-12",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `ws_accept(key)` that returns the `Sec-WebSocket-Accept` value (a `str`) for a client's `Sec-WebSocket-Key` (a `str`).\nRFC 6455: append the fixed GUID `258EAFA5-E914-47DA-95CA-C5AB0DC85B11` to the key, take the SHA-1 digest, and base64-encode it.",
+      "starter": "def ws_accept(key):\n    pass\n",
+      "solution": "import base64\nimport hashlib\n\ndef ws_accept(key):\n    digest = hashlib.sha1((key + \"258EAFA5-E914-47DA-95CA-C5AB0DC85B11\").encode(\"ascii\")).digest()\n    return base64.b64encode(digest).decode(\"ascii\")\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "ws_accept('dGhlIHNhbXBsZSBub25jZQ==')",
+          "expected": "s3pPLMBiTxaQ9kYGzzhZRbK+xOo="
+        },
+        {
+          "expr": "ws_accept('x3JJHMbDL1EzLkh9GBhXDw==')",
+          "expected": "HSmrc0sMlYUkAGmm5OPpG2HaGWk="
+        },
+        {
+          "expr": "ws_accept('AAAAAAAAAAAAAAAAAAAAAA==')",
+          "expected": "ICX+Yqv66kxgM0FcWaLWlFLwTAI="
+        },
+        {
+          "expr": "len(ws_accept('dGhlIHNhbXBsZSBub25jZQ=='))",
+          "expected": 28
+        },
+        {
+          "expr": "isinstance(ws_accept('dGhlIHNhbXBsZSBub25jZQ=='), str)",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The first test is the example from RFC 6455 section 1.3. The value is not a secret; it only proves the server really speaks WebSocket and did not answer from an HTTP cache."
+    },
+    {
+      "id": "net-h23-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In HTTP/2 and HTTP/3, where does the information from the HTTP/1.1 request line and `Host` header go?",
+      "options": [
+        "Into the first DATA frame as text",
+        "Into the TLS ClientHello",
+        "Into pseudo-header fields: `:method`, `:scheme`, `:authority`, `:path`",
+        "It is dropped; the stream ID identifies the resource"
+      ],
+      "answer": 2,
+      "explain": "There is no text request line in the binary protocols. A HEADERS frame carries the pseudo-headers first, then normal header fields; `:authority` plays the role of `Host`."
+    },
+    {
+      "id": "net-h23-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "The browser's `EventSource` API cannot be used for a typical LLM completion endpoint. Why, and what do web clients do instead?",
+      "options": [
+        "`EventSource` cannot parse `text/event-stream`; clients use WebSocket",
+        "`EventSource` only sends GET without a body; clients POST with `fetch` and read the streamed response body",
+        "`EventSource` needs HTTP/3; clients poll every second",
+        "`EventSource` buffers the whole response; clients use `XMLHttpRequest` with gzip"
+      ],
+      "answer": 1,
+      "explain": "The prompt goes in a POST body, which `EventSource` cannot send. The response is still SSE-formatted; the client reads it incrementally from `fetch`'s body stream and splits events on blank lines."
+    },
+    {
+      "id": "net-h23-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain head-of-line blocking at the HTTP layer and at the TCP layer. Which one does HTTP/2 fix, which does HTTP/3 fix, and how?",
+      "model_answer": "Head-of-line blocking means one stalled item at the front of a queue holds up everything behind it. In HTTP/1.1 a connection handles one request at a time and responses come back in order, so a slow response blocks the requests queued behind it on that connection: HTTP-level blocking. HTTP/2 fixes this by splitting messages into frames tagged with a stream ID and interleaving many streams on one connection. But all those frames still ride one TCP connection, and TCP delivers one ordered byte stream: if a segment is lost, the kernel holds back every later byte, even bytes of other streams, until the retransmission arrives. That is TCP-level blocking, and HTTP/2 can make it worse because everything is on one connection. HTTP/3 runs on QUIC, which keeps ordering per stream: a lost packet delays only the streams whose data it carried, and the others are delivered.",
+      "rubric": [
+        "Defines HOL blocking: a stalled item at the front delays everything behind it",
+        "HTTP/1.1: one request at a time per connection, responses in order",
+        "HTTP/2 multiplexes streams as frames on one connection and removes the HTTP-level blocking",
+        "TCP's single ordered byte stream means one lost segment stalls all HTTP/2 streams",
+        "QUIC orders data per stream, so loss only delays the affected stream"
+      ],
+      "explain": "The two problems live at different layers, which is why fixing the second one needed a new transport."
+    },
+    {
+      "id": "net-h23-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "nginx sits in front of an app that streams tokens with SSE. Name the settings that matter and what goes wrong without each.",
+      "model_answer": "Response buffering must be off for the streaming location (`proxy_buffering off`, or the app sends `X-Accel-Buffering: no`); otherwise nginx collects the response and the client gets the tokens in one burst at the end. `proxy_read_timeout` must be longer than the longest pause between two chunks from the upstream (the default is 60 s), or nginx cuts a slow generation off with a 504. Use `proxy_http_version 1.1` with an empty `Connection` header so upstream connections are kept alive and reused. Compression should be off for `text/event-stream`, because gzip holds data back to fill a block. And the app itself must flush each event instead of building the whole body.",
+      "rubric": [
+        "Buffering off (`proxy_buffering off` or `X-Accel-Buffering: no`), else tokens arrive in a burst",
+        "`proxy_read_timeout` above the longest gap between chunks, else 504 mid-generation",
+        "HTTP/1.1 and keep-alive to the upstream",
+        "No gzip on the event stream, and the app must flush each event"
+      ],
+      "explain": "To find which layer buffers, run `curl -N` against each hop in turn: the app, the proxy, the public URL."
+    }
+  ]
+}

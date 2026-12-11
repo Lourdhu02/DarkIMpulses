@@ -1,0 +1,435 @@
+{
+ "track": "ai",
+ "phase": "Phase 3 · Transformers and LLMs from scratch",
+ "order": 30,
+ "title": "Tokenisation: byte-level BPE",
+ "est_hours": 8,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p3-tok-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A byte-level BPE tokenizer is created with one special token `<|endoftext|>` and no merges yet. How many entries does its vocabulary have?",
+   "options": [
+    "256",
+    "129",
+    "1,114,113",
+    "257"
+   ],
+   "answer": 3,
+   "explain": "The initial vocabulary is all 256 byte values plus each special token: 256 + 1 = 257. It does not depend on ASCII or on the number of Unicode code points."
+  },
+  {
+   "id": "ai-p3-tok-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "`train_bpe` runs on a byte-level tokenizer with `vocab_size=1000` and one special token. `vocab_size` counts bytes, special tokens and merges together. How many merges are learned, assuming the corpus never runs out of pairs?",
+   "match": "number",
+   "accept": [
+    743
+   ],
+   "tol": 0,
+   "explain": "1000 - 256 bytes - 1 special token = 743 merges. Each merge adds exactly one vocabulary entry."
+  },
+  {
+   "id": "ai-p3-tok-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Why can a byte-level BPE tokenizer encode any Unicode string without an unknown token?",
+   "options": [
+    "The merge table is trained until every word of every language has its own token",
+    "Every string is a sequence of UTF-8 bytes and all 256 byte values are in the vocabulary, so unmerged bytes are always a fallback",
+    "Characters outside the training corpus are mapped to the nearest known character before encoding",
+    "The pre-tokenizer drops any character it has not seen in training"
+   ],
+   "answer": 1,
+   "explain": "Merges only ever combine existing tokens, and the base tokens cover every possible byte. Text never seen in training simply falls back to more, shorter tokens (Sennrich et al. 2016 used characters; GPT-2 moved to bytes for exactly this reason)."
+  },
+  {
+   "id": "ai-p3-tok-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Merges were learned in this order: 1. (`a`, `b`)  2. (`b`, `c`). What does encoding the pre-token `abc` produce?",
+   "options": [
+    "`a`, `bc`",
+    "`abc`",
+    "`ab`, `c`",
+    "`a`, `b`, `c`"
+   ],
+   "answer": 2,
+   "explain": "Encoding replays merges in the order they were learned. Merge 1 turns a b c into ab c; merge 2 then finds no adjacent (b, c). Picking (b, c) first is the classic mistake of matching greedily instead of by merge rank."
+  },
+  {
+   "id": "ai-p3-tok-05",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "With no merges applied, how many tokens does a byte-level tokenizer produce for the string `naïve`?",
+   "match": "number",
+   "accept": [
+    6
+   ],
+   "tol": 0,
+   "explain": "ï (U+00EF) takes two bytes in UTF-8, the other four characters one each: 6 bytes, so 6 tokens."
+  },
+  {
+   "id": "ai-p3-tok-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You decode a slice of token ids that ends in the middle of a multibyte character. What is the correct behaviour of `decode`?",
+   "options": [
+    "Concatenate the token bytes and decode as UTF-8 with invalid sequences replaced by U+FFFD",
+    "Raise `UnicodeDecodeError`, because a tokenizer must never emit partial text",
+    "Decode each token to a string separately and join the strings",
+    "Drop tokens from the end until the bytes form valid UTF-8, without marking the loss"
+   ],
+   "answer": 0,
+   "explain": "Token boundaries are byte boundaries, not character boundaries, so an arbitrary slice can be invalid UTF-8. Decoding the concatenated bytes with `errors='replace'` is total and visible. Decoding token by token would corrupt every character split across two tokens."
+  },
+  {
+   "id": "ai-p3-tok-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How must special tokens such as `<|endoftext|>` be handled while training BPE?",
+   "options": [
+    "Leave them in the text so the trainer learns to merge their bytes into one token",
+    "Split the text on them before pre-tokenization, so their bytes are never counted and no merge crosses them",
+    "Replace them with a space so pre-tokenization treats them as a word boundary",
+    "Count them like any other pre-token but give them double weight"
+   ],
+   "answer": 1,
+   "explain": "A special token gets its own reserved id. If its bytes stayed in the stream, pairs such as (`<`, `|`) would pollute the statistics and merges could glue document ends to the next document's start."
+  },
+  {
+   "id": "ai-p3-tok-08",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Two pairs tie for the highest count: (`b' t'`, `b'h'`) and (`b't'`, `b'he'`). The rule is: ties go to the lexicographically greater pair, compared as tuples of bytes. Which pair is merged?",
+   "options": [
+    "(`b' t'`, `b'h'`): a leading space sorts after every letter",
+    "(`b' t'`, `b'h'`): the pair whose first element is longer wins",
+    "(`b't'`, `b'he'`): tuples compare element by element, and `b't'` > `b' t'` because 0x74 > 0x20",
+    "Neither: a tie ends training early"
+   ],
+   "answer": 2,
+   "explain": "Python compares the tuples by first element, and bytes objects byte by byte: `b't'` starts with 0x74, `b' t'` with 0x20. A deterministic tie-break is what makes a merge list reproducible against reference merges."
+  },
+  {
+   "id": "ai-p3-tok-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "BPE training counts pairs over a table of pre-tokens and their frequencies instead of over the raw byte stream. Which consequence follows?",
+   "options": [
+    "Pairs inside frequent pre-tokens are counted once, however often the pre-token occurs",
+    "The merge order becomes independent of the corpus",
+    "Whitespace can never be part of a token",
+    "A pair made of the last byte of one pre-token and the first byte of the next is never counted, so no token spans two pre-tokens"
+   ],
+   "answer": 3,
+   "explain": "Each distinct pre-token is processed once and its pairs are weighted by its frequency. Merges stay inside pre-tokens. With the GPT-2 pattern a leading space is part of the pre-token, so whitespace does end up inside tokens."
+  },
+  {
+   "id": "ai-p3-tok-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The merge (`a`, `a`) -> `Z` is applied left to right, without overlaps, to the sequence `a a a a a`. What is the result?",
+   "options": [
+    "`Z Z Z`",
+    "`a Z Z`",
+    "`Z a Z`",
+    "`Z Z a`"
+   ],
+   "answer": 3,
+   "explain": "Scanning from the left: positions 0-1 merge, 2-3 merge, position 4 has no partner. Counting sees four overlapping (a, a) pairs, but replacement consumes two tokens at a time."
+  },
+  {
+   "id": "ai-p3-tok-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The GPT-2 pre-tokenizer keeps a leading space attached to the following word. What does that imply?",
+   "options": [
+    "`hello` at the start of a text and ` hello` in the middle of a sentence are different token sequences",
+    "Spaces are removed before encoding and re-inserted by `decode`",
+    "Every token begins with a space",
+    "Two consecutive spaces always become one token"
+   ],
+   "answer": 0,
+   "explain": "Because the space belongs to the word that follows it, the same word has two spellings in the vocabulary. This is why prompts that end with or without a trailing space behave differently."
+  },
+  {
+   "id": "ai-p3-tok-12",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "To pre-tokenize a 10 GB corpus in parallel you cut the file into chunks. Where may the chunk boundaries be placed so the summed counts equal a single-process run?",
+   "options": [
+    "At any byte offset, because pair counts are additive",
+    "Only at occurrences of a special token that delimits documents, because no pre-token or merge can cross it",
+    "At every multiple of the chunk size rounded to the next space",
+    "At any byte offset that is not inside a multibyte character"
+   ],
+   "answer": 1,
+   "explain": "An arbitrary cut can split a pre-token (or a whitespace run the regex treats as one unit) into two different pre-tokens. Special tokens are split out before pre-tokenization anyway, so cutting there changes nothing."
+  },
+  {
+   "id": "ai-p3-tok-13",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "GPT-2's vocabulary has 50,257 entries: 256 byte tokens, one special token, and the rest from merges. How many merges is that?",
+   "match": "number",
+   "accept": [
+    50000
+   ],
+   "tol": 0,
+   "explain": "50,257 - 256 - 1 = 50,000 merges (Radford et al. 2019)."
+  },
+  {
+   "id": "ai-p3-tok-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `merge(ids, pair, new_id)`: return a new list in which every non-overlapping occurrence of the adjacent pair `pair`, scanning left to right, is replaced by `new_id`.",
+   "starter": "def merge(ids, pair, new_id):\n    pass\n",
+   "solution": "def merge(ids, pair, new_id):\n    out = []\n    i = 0\n    while i < len(ids):\n        if i + 1 < len(ids) and ids[i] == pair[0] and ids[i + 1] == pair[1]:\n            out.append(new_id)\n            i += 2\n        else:\n            out.append(ids[i])\n            i += 1\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "merge([1, 2, 1, 2, 3], (1, 2), 9)",
+     "expected": [
+      9,
+      9,
+      3
+     ]
+    },
+    {
+     "expr": "merge([5, 5, 5], (5, 5), 7)",
+     "expected": [
+      7,
+      5
+     ]
+    },
+    {
+     "expr": "merge([5, 5, 5, 5], (5, 5), 7)",
+     "expected": [
+      7,
+      7
+     ]
+    },
+    {
+     "expr": "merge([], (1, 2), 9)",
+     "expected": []
+    },
+    {
+     "expr": "merge([1, 2], (2, 1), 9)",
+     "expected": [
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "merge([3, 1, 2], (1, 2), 9)",
+     "expected": [
+      3,
+      9
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Advance by two after a match and by one otherwise. The `[5, 5, 5]` case checks that matches do not overlap; the last case checks a match at the end of the list."
+  },
+  {
+   "id": "ai-p3-tok-15",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `bpe_train(ids, num_merges)`. `ids` is a list of ints below 256. Repeat up to `num_merges` times: count every adjacent pair (overlapping occurrences each count), take the most frequent, break ties by the lexicographically greater pair, and replace it left to right with a new id (256, 257, ...). Stop early if no pair is left. Return `(merges, final_ids)` with `merges` a list of pairs in learned order.",
+   "starter": "def bpe_train(ids, num_merges):\n    pass\n",
+   "solution": "def merge(ids, pair, new_id):\n    out = []\n    i = 0\n    while i < len(ids):\n        if i + 1 < len(ids) and ids[i] == pair[0] and ids[i + 1] == pair[1]:\n            out.append(new_id)\n            i += 2\n        else:\n            out.append(ids[i])\n            i += 1\n    return out\n\n\ndef bpe_train(ids, num_merges):\n    ids = list(ids)\n    merges = []\n    for n in range(num_merges):\n        counts = {}\n        for p in zip(ids, ids[1:]):\n            counts[p] = counts.get(p, 0) + 1\n        if not counts:\n            break\n        best = max(counts, key=lambda p: (counts[p], p))\n        ids = merge(ids, best, 256 + n)\n        merges.append(best)\n    return merges, ids\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "bpe_train(list(b'aaabdaaabac'), 3)",
+     "expected": [
+      [
+       [
+        97,
+        97
+       ],
+       [
+        256,
+        97
+       ],
+       [
+        257,
+        98
+       ]
+      ],
+      [
+       258,
+       100,
+       258,
+       97,
+       99
+      ]
+     ]
+    },
+    {
+     "expr": "bpe_train(list(b'abab'), 1)",
+     "expected": [
+      [
+       [
+        97,
+        98
+       ]
+      ],
+      [
+       256,
+       256
+      ]
+     ]
+    },
+    {
+     "expr": "bpe_train(list(b'ab'), 5)",
+     "expected": [
+      [
+       [
+        97,
+        98
+       ]
+      ],
+      [
+       256
+      ]
+     ]
+    },
+    {
+     "expr": "bpe_train([], 3)",
+     "expected": [
+      [],
+      []
+     ]
+    },
+    {
+     "expr": "bpe_train(list(b'abcabc'), 2)",
+     "expected": [
+      [
+       [
+        98,
+        99
+       ],
+       [
+        97,
+        256
+       ]
+      ],
+      [
+       257,
+       257
+      ]
+     ]
+    },
+    {
+     "expr": "bpe_train(list(b'zzzz'), 2)",
+     "expected": [
+      [
+       [
+        122,
+        122
+       ],
+       [
+        256,
+        256
+       ]
+      ],
+      [
+       257
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The core loop is count, pick with `max(counts, key=lambda p: (counts[p], p))`, replace. `b'ab'` runs out of pairs after one merge; `b'abcabc'` exercises the tie-break, where (b, c) beats (a, b)."
+  },
+  {
+   "id": "ai-p3-tok-16",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `bpe_encode(ids, merges)`. `ids` is a list of byte values; `merges` is a list of pairs in learned order, where pair number `n` (0-based) produces id `256 + n`. Apply the merges in learned order and return the resulting ids.",
+   "starter": "def bpe_encode(ids, merges):\n    pass\n",
+   "solution": "def merge(ids, pair, new_id):\n    out = []\n    i = 0\n    while i < len(ids):\n        if i + 1 < len(ids) and ids[i] == pair[0] and ids[i + 1] == pair[1]:\n            out.append(new_id)\n            i += 2\n        else:\n            out.append(ids[i])\n            i += 1\n    return out\n\n\ndef bpe_encode(ids, merges):\n    ids = list(ids)\n    for n, pair in enumerate(merges):\n        ids = merge(ids, tuple(pair), 256 + n)\n    return ids\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "bpe_encode(list(b'abc'), [(97, 98), (98, 99)])",
+     "expected": [
+      256,
+      99
+     ]
+    },
+    {
+     "expr": "bpe_encode(list(b'abc'), [(98, 99), (97, 98)])",
+     "expected": [
+      97,
+      256
+     ]
+    },
+    {
+     "expr": "bpe_encode(list(b'aaa'), [(97, 97), (256, 97)])",
+     "expected": [
+      257
+     ]
+    },
+    {
+     "expr": "bpe_encode(list(b'xyz'), [(97, 98)])",
+     "expected": [
+      120,
+      121,
+      122
+     ]
+    },
+    {
+     "expr": "bpe_encode([], [(97, 98)])",
+     "expected": []
+    },
+    {
+     "expr": "bpe_encode(list(b'aaaa'), [(97, 97), (256, 256)])",
+     "expected": [
+      257
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Replaying merges in rank order reproduces what training did to the corpus. The first two tests show that the same pairs in a different order give different tokens."
+  },
+  {
+   "id": "ai-p3-tok-17",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "You can train a BPE tokenizer with 4k, 32k or 256k entries for the same model and data. Explain what changes as the vocabulary grows and where the trade-off sits.",
+   "model_answer": "A larger vocabulary compresses text into fewer tokens, so a fixed context window covers more text and each sequence costs fewer forward positions; attention cost falls quadratically with the shorter length. The price is paid in the embedding and output matrices, which grow as V x d_model, and in the softmax over V at every position. Large vocabularies also contain many rare tokens whose embeddings see few updates, and near-duplicate tokens (case, leading space, plural) that split statistics. Very small vocabularies push the model to spend depth on assembling words from pieces and make sequences long. The useful range is set by model size: for a small model the embedding table can dominate the parameter count, so a 10k vocabulary is sensible for a TinyStories-scale model while 32k to 100k+ suits large models. Bytes per token on held-out text is the number to measure.",
+   "rubric": [
+    "Larger vocabulary means fewer tokens per byte: more text per context window and less sequence compute",
+    "Embedding and output-projection parameters and the softmax cost grow linearly with V",
+    "Rare tokens are undertrained; near-duplicate tokens fragment the statistics",
+    "Too small a vocabulary gives long sequences and makes the model compose words itself",
+    "The right size depends on model scale and is judged by compression (bytes per token) and parameter share"
+   ],
+   "explain": "There is no free choice: sequence length, parameter share and how well each token is trained all move together."
+  },
+  {
+   "id": "ai-p3-tok-18",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A naive BPE trainer recounts all pairs over the whole corpus after every merge. Explain why this is slow and describe the changes that make training on gigabytes practical.",
+   "model_answer": "Naive training costs O(merges x corpus size): each of tens of thousands of merges rescans everything. First, pre-tokenize once and keep a table of distinct pre-tokens with their frequencies, so each distinct word is processed once per merge instead of once per occurrence; pre-tokenization itself is embarrassingly parallel if chunks are cut at document delimiters. Second, update counts incrementally: a merge of (a, b) only changes pairs that touch an occurrence of (a, b), so decrement the neighbouring pairs (x, a) and (b, y), increment (x, ab) and (ab, y), and leave everything else alone. Third, keep an index from each pair to the pre-tokens that contain it, so only those are rewritten. Fourth, find the maximum quickly, with a heap or a tracked maximum that respects the tie-break. The result must still be identical to the naive algorithm, which is what reference merges check.",
+   "rubric": [
+    "Naive cost is merges x corpus because all pairs are recounted every merge",
+    "Pre-tokenize once into a frequency table of distinct pre-tokens (and do that step in parallel)",
+    "After a merge, update only the counts of pairs adjacent to the merged occurrences",
+    "Keep an index from pair to the pre-tokens containing it so only those are touched",
+    "Output must stay identical to the naive algorithm, including the tie-break"
+   ],
+   "explain": "The algorithm is unchanged; only the bookkeeping is. Most of the speed-up comes from the frequency table and incremental pair counts."
+  }
+ ]
+}

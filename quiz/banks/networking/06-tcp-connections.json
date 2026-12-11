@@ -1,0 +1,280 @@
+{
+  "track": "networking",
+  "phase": "Phase 4 · Transport layer",
+  "order": 6,
+  "title": "UDP vs TCP, sockets, the handshake, the close and TIME_WAIT",
+  "est_hours": 10,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-tcp-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which service does UDP provide to an application?",
+      "options": [
+        "An ordered byte stream without retransmission",
+        "Reliable delivery without ordering",
+        "Datagrams delivered to a port, with a checksum, and nothing else",
+        "Congestion control without reliability"
+      ],
+      "answer": 2,
+      "explain": "UDP adds ports and a checksum to IP. No connection, no ordering, no retransmission, no congestion control: a protocol on top (DNS, QUIC, RTP) decides what it needs."
+    },
+    {
+      "id": "net-tcp-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A sender calls `send()` twice with 100 bytes each. The receiver then calls `recv(4096)` once.\n\nWhich outcome is possible with TCP but not with UDP?",
+      "options": [
+        "The single `recv` returns exactly the first 100 bytes",
+        "The single `recv` returns all 200 bytes",
+        "The data never arrives",
+        "The second 100 bytes arrive before the first"
+      ],
+      "answer": 1,
+      "explain": "TCP is a byte stream with no message boundaries, so two writes can be read as one (or as three). UDP preserves boundaries: one `recv` returns one datagram. That is why TCP protocols need framing (lengths or delimiters)."
+    },
+    {
+      "id": "net-tcp-03",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A web server listens on port 443 and has 10,000 clients connected. How does the kernel tell the connections apart?",
+      "options": [
+        "By the 4-tuple: source IP, source port, destination IP, destination port",
+        "Each connection is moved to its own server port",
+        "By the TCP sequence number of each segment",
+        "By the client's MAC address"
+      ],
+      "answer": 0,
+      "explain": "All 10,000 connections share the server's IP and port 443; the client's IP and ephemeral port make each 4-tuple unique."
+    },
+    {
+      "id": "net-tcp-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A client sends a SYN with sequence number 7000. The server answers with a SYN-ACK carrying sequence number 3000. What acknowledgment number is in that SYN-ACK?",
+      "match": "number",
+      "accept": [
+        7001
+      ],
+      "tol": 0,
+      "explain": "A SYN consumes one sequence number, so the server acknowledges 7000 + 1 = 7001: 'the next byte I expect from you'."
+    },
+    {
+      "id": "net-tcp-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "The client's initial sequence number was 7000. After the handshake it sends 500 bytes of data in one segment. What acknowledgment number does the server send for that segment?",
+      "match": "number",
+      "accept": [
+        7501
+      ],
+      "tol": 0,
+      "explain": "The SYN took 7000, so the first data byte is 7001. Bytes 7001 to 7500 are received; the next expected byte is 7501."
+    },
+    {
+      "id": "net-tcp-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A server is so busy that it stops calling `accept()`, and its accept queue fills up. What do new clients on Linux typically experience?",
+      "options": [
+        "Immediate 'connection refused', because the kernel sends RST",
+        "Slow connects that eventually time out, because their handshakes are dropped and retried",
+        "Their data is queued by the kernel without limit",
+        "A TLS error from the server"
+      ],
+      "answer": 1,
+      "explain": "With the queue full, Linux by default drops the SYN or the final ACK instead of resetting, and the client retransmits with backoff. So overload looks like timeouts, while 'refused' means nothing is listening."
+    },
+    {
+      "id": "net-tcp-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ ss -tan '( sport = :8000 or dport = :8000 )'\nState      Recv-Q  Send-Q   Local Address:Port    Peer Address:Port\nLISTEN     0       5        127.0.0.1:8000        0.0.0.0:*\nESTAB      0       0        127.0.0.1:8000        127.0.0.1:40112\nESTAB      0       0        127.0.0.1:40112       127.0.0.1:8000\nTIME-WAIT  0       0        127.0.0.1:8000        127.0.0.1:40098\n```\n\nClient and server both run on this machine. Which reading is correct?",
+      "options": [
+        "One connection is open, shown from both ends; an earlier connection was closed first by the server",
+        "Two connections are open, and a third is being opened",
+        "One connection is open, and an earlier one was closed first by the client",
+        "The server has a backlog of 5 unaccepted connections"
+      ],
+      "answer": 0,
+      "explain": "The two ESTAB lines are the two sockets of one connection (ports 8000 and 40112 mirrored). TIME-WAIT is held by the side that sent the first FIN, and its local port is 8000: the server. The 5 under Send-Q on the LISTEN line is the backlog limit, not a count."
+    },
+    {
+      "id": "net-tcp-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`ss` shows hundreds of sockets in CLOSE-WAIT belonging to your service, and the number keeps growing. What does it mean?",
+      "options": [
+        "Your application closed first and is waiting 60 seconds",
+        "The peers are not acknowledging your FINs",
+        "The kernel is waiting for the peers' retransmissions",
+        "The peers have closed, but your application never calls `close()` on those sockets"
+      ],
+      "answer": 3,
+      "explain": "CLOSE-WAIT: FIN received and ACKed, waiting for the local application to close. The kernel has no timer for it, so it is a leak in your code (an error path without `close`, a missing context manager) and it holds file descriptors until the process ends."
+    },
+    {
+      "id": "net-tcp-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which side of a TCP connection ends up in TIME-WAIT?",
+      "options": [
+        "Always the client",
+        "Always the server",
+        "The side that sends the first FIN",
+        "The side that receives the first FIN"
+      ],
+      "answer": 2,
+      "explain": "The active closer goes FIN-WAIT-1, FIN-WAIT-2, TIME-WAIT. The passive closer goes CLOSE-WAIT, LAST-ACK, CLOSED and never waits."
+    },
+    {
+      "id": "net-tcp-10",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "For how many seconds does Linux keep a socket in TIME-WAIT?",
+      "match": "number",
+      "accept": [
+        60
+      ],
+      "tol": 0,
+      "explain": "Linux uses a fixed 60 seconds. RFC 9293 defines it as 2 × MSL with MSL = 2 minutes, but Linux hard-codes the shorter value."
+    },
+    {
+      "id": "net-tcp-11",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "A service opens a new TCP connection for every call to one API endpoint (same destination IP and port) and closes it itself.\nLinux's default ephemeral port range is 32768 to 60999, and TIME-WAIT lasts 60 s.\nAbout how many calls per second can it sustain before `connect()` fails for lack of a free port? Round to the nearest whole number.",
+      "match": "number",
+      "accept": [
+        471,
+        470
+      ],
+      "tol": 0.02,
+      "explain": "60999 − 32768 + 1 = 28,232 ports. Each closed connection holds its port for 60 s, so the steady rate is 28,232 / 60 ≈ 471 per second. Reusing connections removes the limit."
+    },
+    {
+      "id": "net-tcp-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "That service now fails with 'Cannot assign requested address' and `ss` shows about 28,000 sockets in TIME-WAIT. Which fix removes the cause?",
+      "options": [
+        "Set `SO_REUSEADDR` on the client sockets",
+        "Raise the listen backlog on the API server",
+        "Lower `tcp_fin_timeout` to 5 seconds",
+        "Use one shared HTTP client with keep-alive, so calls reuse a few connections"
+      ],
+      "answer": 3,
+      "explain": "The ports are consumed by opening and closing a connection per call. Pooling stops that. `tcp_tw_reuse` or a wider port range only move the ceiling; `tcp_fin_timeout` governs FIN-WAIT-2, not TIME-WAIT; `SO_REUSEADDR` is about binding a listening port."
+    },
+    {
+      "id": "net-tcp-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\nIP 127.0.0.1.8000 > 127.0.0.1.51514: Flags [P.], seq 1:156, ack 79, win 512, length 155\nIP 127.0.0.1.51514 > 127.0.0.1.8000: Flags [.], ack 156, win 511, length 0\nIP 127.0.0.1.8000 > 127.0.0.1.51514: Flags [F.], seq 156, ack 79, win 512, length 0\nIP 127.0.0.1.51514 > 127.0.0.1.8000: Flags [F.], seq 79, ack 157, win 512, length 0\nIP 127.0.0.1.8000 > 127.0.0.1.51514: Flags [.], ack 80, win 512, length 0\n```\n\nAfter the last line, which socket is in TIME-WAIT?",
+      "options": [
+        "The client's (port 51514), because it sent the last FIN",
+        "Both, because both sent a FIN",
+        "The server's (port 8000), because it sent the first FIN",
+        "Neither, because the close needed only three segments"
+      ],
+      "answer": 2,
+      "explain": "Port 8000 sends `[F.]` first, so it is the active closer. The client's ACK of that FIN is combined with its own FIN (ack 157), giving a three-segment close, and the server's final ACK puts the server in TIME-WAIT."
+    },
+    {
+      "id": "net-tcp-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `tcp_walk(events)`: start in state `'CLOSED'`, apply each event in order, and return the list of states after each event.\nRaise `ValueError` for an event that is not valid in the current state.\n\nStates: `CLOSED LISTEN SYN-SENT SYN-RECEIVED ESTABLISHED FIN-WAIT-1 FIN-WAIT-2 CLOSING TIME-WAIT CLOSE-WAIT LAST-ACK`\n\nEvents: `active_open` (send SYN), `passive_open`, `rcv_syn` (and send SYN-ACK), `rcv_syn_ack` (and send ACK), `rcv_ack`, `close` (send FIN), `rcv_fin` (and send ACK), `timeout` (2 × MSL has passed).\n\nFollow the standard TCP state machine, including a simultaneous close (a FIN arriving in FIN-WAIT-1).",
+      "starter": "def tcp_walk(events):\n    pass\n",
+      "solution": "TRANSITIONS = {\n    (\"CLOSED\", \"active_open\"): \"SYN-SENT\",\n    (\"CLOSED\", \"passive_open\"): \"LISTEN\",\n    (\"LISTEN\", \"rcv_syn\"): \"SYN-RECEIVED\",\n    (\"SYN-SENT\", \"rcv_syn_ack\"): \"ESTABLISHED\",\n    (\"SYN-RECEIVED\", \"rcv_ack\"): \"ESTABLISHED\",\n    (\"ESTABLISHED\", \"close\"): \"FIN-WAIT-1\",\n    (\"ESTABLISHED\", \"rcv_fin\"): \"CLOSE-WAIT\",\n    (\"FIN-WAIT-1\", \"rcv_ack\"): \"FIN-WAIT-2\",\n    (\"FIN-WAIT-1\", \"rcv_fin\"): \"CLOSING\",\n    (\"FIN-WAIT-2\", \"rcv_fin\"): \"TIME-WAIT\",\n    (\"CLOSING\", \"rcv_ack\"): \"TIME-WAIT\",\n    (\"CLOSE-WAIT\", \"close\"): \"LAST-ACK\",\n    (\"LAST-ACK\", \"rcv_ack\"): \"CLOSED\",\n    (\"TIME-WAIT\", \"timeout\"): \"CLOSED\",\n}\n\ndef tcp_walk(events):\n    state = \"CLOSED\"\n    out = []\n    for event in events:\n        if (state, event) not in TRANSITIONS:\n            raise ValueError(f\"{event} is not valid in {state}\")\n        state = TRANSITIONS[(state, event)]\n        out.append(state)\n    return out\n",
+      "setup": "def raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\n",
+      "tests": [
+        {
+          "expr": "tcp_walk(['active_open', 'rcv_syn_ack', 'close', 'rcv_ack', 'rcv_fin', 'timeout'])",
+          "expected": [
+            "SYN-SENT",
+            "ESTABLISHED",
+            "FIN-WAIT-1",
+            "FIN-WAIT-2",
+            "TIME-WAIT",
+            "CLOSED"
+          ]
+        },
+        {
+          "expr": "tcp_walk(['passive_open', 'rcv_syn', 'rcv_ack', 'rcv_fin', 'close', 'rcv_ack'])",
+          "expected": [
+            "LISTEN",
+            "SYN-RECEIVED",
+            "ESTABLISHED",
+            "CLOSE-WAIT",
+            "LAST-ACK",
+            "CLOSED"
+          ]
+        },
+        {
+          "expr": "tcp_walk(['active_open', 'rcv_syn_ack', 'close', 'rcv_fin', 'rcv_ack'])",
+          "expected": [
+            "SYN-SENT",
+            "ESTABLISHED",
+            "FIN-WAIT-1",
+            "CLOSING",
+            "TIME-WAIT"
+          ]
+        },
+        {
+          "expr": "tcp_walk([])",
+          "expected": []
+        },
+        {
+          "expr": "raises(lambda: tcp_walk(['rcv_fin']))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: tcp_walk(['active_open', 'rcv_syn_ack', 'rcv_fin', 'timeout']))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: tcp_walk(['passive_open', 'close_everything']))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The two columns of the close are the thing to remember: active closer FIN-WAIT-1, FIN-WAIT-2, TIME-WAIT; passive closer CLOSE-WAIT, LAST-ACK. CLOSE-WAIT has no timer: only the application's `close` leaves it."
+    },
+    {
+      "id": "net-tcp-15",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Describe the TCP 3-way handshake with sequence and acknowledgment numbers, and explain why two messages are not enough.",
+      "model_answer": "The client sends SYN with its initial sequence number x. The server replies SYN-ACK: its own initial sequence number y, and ack = x + 1. The client replies ACK with ack = y + 1. The SYN flag consumes one sequence number, which is why the acks are +1. Each side must both announce its own starting number and learn that the other side received it: that is two announcements and two acknowledgments, and the server's announcement and acknowledgment travel together, giving three segments. With only two, the server would never know the client had received its sequence number, and a delayed duplicate SYN from an old connection would make the server open a connection the client does not want. The initial numbers are random, to make spoofing hard and to keep old segments from being accepted. Options such as MSS, window scaling and SACK are also agreed in the SYNs. The client goes SYN-SENT then ESTABLISHED; the server LISTEN, SYN-RECEIVED, ESTABLISHED.",
+      "rubric": [
+        "SYN seq=x, SYN-ACK seq=y ack=x+1, ACK ack=y+1",
+        "Each side's initial sequence number must be acknowledged; the middle two messages are merged",
+        "Two messages would leave the server unsure and open to stale duplicate SYNs",
+        "ISNs are randomised; options (MSS, window scale, SACK) are negotiated in the SYNs",
+        "States: SYN-SENT and SYN-RECEIVED lead to ESTABLISHED"
+      ],
+      "explain": "A SYN and a FIN each use up one sequence number even though they carry no data."
+    },
+    {
+      "id": "net-tcp-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Why does TIME_WAIT exist, when does it become a problem, and what do you do about it?",
+      "model_answer": "The side that closes first sends the last ACK of the close and then waits in TIME-WAIT for 2 × MSL (60 s on Linux). First reason: that last ACK may be lost. The peer would then resend its FIN, and the closer must still know the connection to answer with an ACK; without the wait it would answer with a RST and the peer would see an error. Second reason: segments of this connection may still be wandering in the network. If the same 4-tuple were reused at once, a late segment could be accepted as data of the new connection; waiting lets them expire. It becomes a problem for a client that opens and closes many short connections to the same destination IP and port: only the source port differs, there are about 28,000 ephemeral ports, each stays blocked for 60 s, and `connect()` starts failing with EADDRNOTAVAIL. The real fix is not to close so many connections: keep-alive and connection pools. Mitigations are `tcp_tw_reuse` for outgoing connections, a wider `ip_local_port_range`, more destination addresses, or letting the other side close first. For a restarted server that cannot bind its port, `SO_REUSEADDR` is the answer.",
+      "rubric": [
+        "Held by the active closer for 2 × MSL (60 s on Linux)",
+        "Reason 1: a lost final ACK makes the peer resend FIN, which must be ACKed, not reset",
+        "Reason 2: old segments of the connection must die before the 4-tuple is reused",
+        "Problem: many short outgoing connections to one destination exhaust ephemeral ports",
+        "Real fix: reuse connections (keep-alive, pools)",
+        "Mitigations: tcp_tw_reuse, wider port range, peer closes first; SO_REUSEADDR for server restarts"
+      ],
+      "explain": "TIME-WAIT is a feature. The usual mistake is trying to shorten it instead of reducing how often connections are closed."
+    }
+  ]
+}

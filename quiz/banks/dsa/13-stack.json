@@ -1,0 +1,425 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 13,
+ "title": "Stack and monotonic stack",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-st-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Why is a stack the natural structure for checking that brackets such as `([]{})` are\nproperly nested?",
+   "options": [
+    "The most recently opened bracket is the one that must be closed next, which is last in, first out",
+    "Brackets must be closed in the order they were opened, which is first in, first out",
+    "A stack sorts the brackets by type",
+    "A stack allows O(1) lookup of any open bracket by position"
+   ],
+   "answer": 0,
+   "explain": "Nesting means the innermost open bracket closes first. A stack keeps exactly that bracket on top. First in, first out would describe `([)]`, which is not nested."
+  },
+  {
+   "id": "dsa-st-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "For each of `n` days you find the next later day with a higher value using a monotonic stack\nof indices. What is the total time? Answer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Each index is pushed once and popped at most once, so all the inner `while` pops together cost at most n. Total O(n), even though a single step can pop many items."
+  },
+  {
+   "id": "dsa-st-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef balanced(s):\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack = []\n    for ch in s:\n        if ch in '([{':\n            stack.append(ch)\n        elif ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n    return True\n```\n\nWhich input gets the wrong answer?",
+   "options": [
+    "`\"((\"` returns `True`: the stack must be empty at the end",
+    "`\")(\"` returns `True`: a closer on an empty stack is not checked",
+    "`\"(]\"` returns `True`: the bracket types are not compared",
+    "`\"\"` returns `False`: an empty string is rejected"
+   ],
+   "answer": 0,
+   "explain": "Closers are checked correctly, including against an empty stack. But unmatched openers are left on the stack and the function still returns True. The last line should be `return not stack`."
+  },
+  {
+   "id": "dsa-st-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A stack must also report its current minimum in O(1). A first attempt keeps one extra variable\n`self.low`, updated on every push with `min(self.low, x)`. What goes wrong?",
+   "options": [
+    "After popping the current minimum, the previous minimum is lost, and finding it needs an O(n) scan",
+    "Push becomes O(n)",
+    "It reports the maximum instead of the minimum",
+    "Nothing: one variable is enough"
+   ],
+   "answer": 0,
+   "explain": "Pushes are fine, but a pop of the minimum leaves no record of what the minimum was before. Storing the minimum-so-far alongside each item (or a second stack of minimums) keeps every earlier minimum ready."
+  },
+  {
+   "id": "dsa-st-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A postfix calculator handles `-` like this:\n\n```python\nstack.append(stack.pop() - stack.pop())\n```\n\nWhat does it give for the tokens `[\"7\", \"2\", \"-\"]`, and what should it give?",
+   "options": [
+    "-5, but it should give 5: the first pop is the right operand",
+    "5, which is correct",
+    "-5, which is correct",
+    "It raises `IndexError`"
+   ],
+   "answer": 0,
+   "explain": "The stack holds 7 then 2. The first pop returns 2 (the right operand) and the second returns 7, so the expression computes 2 - 7. Pop into named variables: `b = stack.pop(); a = stack.pop(); stack.append(a - b)`. The same applies to division."
+  },
+  {
+   "id": "dsa-st-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "For each day in a list of temperatures you need the number of days until a warmer one. Which\npattern fits best?",
+   "options": [
+    "A stack of indices whose temperatures decrease from bottom to top, popped when a warmer day arrives",
+    "A sliding window of fixed size",
+    "Sort the days by temperature, then binary search",
+    "Two pointers starting at both ends"
+   ],
+   "answer": 0,
+   "explain": "\"The next greater item to the right\" is the signature of a monotonic stack. Indices wait on the stack until a warmer day pops them, and that day's index minus theirs is the answer. Sorting loses the order that defines \"next\"."
+  },
+  {
+   "id": "dsa-st-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A monotonic stack is used to find, for each bar, the nearest bar to its left that is strictly\nlower. When the scan reaches bar `i`, bars are popped while they are at least as high as bar `i`.\nWhy is it safe to throw those bars away for good?",
+   "options": [
+    "Bar `i` is lower than or equal to them and closer to every later bar, so they can never be the nearest lower bar for anything to the right",
+    "Higher bars are never part of any answer",
+    "They are pushed back later in sorted order",
+    "Python lists cannot hold more than one bar of the same height"
+   ],
+   "answer": 0,
+   "explain": "For any later bar j, if a popped bar p were lower than j, then bar i (which is at most p and lies between p and j) would be lower too, and nearer. So p is dominated by i forever. Domination is the reason every monotonic-stack pop is safe."
+  },
+  {
+   "id": "dsa-st-08",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A postfix calculator must divide integers with truncation toward zero, as many languages do.\nIn Python, what is `int(-7 / 2)`?",
+   "match": "number",
+   "accept": [
+    -3
+   ],
+   "tol": 0,
+   "explain": "`-7 / 2` is -3.5 and `int` truncates toward zero, giving -3. Floor division `-7 // 2` gives -4, which is the wrong rounding for this kind of calculator. (For very large integers, float division loses precision; then use `abs` and fix the sign.)"
+  },
+  {
+   "id": "dsa-st-09",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Using a Python `list` as a stack, which pair of operations are both O(1)?",
+   "options": [
+    "`append(x)` and `pop()`",
+    "`insert(0, x)` and `pop(0)`",
+    "`append(x)` and `pop(0)`",
+    "`insert(0, x)` and `pop()`"
+   ],
+   "answer": 0,
+   "explain": "The top of the stack must be the end of the list. `append` is amortised O(1) and `pop()` with no argument is O(1). Anything at index 0 shifts every other item: O(n)."
+  },
+  {
+   "id": "dsa-st-10",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "A config file checker must confirm that `()`, `[]` and `{}` are properly nested. Other characters\nare ignored. Write `nested_ok(text)` returning `True` or `False`.\n\nExample: `nested_ok(\"f(a[1], {b: 2})\")` is `True`; `nested_ok(\"([)]\")` is `False`.",
+   "starter": "def nested_ok(text):\n    pass\n",
+   "solution": "def nested_ok(text):\n    pairs = {')': '(', ']': '[', '}': '{'}\n    stack = []\n    for ch in text:\n        if ch in '([{':\n            stack.append(ch)\n        elif ch in pairs:\n            if not stack or stack.pop() != pairs[ch]:\n                return False\n    return not stack\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "nested_ok('f(a[1], {b: 2})')",
+     "expected": true
+    },
+    {
+     "expr": "nested_ok('([)]')",
+     "expected": false
+    },
+    {
+     "expr": "nested_ok('')",
+     "expected": true
+    },
+    {
+     "expr": "nested_ok('((')",
+     "expected": false
+    },
+    {
+     "expr": "nested_ok('))')",
+     "expected": false
+    },
+    {
+     "expr": "nested_ok('no brackets')",
+     "expected": true
+    },
+    {
+     "expr": "nested_ok('{[()()]}')",
+     "expected": true
+    },
+    {
+     "expr": "nested_ok('(' * 100000 + ')' * 100000)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Push openers; on a closer the top must be its partner. Two cases are easy to miss: a closer on an empty stack, and openers still on the stack at the end."
+  },
+  {
+   "id": "dsa-st-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write the class `PriceStack` with `push(x)`, `pop()` (removes and returns the top), `top()` and\n`lowest()` (smallest value currently stored). All four run in O(1). `pop`, `top` and `lowest` on\nan empty stack raise `IndexError`.\n\nThe tests call `run(ops)`, which applies a list of operations and records each result.",
+   "starter": "class PriceStack:\n    pass\n",
+   "solution": "class PriceStack:\n    def __init__(self):\n        self._items = []\n\n    def push(self, x):\n        low = x if not self._items else min(x, self._items[-1][1])\n        self._items.append((x, low))\n\n    def pop(self):\n        if not self._items:\n            raise IndexError('pop from empty stack')\n        return self._items.pop()[0]\n\n    def top(self):\n        if not self._items:\n            raise IndexError('empty stack')\n        return self._items[-1][0]\n\n    def lowest(self):\n        if not self._items:\n            raise IndexError('empty stack')\n        return self._items[-1][1]\n",
+   "setup": "def run(ops):\n    s = PriceStack()\n    out = []\n    for op, *args in ops:\n        try:\n            out.append(getattr(s, op)(*args))\n        except IndexError:\n            out.append('IndexError')\n    return out\n",
+   "tests": [
+    {
+     "expr": "run([('push', 5), ('push', 3), ('lowest',), ('push', 7), ('lowest',), ('pop',), ('pop',), ('lowest',)])",
+     "expected": [
+      null,
+      null,
+      3,
+      null,
+      3,
+      7,
+      3,
+      5
+     ]
+    },
+    {
+     "expr": "run([('push', 2), ('push', 2), ('pop',), ('lowest',)])",
+     "expected": [
+      null,
+      null,
+      2,
+      2
+     ]
+    },
+    {
+     "expr": "run([('lowest',)])",
+     "expected": [
+      "IndexError"
+     ]
+    },
+    {
+     "expr": "run([('pop',)])",
+     "expected": [
+      "IndexError"
+     ]
+    },
+    {
+     "expr": "run([('push', -1), ('top',), ('push', -5), ('top',), ('lowest',), ('pop',), ('lowest',), ('pop',), ('top',)])",
+     "expected": [
+      null,
+      -1,
+      null,
+      -5,
+      -5,
+      -5,
+      -1,
+      -1,
+      "IndexError"
+     ]
+    },
+    {
+     "expr": "run([('push', i) for i in range(100000, 0, -1)] + [('pop',)] * 99999 + [('lowest',)])[-1]",
+     "expected": 100000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Store the minimum so far with every item. Popping an item also pops the minimum that belonged to that moment, so the one below is exactly the minimum of what remains. Equal values need no special case."
+  },
+  {
+   "id": "dsa-st-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A calculator reads integer tokens in postfix order: operands first, then the operator, as in\n`[\"3\", \"4\", \"+\", \"2\", \"*\"]` for (3 + 4) × 2. Write `postfix(tokens)` supporting `+`, `-`, `*`\nand `/`, where `/` is integer division truncated toward zero. Numbers may be negative, such as\n`\"-3\"`. The input is always valid and never divides by zero.\n\nExample: `postfix([\"3\", \"4\", \"+\", \"2\", \"*\"])` is `14`.",
+   "starter": "def postfix(tokens):\n    pass\n",
+   "solution": "def postfix(tokens):\n    stack = []\n    for t in tokens:\n        if t in ('+', '-', '*', '/'):\n            b = stack.pop()\n            a = stack.pop()\n            if t == '+':\n                stack.append(a + b)\n            elif t == '-':\n                stack.append(a - b)\n            elif t == '*':\n                stack.append(a * b)\n            else:\n                q = abs(a) // abs(b)\n                stack.append(q if (a < 0) == (b < 0) else -q)\n        else:\n            stack.append(int(t))\n    return stack[-1]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "postfix(['3', '4', '+', '2', '*'])",
+     "expected": 14
+    },
+    {
+     "expr": "postfix(['7', '2', '-'])",
+     "expected": 5
+    },
+    {
+     "expr": "postfix(['-7', '2', '/'])",
+     "expected": -3
+    },
+    {
+     "expr": "postfix(['7', '-2', '/'])",
+     "expected": -3
+    },
+    {
+     "expr": "postfix(['42'])",
+     "expected": 42
+    },
+    {
+     "expr": "postfix(['4', '13', '5', '/', '+'])",
+     "expected": 6
+    },
+    {
+     "expr": "postfix(['10', '6', '9', '3', '+', '-11', '*', '/', '*', '17', '+', '5', '+'])",
+     "expected": 22
+    },
+    {
+     "expr": "postfix(['1'] + ['1', '+'] * 50000)",
+     "expected": 50001
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Operands wait on the stack; an operator pops the right operand first, then the left. Truncation toward zero differs from Python's `//` for negative results, so compute on absolute values and fix the sign."
+  },
+  {
+   "id": "dsa-st-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`prices` lists a share's closing price each day. Write `wait_for_rise(prices)`: a list where entry\n`i` is how many days after day `i` the price is first strictly higher, or `0` if it never is.\nThe list can hold 200 000 days.\n\nExample: `wait_for_rise([5, 3, 4, 6, 2])` is `[3, 1, 1, 0, 0]`.",
+   "starter": "def wait_for_rise(prices):\n    pass\n",
+   "solution": "def wait_for_rise(prices):\n    out = [0] * len(prices)\n    stack = []\n    for i, p in enumerate(prices):\n        while stack and prices[stack[-1]] < p:\n            j = stack.pop()\n            out[j] = i - j\n        stack.append(i)\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "wait_for_rise([5, 3, 4, 6, 2])",
+     "expected": [
+      3,
+      1,
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "expr": "wait_for_rise([])",
+     "expected": []
+    },
+    {
+     "expr": "wait_for_rise([1])",
+     "expected": [
+      0
+     ]
+    },
+    {
+     "expr": "wait_for_rise([2, 2, 2])",
+     "expected": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "expr": "wait_for_rise([1, 2, 3])",
+     "expected": [
+      1,
+      1,
+      0
+     ]
+    },
+    {
+     "expr": "wait_for_rise([3, 2, 1])",
+     "expected": [
+      0,
+      0,
+      0
+     ]
+    },
+    {
+     "expr": "sum(wait_for_rise(list(range(200000, 0, -1)) + [10**9]))",
+     "expected": 20000100000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Days wait on a stack whose prices do not increase from bottom to top. A higher price pops every lower waiting day and fills in its answer. Equal prices stay, because the rise must be strict. Each index is pushed and popped once: O(n)."
+  },
+  {
+   "id": "dsa-st-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "A skyline is drawn as bars of width 1 with heights `heights`, standing side by side. Write\n`biggest_block(heights)`: the area of the largest axis-aligned rectangle that fits entirely under\nthe skyline. The list can hold 200 000 bars, so trying every pair of edges is too slow.\n\nExample: `biggest_block([2, 1, 5, 6, 2, 3])` is `10` (height 5 across the bars 5 and 6).",
+   "starter": "def biggest_block(heights):\n    pass\n",
+   "solution": "def biggest_block(heights):\n    best = 0\n    stack = []\n    for i in range(len(heights) + 1):\n        h = heights[i] if i < len(heights) else 0\n        while stack and heights[stack[-1]] >= h:\n            top = stack.pop()\n            left = stack[-1] if stack else -1\n            best = max(best, heights[top] * (i - left - 1))\n        stack.append(i)\n    return best\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "biggest_block([2, 1, 5, 6, 2, 3])",
+     "expected": 10
+    },
+    {
+     "expr": "biggest_block([])",
+     "expected": 0
+    },
+    {
+     "expr": "biggest_block([7])",
+     "expected": 7
+    },
+    {
+     "expr": "biggest_block([0, 0])",
+     "expected": 0
+    },
+    {
+     "expr": "biggest_block([3, 3, 3])",
+     "expected": 9
+    },
+    {
+     "expr": "biggest_block([1, 2, 3, 4, 5])",
+     "expected": 9
+    },
+    {
+     "expr": "biggest_block([2, 4])",
+     "expected": 4
+    },
+    {
+     "expr": "biggest_block(list(range(1, 200001)))",
+     "expected": 10000100000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep bar indices with increasing heights. When a lower bar arrives, each popped bar has found its first lower bar on the right (i), and the bar below it on the stack is its first lower bar on the left, so its widest rectangle spans between them. A sentinel height 0 at the end empties the stack. O(n)."
+  },
+  {
+   "id": "dsa-st-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain how a monotonic stack finds \"the next greater item to the right\" for every position in\nO(n): what the stack holds, what happens when a new item arrives, and why the total cost is linear.",
+   "model_answer": "Scan left to right. The stack holds the indices that have not yet found a greater item, and their values are non-increasing from bottom to top (each one is at least as big as the ones pushed after it, otherwise it would have been popped). When item i arrives, every index on top with a smaller value has just found its next greater item: i. Pop them and record the answer. Then push i. Indices left at the end have no greater item. Each index is pushed exactly once and popped at most once, so the total number of stack operations is at most 2n, giving O(n) even though one step may pop many items. Space is O(n) in the worst case (a decreasing list).",
+   "rubric": [
+    "The stack holds indices still waiting for an answer",
+    "Values on the stack are non-increasing from bottom to top (the monotone invariant)",
+    "A new item pops every smaller waiting item and becomes their answer, then is pushed",
+    "Indices left at the end have no greater item",
+    "Each index is pushed once and popped at most once, so the total is O(n) amortised"
+   ],
+   "explain": "The same skeleton, with the comparison flipped or the direction reversed, answers next smaller, previous greater and previous smaller."
+  },
+  {
+   "id": "dsa-st-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "In the stack solution for the largest rectangle under a histogram, when bar `top` is popped\nwhile processing index `i`, its rectangle has width `i - left - 1`, where `left` is the index now\non top of the stack (or -1 if the stack is empty). Explain why that width is right.",
+   "model_answer": "The stack holds indices with strictly increasing heights. Bar `top` is popped because heights[i] is not higher than it. Every bar between `top` and `i` was pushed after `top` and has already been popped, which only happens to bars at least as high as `top`. So the rectangle of height heights[top] can extend right up to i - 1. The index now below `top` on the stack is lower than `top`, and every bar between them was popped earlier by `top` or a bar after it, so those bars are at least as high as `top`. So `left` is the first lower bar to the left and the rectangle runs from left + 1 to i - 1: width i - left - 1. If the stack is empty, no lower bar exists to the left and the rectangle starts at 0, the same formula with left = -1. With equal heights, the earlier bar may get a width that is too short, but the last bar of the equal run is popped later with the full width, so the maximum is still found. The best rectangle is limited by some bar's height, and every bar is checked when popped.",
+   "rubric": [
+    "Bars between top and i are at least as high as top, and bar i is not, so the rectangle ends at i - 1",
+    "The new stack top is the first lower bar to the left, because bars between were popped and are at least as high",
+    "So the rectangle spans left + 1 to i - 1: width i - left - 1",
+    "An empty stack means no lower bar on the left: left = -1",
+    "The best rectangle is limited by some bar's height, and each bar is checked when popped, so nothing is missed"
+   ],
+   "explain": "The width comes for free from the stack's order: both boundaries of each bar's widest rectangle are known at the moment it is popped."
+  }
+ ]
+}

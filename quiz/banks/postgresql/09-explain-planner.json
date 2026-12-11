@@ -1,0 +1,229 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 4: Internals and performance",
+  "order": 9,
+  "title": "EXPLAIN and the planner",
+  "est_hours": 8,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-plan-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the key difference between `EXPLAIN` and `EXPLAIN ANALYZE`?",
+      "options": [
+        "`EXPLAIN ANALYZE` actually runs the statement and adds real times and row counts; for `UPDATE`/`DELETE` wrap it in `BEGIN ... ROLLBACK`",
+        "`EXPLAIN` runs the query twice",
+        "`EXPLAIN ANALYZE` only refreshes statistics",
+        "They print the same thing in a different format"
+      ],
+      "answer": 0,
+      "explain": "`EXPLAIN` shows the planner's estimates only. `ANALYZE` executes the query, so a data-modifying statement really changes data unless rolled back."
+    },
+    {
+      "id": "pg-plan-02",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A node shows `(cost=0.43..8.45 rows=1 width=40) (actual time=0.010..0.011 rows=1 loops=5000)`. What does it tell you?",
+      "options": [
+        "The node ran 5000 times, returning about 1 row each time: about 5000 rows in total, with each loop's time shown per loop",
+        "It returned 1 row in total",
+        "The estimate was 5000 times too low",
+        "It ran once and read 5000 pages"
+      ],
+      "answer": 0,
+      "explain": "`actual` figures are averages per loop. Multiply rows and time by `loops`; this is typical of the inner side of a nested loop."
+    },
+    {
+      "id": "pg-plan-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A plan line reads `Seq Scan on t (cost=0.00..18.50 rows=850 width=8) (actual time=0.02..0.30 rows=12 loops=3)`. How many rows did this node produce in total?",
+      "match": "number",
+      "accept": [
+        36
+      ],
+      "explain": "Actual rows are per loop: 12 × 3 = 36. The estimate (850) is far off, which is worth investigating."
+    },
+    {
+      "id": "pg-plan-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`orders` has an index on `status`, yet `SELECT * FROM orders WHERE status = 'shipped'` uses a sequential scan. What is the most likely reason?",
+      "options": [
+        "Most rows are `'shipped'`, so reading the whole table sequentially is cheaper than many random index lookups",
+        "Indexes are never used with text columns",
+        "The planner ignores indexes on `SELECT *`",
+        "The index is corrupt"
+      ],
+      "answer": 0,
+      "explain": "Index scans pay for random heap access. When a large fraction of the table matches, a sequential scan wins; the planner decides from statistics."
+    },
+    {
+      "id": "pg-plan-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does an **Index Only Scan** need in order to avoid reading the table?",
+      "options": [
+        "Every column the query uses is in the index, and the pages are marked all-visible in the visibility map",
+        "A unique index",
+        "A `LIMIT` clause",
+        "`VACUUM FULL` after every write"
+      ],
+      "answer": 0,
+      "explain": "Visibility information lives in the heap. When a page is all-visible, PostgreSQL can trust the index entry; otherwise it fetches the heap row (counted as `Heap Fetches`). Vacuum maintains the visibility map."
+    },
+    {
+      "id": "pg-plan-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "When does the planner typically choose a **Bitmap Heap Scan**?",
+      "options": [
+        "For a moderate number of matching rows, or to combine several indexes with `BitmapAnd`/`BitmapOr`, reading heap pages in physical order",
+        "Only for tables without indexes",
+        "When exactly one row matches",
+        "For `ORDER BY` with `LIMIT`"
+      ],
+      "answer": 0,
+      "explain": "The bitmap index scan collects matching row locations, then the heap is visited page by page, turning random reads into ordered ones. `Recheck Cond` appears when the bitmap becomes lossy."
+    },
+    {
+      "id": "pg-plan-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which join is usually best when the outer input is small and the inner table has an index on the join key?",
+      "options": [
+        "Nested Loop",
+        "Hash Join",
+        "Merge Join",
+        "Cross Join"
+      ],
+      "answer": 0,
+      "explain": "Nested loop runs the inner side once per outer row, which is cheap when each run is an index lookup. It is a disaster when the outer side is large and the inner side is a full scan."
+    },
+    {
+      "id": "pg-plan-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which statement about a **Hash Join** is correct?",
+      "options": [
+        "It works only for equality conditions, building a hash table from one input; if that table does not fit in `work_mem` it splits into batches on disk",
+        "It needs both inputs sorted",
+        "It supports `<` and `>` join conditions",
+        "It always uses an index"
+      ],
+      "answer": 0,
+      "explain": "`Batches: 1` in `EXPLAIN ANALYZE` means the hash fit in memory. More batches means spilling to temporary files."
+    },
+    {
+      "id": "pg-plan-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does a **Merge Join** require?",
+      "options": [
+        "Both inputs sorted on the join key, either by an explicit Sort or by an index that delivers the order",
+        "An index on both tables",
+        "Equal row counts on both sides",
+        "A hash table on the smaller side"
+      ],
+      "answer": 0,
+      "explain": "It walks both sorted inputs together once. Attractive for large inputs that are already ordered, such as two primary-key scans."
+    },
+    {
+      "id": "pg-plan-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Estimated rows are 10, actual rows are 200 000, and the planner picked a nested loop. What do you check first?",
+      "options": [
+        "Whether statistics are stale: run `ANALYZE` on the tables and compare `pg_stats` with the data",
+        "Increase `shared_buffers`",
+        "Rewrite the query with a CTE",
+        "Drop all indexes on the table"
+      ],
+      "answer": 0,
+      "explain": "Plan choices follow row estimates. Bad estimates often come from stale statistics, correlated columns or expressions the planner cannot estimate."
+    },
+    {
+      "id": "pg-plan-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`WHERE city = 'Paris' AND country = 'FR'` is estimated at 50 rows but returns 5 000, because the planner multiplies the two selectivities as if independent. What PostgreSQL feature addresses this?",
+      "options": [
+        "Extended statistics: `CREATE STATISTICS ... (dependencies) ON city, country FROM t` followed by `ANALYZE`",
+        "A larger `work_mem`",
+        "`VACUUM FULL`",
+        "A hash index on `city`"
+      ],
+      "answer": 0,
+      "explain": "Per-column statistics cannot see that `city` determines `country`. Extended statistics record functional dependencies, distinct counts or common combinations across columns."
+    },
+    {
+      "id": "pg-plan-12",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which command refreshes the planner's statistics for a table? One word.",
+      "match": "exact",
+      "accept": [
+        "ANALYZE"
+      ],
+      "explain": "`ANALYZE` samples the table and updates `pg_statistic` (visible via `pg_stats`). Autovacuum also runs it when enough rows change."
+    },
+    {
+      "id": "pg-plan-13",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`EXPLAIN ANALYZE` shows `Sort Method: external merge  Disk: 51200kB`. Which setting controls how much memory a sort can use before spilling to disk?",
+      "match": "exact",
+      "accept": [
+        "work_mem"
+      ],
+      "explain": "`work_mem` is per sort or hash operation, per query node, so one query can use several multiples of it. Raise it per session or per role rather than globally."
+    },
+    {
+      "id": "pg-plan-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does `WHERE lower(email) = 'ana@x.io'` not use a plain index on `email`?",
+      "options": [
+        "The index stores `email` values, not `lower(email)`; create an expression index on `lower(email)`",
+        "Functions are not allowed in `WHERE`",
+        "B-tree indexes do not support text",
+        "The planner never uses indexes for equality"
+      ],
+      "answer": 0,
+      "explain": "An index can be used only when the indexed expression matches the query expression. The same applies to `date(created_at)` or `col + 1`."
+    },
+    {
+      "id": "pg-plan-15",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "In `EXPLAIN (ANALYZE, BUFFERS)` output, what does `shared hit=120 read=30` mean?",
+      "options": [
+        "120 pages were found in PostgreSQL's shared buffer cache and 30 had to be read from the OS (page cache or disk)",
+        "120 rows were returned and 30 were filtered",
+        "120 ms of CPU and 30 ms of I/O",
+        "120 index pages and 30 heap pages"
+      ],
+      "answer": 0,
+      "explain": "Buffer counts measure I/O in 8 kB pages. A second run often turns `read` into `hit`, which is why cold and warm timings differ."
+    },
+    {
+      "id": "pg-plan-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Describe how you diagnose a slow query with `EXPLAIN (ANALYZE, BUFFERS)`: what you look at, in what order, and what typical fixes follow.",
+      "model_answer": "Run it (inside a rolled-back transaction for writes) and read the plan from the innermost nodes outward. Find the nodes where time is actually spent (actual time × loops). Compare estimated rows with actual rows at each node: a large mismatch means the planner chose joins and scans from wrong numbers, so check statistics (`ANALYZE`, extended statistics, expressions it cannot estimate). Look for sequential scans on large tables returning few rows (missing or unusable index: add one, or an expression or partial index), nested loops with a large outer side, sorts or hashes spilling to disk (`work_mem`), filters that remove most rows after reading them (`Rows Removed by Filter`), and high `read` buffer counts. Change one thing, then rerun and prove the improvement with the new plan and timing.",
+      "rubric": [
+        "Use `EXPLAIN (ANALYZE, BUFFERS)`; roll back data-modifying statements",
+        "Find the nodes with the most actual time, multiplying by loops",
+        "Compare estimated and actual rows; fix statistics when they diverge",
+        "Look for big seq scans, bad nested loops, disk sorts/hashes, rows removed by filter",
+        "Apply a targeted fix (index, rewrite, `work_mem`) and verify with a new plan"
+      ],
+      "explain": "Measure, find the expensive node, explain it, fix one thing, measure again."
+    }
+  ]
+}

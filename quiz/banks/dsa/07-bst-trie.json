@@ -1,0 +1,412 @@
+{
+ "track": "dsa",
+ "phase": "Phase 1 · Build it yourself",
+ "order": 7,
+ "title": "Binary search tree and trie",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-bt-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "The keys `50, 30, 70, 20, 40, 60, 80` are inserted into an empty `BST` in that order.\nWhat does `preorder()` return?",
+   "options": [
+    "`[50, 30, 20, 40, 70, 60, 80]`",
+    "`[20, 30, 40, 50, 60, 70, 80]`",
+    "`[50, 30, 70, 20, 40, 60, 80]`",
+    "`[20, 40, 30, 60, 80, 70, 50]`"
+   ],
+   "answer": 0,
+   "explain": "Preorder is node, left, right: 50, then the whole left subtree (30, 20, 40), then the right (70, 60, 80). The sorted list is inorder, the level-by-level list is level order, and the last one is postorder."
+  },
+  {
+   "id": "dsa-bt-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Same tree (`50, 30, 70, 20, 40, 60, 80` inserted in that order). After `t.delete(50)`,\nwith the rule that a node with two children is replaced by its in-order successor,\nwhat does `preorder()` return?",
+   "options": [
+    "`[60, 30, 20, 40, 70, 80]`",
+    "`[40, 30, 20, 70, 60, 80]`",
+    "`[70, 30, 20, 40, 60, 80]`",
+    "`[30, 20, 40, 70, 60, 80]`"
+   ],
+   "answer": 0,
+   "explain": "The in-order successor of 50 is the smallest key in its right subtree: 60. 60 takes the root's place and the old 60 leaf is removed, so 70 keeps only its right child 80. Using 40 would be the predecessor rule, which the spec does not use."
+  },
+  {
+   "id": "dsa-bt-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "`height()` counts the edges on the longest root-to-leaf path. What does it return for an\nempty tree and for a tree with exactly one node?",
+   "options": [
+    "`-1` and `0`",
+    "`0` and `1`",
+    "`0` and `0`",
+    "It raises `ValueError` for the empty tree, and returns `0` for one node"
+   ],
+   "answer": 0,
+   "explain": "A single node has no edges below it, so its height is 0. Defining the empty tree as -1 keeps the recurrence `height = 1 + max(height(left), height(right))` correct for a leaf."
+  },
+  {
+   "id": "dsa-bt-04",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "The keys `1, 2, 3, ..., n` are inserted in ascending order into an empty, unbalanced BST.\nWhat is `height()` afterwards, as an expression in `n`?",
+   "match": "regex",
+   "accept": [
+    "n\\s*-\\s*1",
+    "\\(\\s*n\\s*-\\s*1\\s*\\)"
+   ],
+   "explain": "Every new key is larger than all earlier ones, so it becomes the right child of the previous key. The tree is a chain of n nodes with n - 1 edges."
+  },
+  {
+   "id": "dsa-bt-05",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the worst-case time of `search` in an unbalanced BST holding `n` keys?\nAnswer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "The cost is O(h), and with no balancing the height h can be n - 1 (for example after sorted inserts), so the worst case is O(n)."
+  },
+  {
+   "id": "dsa-bt-06",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Which traversal of a binary search tree always lists the keys in ascending order?",
+   "options": [
+    "Inorder (left, node, right)",
+    "Preorder (node, left, right)",
+    "Postorder (left, right, node)",
+    "Level order"
+   ],
+   "answer": 0,
+   "explain": "Everything in the left subtree is smaller than the node and everything in the right subtree is larger, so visiting left, node, right at every node yields sorted order."
+  },
+  {
+   "id": "dsa-bt-07",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `insert(root, key)` for a BST made of `Node` objects (`key`, `left`, `right`; given).\nIt adds `key` and returns the root of the tree. `root` may be `None`. A key that is already\npresent changes nothing. Compare keys with `<` only.",
+   "starter": "def insert(root, key):\n    pass\n",
+   "solution": "def insert(root, key):\n    if root is None:\n        return Node(key)\n    node = root\n    while True:\n        if key < node.key:\n            if node.left is None:\n                node.left = Node(key)\n                break\n            node = node.left\n        elif node.key < key:\n            if node.right is None:\n                node.right = Node(key)\n                break\n            node = node.right\n        else:\n            break\n    return root\n",
+   "setup": "class Node:\n    def __init__(self, key, left=None, right=None):\n        self.key = key\n        self.left = left\n        self.right = right\n\ndef pre(root):\n    out, stack = [], [root]\n    while stack:\n        n = stack.pop()\n        if n is not None:\n            out.append(n.key)\n            stack.append(n.right)\n            stack.append(n.left)\n    return out\n\ndef make(keys):\n    root = None\n    for k in keys:\n        root = insert(root, k)\n    return root\n",
+   "tests": [
+    {
+     "expr": "pre(make([50, 30, 70, 20, 40, 60, 80]))",
+     "expected": [
+      50,
+      30,
+      20,
+      40,
+      70,
+      60,
+      80
+     ]
+    },
+    {
+     "expr": "pre(make([]))",
+     "expected": []
+    },
+    {
+     "expr": "insert(None, 7).key",
+     "expected": 7
+    },
+    {
+     "expr": "pre(make([5, 5, 5]))",
+     "expected": [
+      5
+     ]
+    },
+    {
+     "expr": "pre(make([1, 2, 3]))",
+     "expected": [
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "pre(make([3, 1, 2]))",
+     "expected": [
+      3,
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "pre(make(['m', 'c', 'x', 'a']))",
+     "expected": [
+      "m",
+      "c",
+      "a",
+      "x"
+     ]
+    },
+    {
+     "expr": "len(pre(make(list(range(3000)))))",
+     "expected": 3000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Walk down from the root: go left when the key is smaller, right when it is larger, and stop when it is equal. The new node is attached where the walk falls off the tree. An iterative walk also survives a chain of thousands of sorted keys, where recursion would hit the depth limit."
+  },
+  {
+   "id": "dsa-bt-09",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `delete(root, key)` for a BST of `Node` objects. It removes `key` and returns the\nroot of the resulting tree (`None` if the tree becomes empty). A missing key raises\n`KeyError`. A node with two children is replaced by its in-order successor (the smallest\nkey in its right subtree).",
+   "starter": "def delete(root, key):\n    pass\n",
+   "solution": "def delete(root, key):\n    if root is None:\n        raise KeyError(key)\n    if key < root.key:\n        root.left = delete(root.left, key)\n    elif root.key < key:\n        root.right = delete(root.right, key)\n    else:\n        if root.left is None:\n            return root.right\n        if root.right is None:\n            return root.left\n        succ = root.right\n        while succ.left is not None:\n            succ = succ.left\n        root.key = succ.key\n        root.right = delete(root.right, succ.key)\n    return root\n",
+   "setup": "class Node:\n    def __init__(self, key, left=None, right=None):\n        self.key = key\n        self.left = left\n        self.right = right\n\ndef pre(root):\n    out, stack = [], [root]\n    while stack:\n        n = stack.pop()\n        if n is not None:\n            out.append(n.key)\n            stack.append(n.right)\n            stack.append(n.left)\n    return out\n\ndef tree(keys):\n    root = None\n    for k in keys:\n        if root is None:\n            root = Node(k)\n            continue\n        n = root\n        while True:\n            if k < n.key:\n                if n.left is None:\n                    n.left = Node(k)\n                    break\n                n = n.left\n            elif n.key < k:\n                if n.right is None:\n                    n.right = Node(k)\n                    break\n                n = n.right\n            else:\n                break\n    return root\n\ndef raises(fn, exc):\n    try:\n        fn()\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n",
+   "tests": [
+    {
+     "expr": "pre(delete(tree([50, 30, 70, 20, 40, 60, 80]), 50))",
+     "expected": [
+      60,
+      30,
+      20,
+      40,
+      70,
+      80
+     ]
+    },
+    {
+     "expr": "pre(delete(tree([50, 30, 70, 20, 40, 60, 80]), 20))",
+     "expected": [
+      50,
+      30,
+      40,
+      70,
+      60,
+      80
+     ]
+    },
+    {
+     "expr": "pre(delete(tree([50, 30, 70, 20, 40, 60, 80]), 30))",
+     "expected": [
+      50,
+      40,
+      20,
+      70,
+      60,
+      80
+     ]
+    },
+    {
+     "expr": "pre(delete(tree([50, 30, 20]), 30))",
+     "expected": [
+      50,
+      20
+     ]
+    },
+    {
+     "expr": "pre(delete(tree([5, 8, 7]), 5))",
+     "expected": [
+      8,
+      7
+     ]
+    },
+    {
+     "expr": "delete(tree([5]), 5) is None",
+     "expected": true
+    },
+    {
+     "expr": "pre(delete(tree([10, 5, 20, 15, 30, 17]), 10))",
+     "expected": [
+      15,
+      5,
+      20,
+      17,
+      30
+     ]
+    },
+    {
+     "expr": "raises(lambda: delete(tree([1, 2]), 9), KeyError)",
+     "expected": true
+    },
+    {
+     "expr": "raises(lambda: delete(None, 1), KeyError)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A leaf or a node with one child is replaced by its (possibly empty) child. With two children, copy the successor's key into the node and then delete the successor from the right subtree; the successor has no left child, so that second delete is one of the easy cases."
+  },
+  {
+   "id": "dsa-bt-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This two-children branch of a BST `delete` has a bug. What goes wrong?\n\n```python\nelse:                      # node has two children\n    succ = node.right\n    while succ.left is not None:\n        succ = succ.left\n    node.key = succ.key\n    return node\n```",
+   "options": [
+    "The successor's key now appears twice: its original node is never removed from the right subtree",
+    "The successor should be the largest key of the right subtree, so the wrong key is copied",
+    "The left subtree of the deleted node is lost",
+    "Nothing: copying the key is the whole job"
+   ],
+   "answer": 0,
+   "explain": "Copying the successor's key overwrites the deleted key, but the successor's own node still sits in the right subtree. The fix is `node.right = delete(node.right, succ.key)`. The leftmost node of the right subtree is the correct successor, and the left subtree is untouched."
+  },
+  {
+   "id": "dsa-bt-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\nt = Trie()\nt.insert(\"apple\")\nprint(t.search(\"app\"), t.starts_with(\"app\"), t.search(\"apple\"))\n```\n\nWhat is printed?",
+   "options": [
+    "`False True True`",
+    "`True True True`",
+    "`False False True`",
+    "`False True False`"
+   ],
+   "answer": 0,
+   "explain": "`search` is true only for a word that was stored as a whole word; the node for `app` exists but is not marked as the end of a word. `starts_with` only needs the path to exist."
+  },
+  {
+   "id": "dsa-bt-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\nt = Trie()\nfor w in [\"car\", \"card\", \"care\", \"cat\", \"dog\"]:\n    t.insert(w)\nt.delete(\"car\")\nprint(t.search(\"car\"), t.search(\"card\"), len(t))\n```\n\nWhat is printed?",
+   "options": [
+    "`False True 4`",
+    "`False False 2`",
+    "`False True 5`",
+    "`True True 4`"
+   ],
+   "answer": 0,
+   "explain": "Deleting `car` only clears its end-of-word mark: the nodes c-a-r must stay because `card` and `care` pass through them. Four words remain."
+  },
+  {
+   "id": "dsa-bt-13",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "The spec says that after deleting the only word starting with `\"d\"`, `starts_with(\"d\")`\nmust be `False`. Which `delete` satisfies that without damaging other words?",
+   "options": [
+    "Clear the end-of-word mark, then walk back up removing each node that has no children and is not the end of another word, stopping at the first node that is still needed",
+    "Clear the end-of-word mark on the last node and leave all nodes in place",
+    "Remove the root's child for the word's first character",
+    "Remove the word's last node from its parent, whatever it contains"
+   ],
+   "answer": 0,
+   "explain": "Only clearing the mark leaves a dead branch, so `starts_with` stays true. Removing the first-character child or the last node blindly destroys other words that share the prefix or extend the word. Pruning bottom-up and stopping at the first node that has another child or ends a word removes exactly the nodes nobody else uses."
+  },
+  {
+   "id": "dsa-bt-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\nt = Trie()\nfor w in [\"b\", \"a\", \"ab\", \"abc\", \"B\"]:\n    t.insert(w)\nprint(t.words_with_prefix(\"\"))\n```\n\nWhat is printed?",
+   "options": [
+    "`['B', 'a', 'ab', 'abc', 'b']`",
+    "`['a', 'ab', 'abc', 'b', 'B']`",
+    "`['b', 'a', 'ab', 'abc', 'B']`",
+    "`['a', 'B', 'ab', 'b', 'abc']`"
+   ],
+   "answer": 0,
+   "explain": "The result is in lexicographic order, the same as Python's string ordering: uppercase letters sort before lowercase, and a word comes before any longer word it is a prefix of. Insertion order plays no part."
+  },
+  {
+   "id": "dsa-bt-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write a class `Trie` with:\n\n- `insert(word)`: store `word`; `insert(\"\")` raises `ValueError`\n- `search(word)`: `True` only if `word` was stored as a whole word\n- `starts_with(prefix)`: `True` if any stored word begins with `prefix` (`\"\"` counts when at least one word is stored)\n- `words_with_prefix(prefix)`: all stored words beginning with `prefix`, in lexicographic order\n- `len(t)`: number of distinct stored words\n\nDo not keep the whole words in a list, set or dict.",
+   "starter": "class Trie:\n    def __init__(self):\n        pass\n\n    def insert(self, word):\n        pass\n\n    def search(self, word):\n        pass\n\n    def starts_with(self, prefix):\n        pass\n\n    def words_with_prefix(self, prefix):\n        pass\n\n    def __len__(self):\n        return 0\n",
+   "solution": "class _TrieNode:\n    def __init__(self):\n        self.children = {}\n        self.end = False\n\n\nclass Trie:\n    def __init__(self):\n        self._root = _TrieNode()\n        self._count = 0\n\n    def insert(self, word):\n        if word == \"\":\n            raise ValueError(\"empty word\")\n        node = self._root\n        for ch in word:\n            if ch not in node.children:\n                node.children[ch] = _TrieNode()\n            node = node.children[ch]\n        if not node.end:\n            node.end = True\n            self._count += 1\n\n    def _walk(self, text):\n        node = self._root\n        for ch in text:\n            node = node.children.get(ch)\n            if node is None:\n                return None\n        return node\n\n    def search(self, word):\n        node = self._walk(word)\n        return node is not None and node.end\n\n    def starts_with(self, prefix):\n        node = self._walk(prefix)\n        return node is not None and (node.end or len(node.children) > 0)\n\n    def words_with_prefix(self, prefix):\n        out = []\n        start = self._walk(prefix)\n        if start is None:\n            return out\n        path = []\n\n        def visit(node):\n            if node.end:\n                out.append(prefix + \"\".join(path))\n            for ch in sorted(node.children):\n                path.append(ch)\n                visit(node.children[ch])\n                path.pop()\n\n        visit(start)\n        return out\n\n    def __len__(self):\n        return self._count\n",
+   "setup": "def raises(fn, exc):\n    try:\n        fn()\n    except exc:\n        return True\n    except Exception:\n        return False\n    return False\n\ndef trie(words):\n    t = Trie()\n    for w in words:\n        t.insert(w)\n    return t\n",
+   "tests": [
+    {
+     "expr": "(lambda t: [t.search('car'), t.search('ca'), t.starts_with('ca')])(trie(['car', 'card', 'care', 'cat', 'dog']))",
+     "expected": [
+      true,
+      false,
+      true
+     ]
+    },
+    {
+     "expr": "trie(['car', 'card', 'care', 'cat', 'dog']).words_with_prefix('car')",
+     "expected": [
+      "car",
+      "card",
+      "care"
+     ]
+    },
+    {
+     "expr": "trie(['b', 'a', 'ab', 'abc', 'B']).words_with_prefix('')",
+     "expected": [
+      "B",
+      "a",
+      "ab",
+      "abc",
+      "b"
+     ]
+    },
+    {
+     "expr": "len(trie(['app', 'app', 'apple']))",
+     "expected": 2
+    },
+    {
+     "expr": "(lambda t: [t.starts_with(''), t.words_with_prefix(''), t.search(''), len(t)])(Trie())",
+     "expected": [
+      false,
+      [],
+      false,
+      0
+     ]
+    },
+    {
+     "expr": "trie(['x']).starts_with('')",
+     "expected": true
+    },
+    {
+     "expr": "trie(['apple']).words_with_prefix('b')",
+     "expected": []
+    },
+    {
+     "expr": "(lambda t: [t.search('App'), t.search('app')])(trie(['App']))",
+     "expected": [
+      true,
+      false
+     ]
+    },
+    {
+     "expr": "raises(lambda: Trie().insert(''), ValueError)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Each node maps a character to a child and carries an end-of-word flag. `search` needs the flag, `starts_with` only the path. Visiting children in sorted character order, and emitting a node's own word before its children, yields lexicographic order without sorting the result."
+  },
+  {
+   "id": "dsa-bt-17",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Your `BST` passes its tests, but a run that inserts 100 000 keys that happen to arrive in\nsorted order is extremely slow. Explain why, and what a balanced tree (for example AVL or\nred-black) does differently. No code needed.",
+   "model_answer": "Every BST operation costs O(h), where h is the height. With sorted input each new key is larger than all\nthe others, so it becomes the right child of the previous one and the tree is a chain: h = n - 1. Each\ninsert then walks the whole chain, O(n), and n inserts cost O(n^2) in total. A balanced tree keeps extra\ninformation per node (a height or a colour) and, after an insert or delete, restores a balance rule with\nrotations, local pointer changes that keep the inorder order intact. The rule guarantees h = O(log n), so\ninsert, search and delete are O(log n) for any input order.",
+   "rubric": [
+    "Cost of every operation is O(h), the height, not O(log n) by itself",
+    "Sorted inserts produce a chain: height n - 1, so each operation is O(n) and the whole run O(n^2)",
+    "A balanced tree rebalances after updates using rotations",
+    "Rotations keep the BST ordering (inorder sequence) unchanged",
+    "Balancing guarantees height O(log n), so operations are O(log n) in the worst case"
+   ],
+   "explain": "The shape of an unbalanced BST depends entirely on insertion order. Balanced trees pay a small constant amount of extra work per update to bound the height."
+  },
+  {
+   "id": "dsa-bt-18",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "When deleting a node with two children, the spec replaces its key with the in-order\nsuccessor. Explain why the successor is a safe replacement and why removing the\nsuccessor's old node is easy.",
+   "model_answer": "The successor is the smallest key in the node's right subtree. It is larger than the deleted key, so it is\nlarger than everything in the left subtree, and it is the smallest key on the right, so it is smaller than\neverything else in the right subtree. Putting it in the node's place therefore keeps the BST property.\nThe successor is found by going right once and then left as far as possible, so it has no left child.\nRemoving it is the leaf case or the one-child case: its parent simply adopts its right child (or None).",
+   "rubric": [
+    "The successor is the smallest key in the right subtree (right once, then left until the end)",
+    "It is greater than every key in the left subtree",
+    "It is smaller than every other key in the right subtree, so the BST property still holds",
+    "The successor has no left child, so removing its old node is a leaf or one-child deletion"
+   ],
+   "explain": "The in-order successor is the next key in sorted order, which is exactly the key that can stand where the deleted one stood."
+  }
+ ]
+}

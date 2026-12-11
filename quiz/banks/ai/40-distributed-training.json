@@ -1,0 +1,270 @@
+{
+ "track": "ai",
+ "phase": "Phase 4 · Systems and scale",
+ "order": 40,
+ "title": "Distributed training: DDP, ZeRO, FSDP, TP, PP, CP",
+ "est_hours": 14,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p4-dist-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In PyTorch DDP, what is communicated between ranks during a training step?",
+   "options": [
+    "The model weights after every step",
+    "Gradients, all-reduced (averaged) in buckets during the backward pass, overlapping with computation",
+    "Activations between layers",
+    "Only the loss value"
+   ],
+   "answer": 1,
+   "explain": "Every rank holds a full replica and computes on its own data shard. Averaged gradients keep the replicas identical after each optimizer step, so weights never need to be sent."
+  },
+  {
+   "id": "ai-p4-dist-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Ring all-reduce of a 2 GB gradient buffer over 8 GPUs. How many GB does each GPU send?",
+   "match": "number",
+   "accept": [
+    3.5
+   ],
+   "tol": 0.001,
+   "explain": "Ring all-reduce is a reduce-scatter plus an all-gather, each sending (N - 1)/N of the buffer: 2 x 7/8 x 2 GB = 3.5 GB, nearly independent of N."
+  },
+  {
+   "id": "ai-p4-dist-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Mixed-precision training with Adam, as counted in the ZeRO paper: how many bytes per parameter for fp16 weights, fp16 gradients, and fp32 copies of weights, momentum and variance?",
+   "match": "number",
+   "accept": [
+    16
+   ],
+   "tol": 0,
+   "explain": "2 + 2 + (4 + 4 + 4) = 16 bytes; the paper calls the optimizer part K = 12. Activations come on top."
+  },
+  {
+   "id": "ai-p4-dist-04",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `zero_mem(psi, nd, stage, k=12)` returning bytes per GPU for model states under ZeRO (Rajbhandari et al. 2019) with `psi` parameters, `nd` data-parallel GPUs and K bytes per parameter of optimizer state: stage 0 is plain data parallelism (2 + 2 + K)Ψ; stage 1 shards optimizer states; stage 2 also gradients; stage 3 also parameters.",
+   "starter": "def zero_mem(psi, nd, stage, k=12):\n    pass\n",
+   "solution": "def zero_mem(psi, nd, stage, k=12):\n    if stage == 0:\n        return (2 + 2 + k) * psi\n    if stage == 1:\n        return 4 * psi + k * psi / nd\n    if stage == 2:\n        return 2 * psi + (2 + k) * psi / nd\n    if stage == 3:\n        return (2 + 2 + k) * psi / nd\n    raise ValueError(stage)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "zero_mem(7.5e9, 64, 0) / 1e9",
+     "expected": 120.0,
+     "tol": 1e-06
+    },
+    {
+     "expr": "zero_mem(7.5e9, 64, 1) / 1e9",
+     "expected": 31.40625,
+     "tol": 1e-06
+    },
+    {
+     "expr": "zero_mem(7.5e9, 64, 2) / 1e9",
+     "expected": 16.640625,
+     "tol": 1e-06
+    },
+    {
+     "expr": "zero_mem(7.5e9, 64, 3) / 1e9",
+     "expected": 1.875,
+     "tol": 1e-06
+    },
+    {
+     "expr": "zero_mem(1e9, 1, 3)",
+     "expected": 16000000000.0,
+     "tol": 1e-06
+    },
+    {
+     "expr": "zero_mem(70e9, 64, 3) / 1e9",
+     "expected": 17.5,
+     "tol": 1e-06
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "These reproduce the paper's example for 7.5B parameters on 64 GPUs: 120, 31.4, 16.6 and 1.9 GB. With one GPU every stage equals the baseline."
+  },
+  {
+   "id": "ai-p4-dist-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "According to the ZeRO paper, how does communication volume compare with plain data parallelism?",
+   "options": [
+    "All stages need 3x more",
+    "Stages 1 and 2 have the same volume as data parallelism; stage 3 needs about 1.5x, for gathering parameters in forward and backward",
+    "Stage 1 needs no communication",
+    "Stage 3 has the same volume as stage 1"
+   ],
+   "answer": 1,
+   "explain": "All-reduce is reduce-scatter plus all-gather (2Ψ). Stages 1 and 2 replace it with a reduce-scatter of gradients and an all-gather of updated parameters, the same total. Stage 3 all-gathers parameters for both the forward and backward passes, giving 3Ψ."
+  },
+  {
+   "id": "ai-p4-dist-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "PyTorch FSDP with full sharding behaves most like which ZeRO stage?",
+   "options": [
+    "Stage 1",
+    "Stage 2",
+    "Stage 3: parameters, gradients and optimizer state are sharded; each unit's parameters are all-gathered just before use and freed after",
+    "None; FSDP does not shard"
+   ],
+   "answer": 2,
+   "explain": "FSDP wraps modules into units, all-gathers a unit's parameters for its forward and backward, and reduce-scatters its gradients, so each rank keeps only its shard between uses."
+  },
+  {
+   "id": "ai-p4-dist-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Megatron-LM (Shoeybi et al. 2019) splits a transformer MLP `GeLU(X A) B` across GPUs. How?",
+   "options": [
+    "A split by rows, B split by columns, all-reduce after GeLU",
+    "A split by columns, B split by rows: each GPU applies GeLU to its own slice with no communication, and one all-reduce sums the partial outputs",
+    "Both split by columns with an all-gather between them",
+    "Each GPU holds whole matrices and processes different tokens"
+   ],
+   "answer": 1,
+   "explain": "Splitting A by columns makes each GPU's slice of XA independent, so the nonlinearity needs no synchronisation; splitting B by rows yields partial sums that one all-reduce combines. Attention is split by heads the same way."
+  },
+  {
+   "id": "ai-p4-dist-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "With Megatron-style tensor parallelism, how many all-reduces does one transformer layer need in the forward pass?",
+   "match": "number",
+   "accept": [
+    2
+   ],
+   "tol": 0,
+   "explain": "One after the attention block's output projection and one after the MLP's second matrix. The backward pass needs two more."
+  },
+  {
+   "id": "ai-p4-dist-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A pipeline of p = 4 stages runs m = 12 micro-batches per step with a GPipe-style schedule. Taking the idle fraction of total time as (p - 1)/(m + p - 1), what is it? Give 2 decimals.",
+   "match": "number",
+   "accept": [
+    0.2
+   ],
+   "tol": 0.001,
+   "explain": "3 / 15 = 0.20. More micro-batches shrink the bubble, at the cost of smaller micro-batches or more activation memory. Some papers instead quote (p - 1)/m, the bubble relative to useful time."
+  },
+  {
+   "id": "ai-p4-dist-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why is tensor parallelism usually kept within one node, while data and pipeline parallelism span nodes?",
+   "options": [
+    "Tensor parallelism cannot use more than 8 GPUs by design",
+    "It communicates activations inside every layer, several times per step, which needs the high bandwidth of intra-node links like NVLink",
+    "Pipeline parallelism needs NVLink",
+    "Data parallelism only works across nodes"
+   ],
+   "answer": 1,
+   "explain": "Tensor parallelism puts all-reduces on the critical path of every layer. Pipeline parallelism sends activations only at stage boundaries, and data-parallel gradient traffic overlaps with backward, so both tolerate slower links."
+  },
+  {
+   "id": "ai-p4-dist-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Micro-batch 4 sequences, 8 gradient-accumulation steps, data-parallel size 64, sequence length 4,096. How many tokens per optimizer step?",
+   "match": "number",
+   "accept": [
+    8388608
+   ],
+   "tol": 0,
+   "explain": "4 x 8 x 64 x 4,096 = 8,388,608 tokens, about 8M. Changing any factor changes the global batch, so the learning rate may need retuning."
+  },
+  {
+   "id": "ai-p4-dist-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Context parallelism (ring attention) splits a long sequence across GPUs. How is attention computed?",
+   "options": [
+    "Each GPU attends only within its own chunk",
+    "Each GPU keeps its query chunk while key/value chunks are passed around a ring; partial results are combined with the online-softmax rescaling",
+    "All keys and values are copied to every GPU first",
+    "The sequence is truncated to fit one GPU"
+   ],
+   "answer": 1,
+   "explain": "The partial (max, normaliser, output) per chunk merges exactly as in FlashAttention, and sending the next KV chunk overlaps with computing the current one."
+  },
+  {
+   "id": "ai-p4-dist-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Full activation checkpointing (recomputation) on a transformer does what?",
+   "options": [
+    "Saves weights to disk",
+    "Stores only some activations (for example block inputs) and recomputes the rest during backward, trading roughly one extra forward pass for much less activation memory",
+    "Halves both compute and memory",
+    "Removes the need for an optimizer state"
+   ],
+   "answer": 1,
+   "explain": "Activation memory grows with batch x sequence x layers; recomputing a block's internals from its input cuts it to about one tensor per block, for around a third more compute."
+  },
+  {
+   "id": "ai-p4-dist-14",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A 70B-parameter model at 16 bytes per parameter of model state, sharded with ZeRO stage 3 over 64 GPUs. How many GB of model state per GPU?",
+   "match": "number",
+   "accept": [
+    17.5
+   ],
+   "tol": 0.01,
+   "explain": "16 x 70e9 = 1,120 GB unsharded, which no single GPU holds; divided by 64 it is 17.5 GB, leaving room for activations."
+  },
+  {
+   "id": "ai-p4-dist-15",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "An all-reduce can be decomposed into which two collectives?",
+   "options": [
+    "Broadcast then gather",
+    "Reduce-scatter then all-gather",
+    "All-to-all then broadcast",
+    "Scatter then reduce"
+   ],
+   "answer": 1,
+   "explain": "Reduce-scatter leaves each rank with the sum of one shard; all-gather then gives every rank every summed shard. ZeRO uses the two halves separately."
+  },
+  {
+   "id": "ai-p4-dist-16",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A DDP run on 8 GPUs shows no speed-up in sample efficiency: the loss curve per step matches a single GPU's with the same per-GPU batch. What is the likely bug?",
+   "options": [
+    "The learning rate is too low",
+    "Every rank reads the same data (no distributed sampler or same seed per rank), so the 8 replicas average 8 identical gradients",
+    "NCCL is not installed",
+    "Gradients are not clipped"
+   ],
+   "answer": 1,
+   "explain": "Each rank must see a different shard of the data while starting from identical weights. Identical batches make the all-reduce a costly no-op."
+  },
+  {
+   "id": "ai-p4-dist-17",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "You must train a 70B dense model on 512 GPUs (64 nodes of 8, fast links inside a node, slower between nodes). Choose a parallelism layout and justify it with memory and communication arguments.",
+   "model_answer": "Model state alone is 16 x 70e9 = 1.12 TB, so pure data parallelism is impossible. Use tensor parallelism of 8 inside each node, because it communicates activations in every layer and needs NVLink; this splits weights and layer activations by 8. Then either pipeline parallelism across a few nodes (for example 4 stages), with enough micro-batches to keep the bubble small, or ZeRO-3/FSDP sharding across the data-parallel dimension instead of pipelining. The remaining factor (512 / (8 x 4) = 16) is data parallelism, optionally with ZeRO-1 to shard the optimizer states. Check memory per GPU: 1.12 TB / 32 model-parallel ranks = 35 GB, less with ZeRO-1 over 16, plus activations reduced with selective recomputation and sequence parallelism. Check communication: TP all-reduces stay on NVLink, pipeline sends only boundary activations between nodes, and data-parallel gradient reduce-scatter overlaps with backward. Long contexts add context parallelism. Finally measure MFU and adjust micro-batch, pipeline stages and recomputation.",
+   "rubric": [
+    "Memory estimate shows model state far exceeds one GPU, ruling out pure DP",
+    "Tensor parallelism within the node because of per-layer communication",
+    "Pipeline and/or FSDP/ZeRO across nodes, with bubble or gather costs considered",
+    "Data parallelism for the remaining factor, optionally with ZeRO-1",
+    "Activation memory handled by recomputation or sequence/context parallelism",
+    "Validate by measuring MFU and memory, then tune"
+   ],
+   "explain": "The layout follows from two facts: what must fit in memory and which links are fast."
+  }
+ ]
+}

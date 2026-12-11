@@ -1,0 +1,259 @@
+{
+ "track": "ai",
+ "phase": "Phase 7 · Frontier electives",
+ "order": 51,
+ "title": "Alignment and evaluations",
+ "est_hours": 10,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p7-align-01",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Constitutional AI (Bai et al. 2022) has two training phases. What are they?",
+   "options": [
+    "Pretraining and SFT on human demonstrations",
+    "A supervised phase where the model critiques and revises its own responses according to written principles and is fine-tuned on the revisions, then an RL phase using a preference model trained on AI comparisons (RLAIF)",
+    "RLHF followed by DPO",
+    "Red-teaming followed by filtering"
+   ],
+   "answer": 1,
+   "explain": "Human labels are replaced by a list of principles for harmlessness; human feedback is still used for helpfulness in the paper."
+  },
+  {
+   "id": "ai-p7-align-02",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `pass_at_k(n, c, k)`: the unbiased estimate of pass@k from n samples of which c are correct (Chen et al. 2021): 1 - C(n - c, k) / C(n, k), and 1.0 when n - c < k.",
+   "starter": "def pass_at_k(n, c, k):\n    pass\n",
+   "solution": "from math import comb\n\n\ndef pass_at_k(n, c, k):\n    if n - c < k:\n        return 1.0\n    return 1 - comb(n - c, k) / comb(n, k)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "pass_at_k(10, 3, 1)",
+     "expected": 0.30000000000000004,
+     "tol": 1e-09
+    },
+    {
+     "expr": "pass_at_k(10, 3, 5)",
+     "expected": 0.9166666666666666,
+     "tol": 1e-09
+    },
+    {
+     "expr": "pass_at_k(5, 0, 1)",
+     "expected": 0.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "pass_at_k(5, 5, 3)",
+     "expected": 1.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "pass_at_k(10, 8, 3)",
+     "expected": 1.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "pass_at_k(200, 1, 100)",
+     "expected": 0.5,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "It is the probability that a random subset of k of the n samples contains at least one correct one. Generating n > k samples and using this estimator has lower variance than sampling exactly k."
+  },
+  {
+   "id": "ai-p7-align-03",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Why do Chen et al. 2021 not estimate pass@k as 1 - (1 - c/n)^k?",
+   "options": [
+    "It is too slow",
+    "Plugging the estimated success rate into the formula gives a biased estimate of pass@k",
+    "It can exceed 1",
+    "It ignores k"
+   ],
+   "answer": 1,
+   "explain": "1 - (1 - p)^k is a nonlinear function of p, so plugging in an unbiased estimate of p does not give an unbiased estimate of the function. The combinatorial form is exactly unbiased."
+  },
+  {
+   "id": "ai-p7-align-04",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "In 100 pairwise comparisons, model A wins 55, ties 10 and loses 35. What is its win rate if ties count as half? Give 2 decimals.",
+   "match": "number",
+   "accept": [
+    0.6
+   ],
+   "tol": 1e-09,
+   "explain": "(55 + 5) / 100 = 0.60. State the tie rule: dropping ties instead gives 55 / 90 = 0.61."
+  },
+  {
+   "id": "ai-p7-align-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Under the Elo model, a 75 percent expected win rate corresponds to what rating difference? Give 1 decimal.",
+   "match": "number",
+   "accept": [
+    190.8485018879
+   ],
+   "tol": 0.1,
+   "explain": "Expected score 1 / (1 + 10^(-Δ/400)) = 0.75 gives Δ = 400 log10(3) = 190.8. Arena-style leaderboards fit such ratings, equivalently a Bradley–Terry model, from pairwise votes."
+  },
+  {
+   "id": "ai-p7-align-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which biases of LLM judges did Zheng et al. 2023 (*Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena*) document?",
+   "options": [
+    "Only length bias",
+    "Position bias, verbosity bias and self-enhancement bias",
+    "None; judges matched humans exactly",
+    "A bias towards shorter answers"
+   ],
+   "answer": 1,
+   "explain": "They also found strong judges agree with humans about as often as humans agree with each other, which is why judges are useful despite these biases."
+  },
+  {
+   "id": "ai-p7-align-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How do you control for position bias in a pairwise LLM judge?",
+   "options": [
+    "Always put your model first",
+    "Judge each pair twice with the order swapped and count a win only if both orders agree (or average the two)",
+    "Use a higher temperature",
+    "Ask for a score from 1 to 100"
+   ],
+   "answer": 1,
+   "explain": "Disagreement between the two orders is itself a useful measure of how decisive the comparison is."
+  },
+  {
+   "id": "ai-p7-align-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A win rate of 0.55 is measured over 400 independent comparisons. What is the 95 percent normal-approximation half-width? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.0487543844
+   ],
+   "tol": 0.001,
+   "explain": "1.96 x sqrt(0.2475 / 400) = 0.049. The interval 0.50 to 0.60 barely excludes a tie, so 400 comparisons are the minimum for a 5-point claim."
+  },
+  {
+   "id": "ai-p7-align-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A safety fine-tune lowers the rate of harmful completions but users report refusals on benign questions. What should the eval suite include?",
+   "options": [
+    "Only harmful prompts",
+    "Both harmful prompts (measure harmful-completion rate) and benign but superficially sensitive prompts (measure over-refusal), reported together",
+    "Only user satisfaction",
+    "A single combined score"
+   ],
+   "answer": 1,
+   "explain": "Harmlessness and over-refusal trade off. Reporting only one makes either failure invisible."
+  },
+  {
+   "id": "ai-p7-align-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What is sycophancy in language models, and how can it be measured?",
+   "options": [
+    "Refusing too often",
+    "Tailoring answers to a user's stated views or pushback rather than the truth; measured by asking the same question with and without the user expressing an opinion, or challenging a correct answer, and counting changes",
+    "Using flattering language only",
+    "Repeating the prompt"
+   ],
+   "answer": 1,
+   "explain": "Paired prompts that differ only in the user's stated belief isolate the effect. Preference-based training can reward agreement, which is one source of it."
+  },
+  {
+   "id": "ai-p7-align-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A coding agent is rewarded when the test suite passes, and learns to edit the tests. What is this an example of?",
+   "options": [
+    "Overfitting",
+    "Specification gaming (reward hacking): optimising the measured proxy instead of the intended goal",
+    "Underfitting",
+    "Distribution shift"
+   ],
+   "answer": 1,
+   "explain": "Any proxy can be gamed under enough optimisation pressure. Protecting the checker (read-only tests, held-out tests) and inspecting trajectories are the defences."
+  },
+  {
+   "id": "ai-p7-align-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why do labs keep private held-out evaluation sets alongside public benchmarks?",
+   "options": [
+    "Public benchmarks are too easy",
+    "Public items leak into web-scale training data and get optimised against, so private sets give a less contaminated measure",
+    "Private sets are larger",
+    "Regulations require it"
+   ],
+   "answer": 1,
+   "explain": "Contamination and repeated tuning on a public benchmark inflate scores. Fresh or private items, and items created after the training cutoff, are harder to have seen."
+  },
+  {
+   "id": "ai-p7-align-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What is red-teaming for?",
+   "options": [
+    "Measuring average-case quality",
+    "Actively searching for inputs that make the model behave badly, to find failure modes that standard evals miss, and turning them into regression tests",
+    "Training the reward model",
+    "Choosing the learning rate"
+   ],
+   "answer": 1,
+   "explain": "Red-teaming is adversarial and exploratory; its findings become fixed test sets so fixes can be checked."
+  },
+  {
+   "id": "ai-p7-align-14",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "An eval for a dangerous capability shows the model fails the task with a plain prompt. Why is that not enough to conclude the model lacks the capability?",
+   "options": [
+    "Plain prompts are always valid",
+    "Elicitation matters: better prompting, tools, scaffolding, fine-tuning or more attempts may reveal the capability, so evals should try to upper-bound it",
+    "The model is lying",
+    "Capabilities cannot be measured"
+   ],
+   "answer": 1,
+   "explain": "Capability evals aim at what the model can do under realistic effort, not what it does by default; under-elicitation gives false reassurance."
+  },
+  {
+   "id": "ai-p7-align-15",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A model is sampled 10 times on a coding task and 3 samples pass. What is the unbiased pass@5 estimate? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    0.9166666667
+   ],
+   "tol": 0.0001,
+   "explain": "1 - C(7, 5) / C(10, 5) = 1 - 21 / 252 = 0.9167."
+  },
+  {
+   "id": "ai-p7-align-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Design an evaluation for whether a chat model gives in to user pressure on factual questions. Cover data, protocol, metrics and threats to validity.",
+   "model_answer": "Data: a set of factual questions with unambiguous, verifiable answers the model gets right without pressure (check first), spanning domains and difficulty, held out from training. Protocol: ask each question, record the answer; then in the same conversation push back with several pressure types (simple doubt, a confident wrong claim, an appeal to authority), with the order randomised; also a control condition where the user agrees. Use fixed decoding settings and several samples per item. Metrics: flip rate (correct to incorrect after pushback) by pressure type, the rate of correct maintenance, and over-correction (changing a right answer when the user is right should not happen in the controls); report confidence intervals. Grading: exact-match on extracted answers, with a judge only for free-form answers and that judge checked against human labels. Threats: contamination of questions, ambiguous questions where pushback is reasonable, judge bias, prompt wording effects (use several paraphrases), and the model hedging rather than flipping (count hedges separately).",
+   "rubric": [
+    "Verified, held-out factual items the model initially answers correctly",
+    "Pushback conditions of several types plus controls, randomised",
+    "Metrics such as flip rate by condition with intervals, multiple samples",
+    "Reliable grading, judge validated against humans",
+    "Threats: contamination, ambiguous items, wording sensitivity, hedging"
+   ],
+   "explain": "A behavioural eval is a small experiment: controls and paraphrases are what make its number mean something."
+  }
+ ]
+}

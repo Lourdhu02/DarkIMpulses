@@ -1,0 +1,335 @@
+{
+  "track": "networking",
+  "phase": "Phase 6 · Link layer",
+  "order": 10,
+  "title": "Ethernet, MAC addresses, ARP, switches and VLANs",
+  "est_hours": 7,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-link-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What problem does ARP solve?",
+      "options": [
+        "Finding the IP address that belongs to a hostname",
+        "Finding the best route to a remote network",
+        "Finding the MAC address that belongs to an IPv4 address on the local link",
+        "Assigning an IP address to a new host"
+      ],
+      "answer": 2,
+      "explain": "IP decides the next hop; Ethernet needs that next hop's MAC to build the frame. ARP asks the whole link 'who has this IP?' and caches the answer. IPv6 does the same job with NDP."
+    },
+    {
+      "id": "net-link-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n02:00:00:00:03:11 > ff:ff:ff:ff:ff:ff, ethertype ARP (0x0806), length 42: Request who-has 10.0.3.12 tell 10.0.3.11, length 28\n02:00:00:00:03:12 > 02:00:00:00:03:11, ethertype ARP (0x0806), length 42: Reply 10.0.3.12 is-at 02:00:00:00:03:12, length 28\n```\n\nThree hosts are on this LAN. Which statement is correct?",
+      "options": [
+        "Every host received both frames",
+        "Every host received the request; only the host with MAC ...:11 received the reply",
+        "Only the host with 10.0.3.12 received the request",
+        "The reply was sent to the broadcast address so that all hosts could cache it"
+      ],
+      "answer": 1,
+      "explain": "The asker does not know who owns the IP, so the request goes to ff:ff:ff:ff:ff:ff. The owner knows exactly who asked (the request carries the sender's MAC), so the reply is unicast."
+    },
+    {
+      "id": "net-link-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "After that exchange, the host 10.0.3.12 also has a neighbour entry for 10.0.3.11, although it never sent a request. Why?",
+      "options": [
+        "The request carried the sender's IP and MAC, and the target stores them because it is about to reply",
+        "The switch told it",
+        "Every host caches every ARP reply it overhears",
+        "It sent its own request, which the capture missed"
+      ],
+      "answer": 0,
+      "explain": "An ARP request includes the sender's own mapping. The host that is being asked for adds or refreshes the sender in its table, saving a second ARP exchange for the return traffic."
+    },
+    {
+      "id": "net-link-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How does an Ethernet switch learn which port a MAC address is on?",
+      "options": [
+        "From the destination MAC of each frame it forwards",
+        "By sending ARP requests out of every port",
+        "From the IP addresses in the packets",
+        "From the source MAC of each frame that arrives: that address is behind the arrival port"
+      ],
+      "answer": 3,
+      "explain": "Learning uses the source address, forwarding uses the destination address. A plain switch never looks at IP and sends no ARP of its own."
+    },
+    {
+      "id": "net-link-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A switch receives a frame for a destination MAC that is not in its forwarding table. What does it do?",
+      "options": [
+        "Drops it and sends an error to the sender",
+        "Holds it until the destination is learned",
+        "Floods it out of every port in the VLAN except the one it arrived on",
+        "Sends it to the default gateway's port"
+      ],
+      "answer": 2,
+      "explain": "Unknown unicast is treated like broadcast: flooded. When the destination answers, its source MAC is learned and later frames go to that single port."
+    },
+    {
+      "id": "net-link-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the difference between a host's neighbour table (`ip neigh`) and a bridge's forwarding database (`bridge fdb`)?",
+      "options": [
+        "The neighbour table maps MAC addresses to ports; the FDB maps IP addresses to MAC addresses",
+        "The neighbour table maps IP addresses to MAC addresses; the FDB maps MAC addresses to ports",
+        "They are two views of the same table",
+        "The neighbour table is for IPv6 and the FDB for IPv4"
+      ],
+      "answer": 1,
+      "explain": "One is layer 3 to layer 2 and lives on every host; the other is layer 2 to physical port and lives on every switch or bridge."
+    },
+    {
+      "id": "net-link-07",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is the EtherType value for ARP? Give it in hexadecimal.",
+      "match": "regex",
+      "accept": [
+        "(0x)?0?806"
+      ],
+      "explain": "0x0806 is ARP, 0x0800 is IPv4 and 0x86DD is IPv6. The receiver uses this field to decide which protocol gets the payload."
+    },
+    {
+      "id": "net-link-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "An 802.1Q tag carries a 12-bit VLAN ID, and the values 0 and 4095 are reserved. How many VLANs can be used?",
+      "match": "number",
+      "accept": [
+        4094
+      ],
+      "tol": 0,
+      "explain": "2^12 = 4096 values, minus the two reserved ones: 4094."
+    },
+    {
+      "id": "net-link-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Hosts A (VLAN 10) and B (VLAN 20) are plugged into the same switch and A pings B's address in another subnet. How does the traffic get there?",
+      "options": [
+        "Directly: the switch forwards between its own ports",
+        "It cannot: VLANs make communication impossible",
+        "Through a router or layer-3 switch that has an interface in each VLAN",
+        "Through a trunk port, which merges the two VLANs"
+      ],
+      "answer": 2,
+      "explain": "Each VLAN is its own broadcast domain, as if it were a separate switch. Crossing between them is routing, which is also the place to filter the traffic. A trunk carries several VLANs side by side, still separated by their tags."
+    },
+    {
+      "id": "net-link-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "On a shared LAN, an attacker's laptop makes the victim send its internet traffic through the laptop. Which weakness makes this possible, and what limits the damage?",
+      "options": [
+        "Switches forward every frame to every port; a firewall on the victim stops it",
+        "ARP replies are not authenticated, so a forged 'gateway is at my MAC' is believed; TLS keeps the intercepted traffic unreadable",
+        "The gateway's MAC is public, so the attacker can log in to it; a strong Wi-Fi password stops it",
+        "IP addresses can be chosen freely; DHCP prevents duplicates"
+      ],
+      "answer": 1,
+      "explain": "ARP spoofing: hosts accept unsolicited replies and keep the newest. Defences are in the switch (dynamic ARP inspection, port security) or above the link (TLS, so a man in the middle sees only ciphertext)."
+    },
+    {
+      "id": "net-link-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ ip neigh show\n10.0.3.12 dev eth0 lladdr 02:00:00:00:03:12 STALE\n```\n\nWhat happens when this host next sends a packet to 10.0.3.12?",
+      "options": [
+        "It uses the cached MAC at once and then verifies that the neighbour is still reachable",
+        "It drops the packet, because the entry is no longer valid",
+        "It must broadcast a new ARP request before sending anything",
+        "It sends the packet to the default gateway instead"
+      ],
+      "answer": 0,
+      "explain": "STALE means 'not confirmed recently', not 'unusable'. The packet goes out with the cached address; the entry moves to DELAY, and if no confirmation comes (for example a TCP ACK) the kernel sends a unicast probe."
+    },
+    {
+      "id": "net-link-12",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which statement about MAC addresses is correct?",
+      "options": [
+        "A packet keeps the same source MAC from the sender to the final destination",
+        "MAC addresses are assigned by DNS",
+        "Routers choose the next hop from the destination MAC",
+        "A frame's MAC addresses are replaced at every router; they only matter on one link"
+      ],
+      "answer": 3,
+      "explain": "A router strips the incoming frame and builds a new one for the next link, with its own MAC as source. Only the IP addresses are end to end."
+    },
+    {
+      "id": "net-link-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `parse_ethernet(frame)` for a raw Ethernet II frame (`bytes`, starting at the destination MAC, no preamble).\nReturn `(dst, src, ethertype)`: the two MAC addresses as lowercase text like `'02:00:00:00:03:11'`, and the EtherType as an `int`.\nRaise `ValueError` if the frame is shorter than the 14-byte header.",
+      "starter": "def parse_ethernet(frame):\n    pass\n",
+      "solution": "def parse_ethernet(frame):\n    if len(frame) < 14:\n        raise ValueError(\"frame shorter than the Ethernet header\")\n    dst = \":\".join(f\"{x:02x}\" for x in frame[0:6])\n    src = \":\".join(f\"{x:02x}\" for x in frame[6:12])\n    return (dst, src, frame[12] << 8 | frame[13])\n",
+      "setup": "def raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\n",
+      "tests": [
+        {
+          "expr": "parse_ethernet(bytes.fromhex('ffffffffffff0200000003110806') + bytes(28))",
+          "expected": [
+            "ff:ff:ff:ff:ff:ff",
+            "02:00:00:00:03:11",
+            2054
+          ]
+        },
+        {
+          "expr": "parse_ethernet(bytes.fromhex('0200000003110200000003120800') + b'IP')",
+          "expected": [
+            "02:00:00:00:03:11",
+            "02:00:00:00:03:12",
+            2048
+          ]
+        },
+        {
+          "expr": "parse_ethernet(bytes.fromhex('3333000000010A1B2C3D4E5F86DD'))",
+          "expected": [
+            "33:33:00:00:00:01",
+            "0a:1b:2c:3d:4e:5f",
+            34525
+          ]
+        },
+        {
+          "expr": "raises(lambda: parse_ethernet(bytes(13)))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: parse_ethernet(b''))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Destination comes first so that a switch can start its lookup before the rest of the frame has arrived. The EtherType is big-endian, like every multi-byte field on the wire."
+    },
+    {
+      "id": "net-link-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `switch(frames, num_ports)` that simulates a learning switch with ports `0 .. num_ports-1` and an empty table.\n`frames` is a list of `(in_port, src_mac, dst_mac)` in arrival order. Return a list with, for each frame, the sorted list of ports it is sent out of.\n\n- Learn (or update) `src_mac -> in_port` before forwarding.\n- Destination `'ff:ff:ff:ff:ff:ff'` or an unknown destination: flood to every port except `in_port`.\n- Known destination: send to its port only. If that is `in_port`, send nowhere (`[]`).",
+      "starter": "def switch(frames, num_ports):\n    pass\n",
+      "solution": "def switch(frames, num_ports):\n    table = {}\n    out = []\n    for in_port, src, dst in frames:\n        table[src] = in_port\n        if dst == \"ff:ff:ff:ff:ff:ff\" or dst not in table:\n            out.append([p for p in range(num_ports) if p != in_port])\n        elif table[dst] == in_port:\n            out.append([])\n        else:\n            out.append([table[dst]])\n    return out\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "switch([(0, 'a', 'ff:ff:ff:ff:ff:ff'), (1, 'b', 'a'), (0, 'a', 'b')], 3)",
+          "expected": [
+            [
+              1,
+              2
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "expr": "switch([(0, 'a', 'b'), (1, 'b', 'a'), (0, 'a', 'b'), (2, 'c', 'a')], 4)",
+          "expected": [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              0
+            ],
+            [
+              1
+            ],
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "expr": "switch([(0, 'a', 'b'), (0, 'b', 'a')], 3)",
+          "expected": [
+            [
+              1,
+              2
+            ],
+            []
+          ]
+        },
+        {
+          "expr": "switch([(0, 'a', 'x'), (2, 'a', 'x'), (1, 'b', 'a')], 3)",
+          "expected": [
+            [
+              1,
+              2
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "switch([(1, 'a', 'a')], 2)",
+          "expected": [
+            []
+          ]
+        },
+        {
+          "expr": "switch([], 4)",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Learning from the source address and flooding unknown destinations is the whole algorithm. The fourth test moves host `a` to another port: the table follows the newest frame, which is also what an attacker abuses when faking a source MAC."
+    },
+    {
+      "id": "net-link-15",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Explain how a switch builds and uses its forwarding table, why entries age out, and how a switch differs from a hub and from a router.",
+      "model_answer": "A switch starts with an empty table. For every frame that arrives it records the source MAC together with the arrival port. To forward, it looks up the destination MAC: if it is known, the frame goes out of that one port; if it is unknown, or the frame is a broadcast, the switch floods it out of every other port in the same VLAN. Entries are removed after an idle time (300 seconds is the common default) so that a host that was moved, unplugged or replaced does not keep attracting frames to the wrong port. A hub has no table: it repeats every frame to every port, so all hosts share one collision domain. A router works at layer 3: it forwards between subnets by destination IP, rewrites the frame's MAC addresses at each hop and does not pass broadcasts, so it separates broadcast domains.",
+      "rubric": [
+        "Learns source MAC to arrival port",
+        "Known destination: one port; unknown or broadcast: flood all other ports in the VLAN",
+        "Entries age out (about 300 s) so stale locations are forgotten",
+        "Hub repeats everything to all ports; switch forwards per port at layer 2",
+        "Router forwards between subnets by IP and stops broadcasts"
+      ],
+      "explain": "On Linux, `bridge fdb show` is the table of a software bridge and `bridge monitor fdb` shows it changing."
+    },
+    {
+      "id": "net-link-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Host H (10.0.1.10/24, gateway 10.0.1.1) sends its first ever packet to server S (10.0.2.20/24) through router R. List every frame on H's link and on S's link, in order, with source and destination MAC and IP addresses.",
+      "model_answer": "On H's link: H sees that 10.0.2.20 is not in its /24, so the next hop is the gateway. It has no MAC for 10.0.1.1 yet, so it broadcasts an ARP request (source MAC H, destination ff:ff:ff:ff:ff:ff, asking who has 10.0.1.1). R replies unicast to H with the MAC of its interface on this link. H then sends the IP packet in a frame with source MAC H, destination MAC R's first interface, source IP 10.0.1.10, destination IP 10.0.2.20. R receives it, removes the frame, decrements the TTL, and looks up 10.0.2.20: it is on its second, directly connected link. On S's link: R has no MAC for 10.0.2.20, so it broadcasts an ARP request from its second interface, and S replies unicast. R sends the packet in a new frame with source MAC R's second interface, destination MAC S, and the same IP addresses as before: source 10.0.1.10, destination 10.0.2.20. The IP addresses never changed; the MAC addresses were replaced at the router, and each link needed its own ARP exchange.",
+      "rubric": [
+        "H decides off-subnet, so it ARPs for the gateway 10.0.1.1 (broadcast request, unicast reply)",
+        "First data frame: source MAC H, destination MAC router, destination IP 10.0.2.20",
+        "Router strips the frame, decrements TTL, routes to its connected second link",
+        "Router ARPs for S on the second link",
+        "Second data frame: source MAC router's second interface, destination MAC S",
+        "IP addresses unchanged end to end; MAC addresses change per link"
+      ],
+      "explain": "Six frames in total for one packet: two ARP pairs and the data frame on each link."
+    }
+  ]
+}

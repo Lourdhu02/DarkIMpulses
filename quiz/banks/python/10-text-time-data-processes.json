@@ -1,0 +1,303 @@
+{
+  "track": "python",
+  "phase": "Phase 3 · Standard library fluency",
+  "order": 10,
+  "title": "Text, time, data and processes",
+  "est_hours": 7,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-text-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nimport re\n\ns = \"id: 42\"\nprint(bool(re.match(r\"\\d+\", s)), bool(re.search(r\"\\d+\", s)), bool(re.fullmatch(r\"id: \\d+\", s)))\n```",
+      "options": [
+        "`False True True`",
+        "`True True True`",
+        "`False True False`",
+        "`True True False`"
+      ],
+      "answer": 0,
+      "explain": "`match` anchors at the start, `search` scans anywhere, `fullmatch` must cover the whole string."
+    },
+    {
+      "id": "py-text-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport re\n\nhtml = \"<b>x</b><b>y</b>\"\nprint(re.findall(r\"<b>(.*)</b>\", html), re.findall(r\"<b>(.*?)</b>\", html))\n```",
+      "options": [
+        "`['x</b><b>y'] ['x', 'y']`",
+        "`['x', 'y'] ['x', 'y']`",
+        "`['x</b><b>y'] ['x']`",
+        "`['x'] ['x', 'y']`"
+      ],
+      "answer": 0,
+      "explain": "`.*` is greedy and runs to the **last** `</b>`; `.*?` is lazy and stops at the first one that lets the match succeed."
+    },
+    {
+      "id": "py-text-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport re\n\nprint(re.findall(r\"(\\w+)=(\\d+)\", \"a=1, b=22\"))\n```",
+      "match": "regex",
+      "accept": [
+        "^\\[\\('a', ?'1'\\), ?\\('b', ?'22'\\)\\]$"
+      ],
+      "explain": "With more than one group, `findall` returns a tuple of the groups per match (strings, not ints). With exactly one group it returns that group's strings; with none, the whole matches."
+    },
+    {
+      "id": "py-text-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport re\n\nprint(re.sub(r\"(\\d{4})-(\\d{2})-(\\d{2})\", r\"\\3/\\2/\\1\", \"on 2026-12-11\"))\n```",
+      "options": [
+        "`on 11/12/2026`",
+        "`on 2026/12/11`",
+        "`on \\3/\\2/\\1`",
+        "`11/12/2026`"
+      ],
+      "answer": 0,
+      "explain": "In the replacement, `\\1`... refer to groups. The raw string keeps the backslashes for `re` instead of Python interpreting them."
+    },
+    {
+      "id": "py-text-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom datetime import datetime, timedelta\n\na = datetime(2026, 3, 1)\nb = a - timedelta(days=1)\nprint(b.date(), (a - datetime(2026, 1, 1)).days)\n```",
+      "options": [
+        "`2026-02-28 59`",
+        "`2026-02-29 60`",
+        "`2026-02-28 60`",
+        "`2026-02-29 59`"
+      ],
+      "answer": 0,
+      "explain": "2026 is not a leap year. Subtracting two datetimes gives a `timedelta`; January has 31 days and February 28, so 59."
+    },
+    {
+      "id": "py-text-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nfrom datetime import datetime, timezone\n\nnaive = datetime(2026, 1, 1, 12)\naware = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)\ntry:\n    print(naive < aware)\nexcept TypeError:\n    print(\"TypeError\", naive == aware)\n```",
+      "options": [
+        "`TypeError False`",
+        "`False`",
+        "`TypeError True`",
+        "`TypeError` raised by both comparisons"
+      ],
+      "answer": 0,
+      "explain": "Ordering comparisons between naive and aware datetimes raise `TypeError`; equality does not raise but is simply `False`. Mixing the two is a bug: make everything aware."
+    },
+    {
+      "id": "py-text-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`zoneinfo.ZoneInfo(\"Europe/Berlin\")` raises `ZoneInfoNotFoundError` on a fresh Windows install. What is the usual fix?",
+      "options": [
+        "Install the `tzdata` package, which `zoneinfo` uses when the system has no time zone database",
+        "Use `timezone(\"Europe/Berlin\")` from `datetime` instead",
+        "Call `time.tzset()` first",
+        "Pass the offset as a string: `ZoneInfo(\"+01:00\")`"
+      ],
+      "answer": 0,
+      "explain": "`zoneinfo` reads the system IANA database; Windows does not ship one, so it falls back to the first-party `tzdata` package from PyPI."
+    },
+    {
+      "id": "py-text-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport json\n\ndata = {\"b\": (1, 2), 1: None, \"a\": True}\nprint(json.dumps(data))\n```",
+      "options": [
+        "`{\"b\": [1, 2], \"1\": null, \"a\": true}`",
+        "`{\"b\": (1, 2), 1: None, \"a\": True}`",
+        "`{\"a\": true, \"b\": [1, 2], \"1\": null}`",
+        "`TypeError`: tuples and int keys are not JSON"
+      ],
+      "answer": 0,
+      "explain": "JSON has arrays, not tuples, and only string keys, so the tuple becomes a list and `1` becomes `\"1\"`. `None` and `True` become `null` and `true`. Key order is kept unless `sort_keys=True`."
+    },
+    {
+      "id": "py-text-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport json\n\nd = {1: \"x\"}\nprint(json.loads(json.dumps(d)) == d)\n```",
+      "match": "exact",
+      "accept": [
+        "False"
+      ],
+      "explain": "The int key comes back as the string `\"1\"`, so the round trip is lossy. Tuples come back as lists for the same reason."
+    },
+    {
+      "id": "py-text-10",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nimport argparse\n\np = argparse.ArgumentParser()\np.add_argument(\"path\")\np.add_argument(\"-n\", \"--lines\", type=int, default=10)\np.add_argument(\"-v\", \"--verbose\", action=\"store_true\")\na = p.parse_args([\"log.txt\", \"-n\", \"5\"])\nprint(a.path, a.lines, a.verbose)\n```",
+      "options": [
+        "`log.txt 5 False`",
+        "`log.txt 5 None`",
+        "`log.txt '5' False`",
+        "`log.txt 10 False`"
+      ],
+      "answer": 0,
+      "explain": "`type=int` converts the string; `store_true` defaults to `False`. The attribute name comes from the long option."
+    },
+    {
+      "id": "py-text-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport logging, sys\n\nlogging.basicConfig(stream=sys.stdout, level=logging.WARNING, format=\"%(levelname)s:%(message)s\")\nlog = logging.getLogger(\"app\")\nlog.info(\"a\")\nlog.warning(\"b\")\nlog.error(\"c\")\n```",
+      "options": [
+        "`WARNING:b` and `ERROR:c` on two lines",
+        "`INFO:a`, `WARNING:b` and `ERROR:c` on three lines",
+        "Only `ERROR:c`",
+        "Nothing: the logger `app` has no handler"
+      ],
+      "answer": 0,
+      "explain": "The `app` logger has no level of its own, so it inherits the root's `WARNING`; records propagate to the root handler set up by `basicConfig`. `INFO` is below the threshold."
+    },
+    {
+      "id": "py-text-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A script runs `subprocess.run([\"git\", \"status\"], capture_output=True, text=True, check=True)` and git exits with code 128. What happens?",
+      "options": [
+        "`subprocess.CalledProcessError` is raised, carrying the return code and the captured output",
+        "It returns a `CompletedProcess` with `returncode` 128 and nothing is raised",
+        "`OSError` is raised",
+        "The output is printed to the terminal and the script exits with 128"
+      ],
+      "answer": 0,
+      "explain": "`check=True` turns a non-zero exit into `CalledProcessError`. Without it you must inspect `returncode` yourself. `capture_output=True` fills `stdout`/`stderr`, and `text=True` decodes them to `str`."
+    },
+    {
+      "id": "py-text-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `parse_log(line)` that parses lines like `2026-12-11 10:15:02 ERROR [db] connection lost` with a regex using **named groups**, and returns a dict with keys `date`, `time`, `level`, `source`, `message`. Return `None` when the line does not match.",
+      "starter": "def parse_log(line):\n    return None\n",
+      "solution": "import re\n\nLINE = re.compile(\n    r\"(?P<date>\\d{4}-\\d{2}-\\d{2}) (?P<time>\\d{2}:\\d{2}:\\d{2}) \"\n    r\"(?P<level>[A-Z]+) \\[(?P<source>[^\\]]+)\\] (?P<message>.*)\"\n)\n\ndef parse_log(line):\n    m = LINE.fullmatch(line.strip())\n    return m.groupdict() if m else None\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "parse_log('2026-12-11 10:15:02 ERROR [db] connection lost')",
+          "expected": {
+            "date": "2026-12-11",
+            "time": "10:15:02",
+            "level": "ERROR",
+            "source": "db",
+            "message": "connection lost"
+          }
+        },
+        {
+          "expr": "parse_log('2026-01-02 00:00:00 INFO [web.api] ok [200]')['message']",
+          "expected": "ok [200]"
+        },
+        {
+          "expr": "parse_log('garbage')",
+          "expected": null
+        },
+        {
+          "expr": "parse_log('2026-12-11 10:15 ERROR [db] x')",
+          "expected": null
+        },
+        {
+          "expr": "parse_log('2026-12-11 10:15:02 WARN [a b] slow')['source']",
+          "expected": "a b"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Named groups make the result self-describing through `groupdict()`. `[^\\]]+` stops the source at the first closing bracket, and `fullmatch` rejects partial matches."
+    },
+    {
+      "id": "py-text-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `parse_duration(s)` that turns strings like `1h30m`, `45s`, `2h5s` or `1h2m3s` into a number of seconds (int). The units appear in the order h, m, s, each at most once, at least one present. Anything else returns `None`.",
+      "starter": "def parse_duration(s):\n    return 0\n",
+      "solution": "import re\n\nPATTERN = re.compile(r\"(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+)s)?\")\n\ndef parse_duration(s):\n    m = PATTERN.fullmatch(s)\n    if not m or not any(m.groups()):\n        return None\n    h, mi, sec = (int(g) if g else 0 for g in m.groups())\n    return h * 3600 + mi * 60 + sec\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "parse_duration('1h30m')",
+          "expected": 5400
+        },
+        {
+          "expr": "parse_duration('45s')",
+          "expected": 45
+        },
+        {
+          "expr": "parse_duration('2h5s')",
+          "expected": 7205
+        },
+        {
+          "expr": "parse_duration('1h2m3s')",
+          "expected": 3723
+        },
+        {
+          "expr": "parse_duration('')",
+          "expected": null
+        },
+        {
+          "expr": "parse_duration('5m1h')",
+          "expected": null
+        },
+        {
+          "expr": "parse_duration('10x')",
+          "expected": null
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Optional non-capturing groups around capturing digits give one regex for every combination. The empty string matches that pattern, so check that at least one group was found."
+    },
+    {
+      "id": "py-text-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `to_json(obj)` that returns compact JSON (no spaces: separators `,` and `:`) with sorted keys. `datetime` and `date` values become ISO strings, `set` values become sorted lists, and any other unsupported type raises `TypeError`.",
+      "starter": "import json\n\ndef to_json(obj):\n    return json.dumps(obj)\n",
+      "solution": "import json\nfrom datetime import date, datetime\n\ndef _default(o):\n    if isinstance(o, (date, datetime)):\n        return o.isoformat()\n    if isinstance(o, (set, frozenset)):\n        return sorted(o)\n    raise TypeError(f\"not JSON serializable: {type(o).__name__}\")\n\ndef to_json(obj):\n    return json.dumps(obj, default=_default, sort_keys=True, separators=(\",\", \":\"))\n",
+      "setup": "from datetime import date, datetime\n\ndef _bad():\n    try:\n        to_json({\"x\": object()})\n    except TypeError:\n        return \"TypeError\"\n    return \"encoded\"\n",
+      "tests": [
+        {
+          "expr": "to_json({'b': 1, 'a': [1, 2]})",
+          "expected": "{\"a\":[1,2],\"b\":1}"
+        },
+        {
+          "expr": "to_json({'d': date(2026, 12, 11)})",
+          "expected": "{\"d\":\"2026-12-11\"}"
+        },
+        {
+          "expr": "to_json({'t': datetime(2026, 1, 2, 3, 4, 5)})",
+          "expected": "{\"t\":\"2026-01-02T03:04:05\"}"
+        },
+        {
+          "expr": "to_json({3, 1, 2})",
+          "expected": "[1,2,3]"
+        },
+        {
+          "expr": "_bad()",
+          "expected": "TypeError"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`default` is called only for objects `json` cannot encode, and whatever it returns is encoded in their place. Raising `TypeError` for the rest keeps the standard behaviour."
+    },
+    {
+      "id": "py-text-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain the difference between naive and aware `datetime` objects and the rule you follow for storing, comparing and displaying times in a service used in several time zones.",
+      "model_answer": "A naive datetime has no `tzinfo`, so it does not say which instant it is: 12:00 means different moments in different places. An aware datetime carries a `tzinfo` (for example `timezone.utc` or a `zoneinfo.ZoneInfo`), so it is an exact instant. Ordering naive against aware raises `TypeError`, and `datetime.now()` returns naive local time, so mixing them causes bugs. The rule: make every datetime aware at the boundary (parse with an offset, `datetime.now(timezone.utc)`), store and compute in UTC, and convert to the user's zone with `astimezone(ZoneInfo(...))` only for display. Use `zoneinfo` rather than fixed offsets so daylight saving changes are handled.",
+      "rubric": [
+        "Naive has no `tzinfo` and is ambiguous; aware is an exact instant",
+        "Comparing naive with aware raises `TypeError`",
+        "Store and do arithmetic in UTC with aware datetimes",
+        "Convert to local zones only for display, with `astimezone`",
+        "Use `zoneinfo` named zones, not fixed offsets, because of daylight saving"
+      ],
+      "explain": "UTC inside, local time at the edges."
+    }
+  ]
+}

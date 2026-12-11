@@ -1,0 +1,395 @@
+{
+  "track": "networking",
+  "phase": "Phase 2 · Application layer",
+  "order": 4,
+  "title": "DNS: records, resolution, TTL and the wire format",
+  "est_hours": 7,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-dns-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which record type maps a name to an IPv6 address?",
+      "options": [
+        "A",
+        "CNAME",
+        "AAAA",
+        "PTR"
+      ],
+      "answer": 2,
+      "explain": "A holds an IPv4 address, AAAA an IPv6 address (four times the length, hence four As). CNAME is an alias to another name; PTR maps an address back to a name."
+    },
+    {
+      "id": "net-dns-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which record type lists the authoritative name servers of a zone?",
+      "options": [
+        "MX",
+        "NS",
+        "SOA",
+        "TXT"
+      ],
+      "answer": 1,
+      "explain": "NS records delegate a zone to its name servers. MX names mail servers, SOA holds zone metadata (serial, timers), TXT holds free text such as SPF."
+    },
+    {
+      "id": "net-dns-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why can `example.com` (the zone apex) not be a CNAME to `lb.provider.net`?",
+      "options": [
+        "A name with a CNAME may not have any other records, and the apex must have SOA and NS records",
+        "CNAME targets must be inside the same zone",
+        "CNAME records cannot point to load balancers",
+        "Resolvers do not follow CNAMEs for names without `www`"
+      ],
+      "answer": 0,
+      "explain": "RFC 1034: if a CNAME exists at a name, no other data may. The apex always carries SOA and NS, so a CNAME there is invalid. Providers work around it with ALIAS/ANAME-style records answered as A/AAAA."
+    },
+    {
+      "id": "net-dns-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Your laptop asks 1.1.1.1 for `www.example.com` and nothing is cached anywhere. Who sends queries to the root, `.com` and `example.com` servers?",
+      "options": [
+        "Your laptop's stub resolver, one after the other",
+        "The root server, which forwards the query down the tree",
+        "Each server forwards to the next and the answer returns along the same chain",
+        "The recursive resolver (1.1.1.1), one after the other"
+      ],
+      "answer": 3,
+      "explain": "The stub sends one recursive query ('give me the final answer'). The recursive resolver does the iterative work: root refers it to the TLD servers, the TLD refers it to the zone's servers, and those give the answer. Authoritative servers only refer; they do not forward."
+    },
+    {
+      "id": "net-dns-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ dig www.example.org\n\n;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 4521\n;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1\n\n;; ANSWER SECTION:\nwww.example.org.     280    IN    CNAME    web.example.net.\nweb.example.net.     42     IN    A        203.0.113.10\n\n;; Query time: 3 msec\n;; SERVER: 10.255.255.254#53(10.255.255.254) (UDP)\n```\n\nWhich statement about this answer is correct?",
+      "options": [
+        "It came straight from the authoritative server for example.org, as the `ra` flag shows",
+        "The address is safe to cache for 280 seconds",
+        "It came from a recursive resolver, and that resolver may reuse the cached A record for at most 42 more seconds",
+        "The lookup failed: a CNAME may not be followed by an A record"
+      ],
+      "answer": 2,
+      "explain": "There is no `aa` flag, and `ra` means recursion is available: a resolver answered, partly from cache (the TTLs are counting down). Each record has its own TTL; the address may be reused for 42 more seconds, the alias for 280."
+    },
+    {
+      "id": "net-dns-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ dig apii.example.com\n\n;; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 60233\n;; flags: qr rd ra; QUERY: 1, ANSWER: 0, AUTHORITY: 1, ADDITIONAL: 1\n\n;; AUTHORITY SECTION:\nexample.com.    900    IN    SOA    ns.icann.org. noc.dns.icann.org. 2026120901 7200 3600 1209600 3600\n```\n\nThe name was a typo for a record that did not exist yet. You add `apii` to the zone. A user who ran this query one minute ago still gets NXDOMAIN. Why?",
+      "options": [
+        "NXDOMAIN answers are permanent until the resolver restarts",
+        "The resolver cached the negative answer, for a time taken from the SOA record",
+        "The user's browser blocks names that failed once",
+        "The new record needs 24 to 48 hours to be copied to the root servers"
+      ],
+      "answer": 1,
+      "explain": "Negative answers are cached too (RFC 2308), for the smaller of the SOA record's TTL and its last field: here 900 seconds. Nothing is pushed to resolvers; they ask again when the cached entry expires."
+    },
+    {
+      "id": "net-dns-07",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which transport does an ordinary DNS query use, and what happens when the answer does not fit?",
+      "options": [
+        "UDP port 53; the server sets the TC (truncated) flag and the client retries over TCP port 53",
+        "TCP port 53; large answers are split across several connections",
+        "UDP port 53; the server splits the answer into several datagrams",
+        "UDP port 5353; the client asks again with a smaller question"
+      ],
+      "answer": 0,
+      "explain": "Queries go over UDP first. Without EDNS(0) a UDP answer is limited to 512 bytes; a server that cannot fit the answer sets TC and the client repeats the query over TCP."
+    },
+    {
+      "id": "net-dns-08",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many bytes long is the fixed DNS message header?",
+      "match": "number",
+      "accept": [
+        12
+      ],
+      "tol": 0,
+      "explain": "Six 16-bit fields: ID, flags, QDCOUNT, ANCOUNT, NSCOUNT, ARCOUNT = 12 bytes (RFC 1035 section 4.1.1)."
+    },
+    {
+      "id": "net-dns-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "How many bytes does the name `www.example.com` take in a DNS question, in uncompressed wire form?",
+      "match": "number",
+      "accept": [
+        17
+      ],
+      "tol": 0,
+      "explain": "Each label is one length byte plus its characters, and the name ends with a zero byte for the root: (1+3) + (1+7) + (1+3) + 1 = 17."
+    },
+    {
+      "id": "net-dns-10",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `parse_dns_header(data)` for the first 12 bytes of a DNS message (`bytes`).\nReturn a dict with integer values for these keys:\n`id`, `qr`, `opcode`, `aa`, `tc`, `rd`, `ra`, `rcode`, `qdcount`, `ancount`, `nscount`, `arcount`.\nRaise `ValueError` if `data` is shorter than 12 bytes. Extra bytes after the header are ignored.\n\nFlags word, most significant bit first: QR(1) Opcode(4) AA(1) TC(1) RD(1) RA(1) Z(3) RCODE(4).",
+      "starter": "def parse_dns_header(data):\n    pass\n",
+      "solution": "import struct\n\ndef parse_dns_header(data):\n    if len(data) < 12:\n        raise ValueError(\"message shorter than the DNS header\")\n    ident, flags, qd, an, ns, ar = struct.unpack(\"!6H\", data[:12])\n    return {\n        \"id\": ident,\n        \"qr\": flags >> 15 & 1,\n        \"opcode\": flags >> 11 & 0xF,\n        \"aa\": flags >> 10 & 1,\n        \"tc\": flags >> 9 & 1,\n        \"rd\": flags >> 8 & 1,\n        \"ra\": flags >> 7 & 1,\n        \"rcode\": flags & 0xF,\n        \"qdcount\": qd, \"ancount\": an, \"nscount\": ns, \"arcount\": ar,\n    }\n",
+      "setup": "def raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\n",
+      "tests": [
+        {
+          "expr": "parse_dns_header(bytes.fromhex('1a2b81800001000200000001'))",
+          "expected": {
+            "id": 6699,
+            "qr": 1,
+            "opcode": 0,
+            "aa": 0,
+            "tc": 0,
+            "rd": 1,
+            "ra": 1,
+            "rcode": 0,
+            "qdcount": 1,
+            "ancount": 2,
+            "nscount": 0,
+            "arcount": 1
+          }
+        },
+        {
+          "expr": "parse_dns_header(bytes.fromhex('ffff01000001000000000000'))['qr']",
+          "expected": 0
+        },
+        {
+          "expr": "parse_dns_header(bytes.fromhex('ffff01000001000000000000'))['rd']",
+          "expected": 1
+        },
+        {
+          "expr": "parse_dns_header(bytes.fromhex('eb4985830001000000010000'))",
+          "expected": {
+            "id": 60233,
+            "qr": 1,
+            "opcode": 0,
+            "aa": 1,
+            "tc": 0,
+            "rd": 1,
+            "ra": 1,
+            "rcode": 3,
+            "qdcount": 1,
+            "ancount": 0,
+            "nscount": 1,
+            "arcount": 0
+          }
+        },
+        {
+          "expr": "parse_dns_header(bytes.fromhex('000083800001000000000000') + b'junk')['tc']",
+          "expected": 1
+        },
+        {
+          "expr": "parse_dns_header(bytes.fromhex('00002800000100000000000a'))['opcode']",
+          "expected": 5
+        },
+        {
+          "expr": "raises(lambda: parse_dns_header(b'\\x00' * 11))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: parse_dns_header(b''))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "All fields are big-endian (network order), so `struct.unpack('!6H', ...)` reads the six words and bit shifts pull the flags apart. RCODE 3 is NXDOMAIN; TC set means retry over TCP."
+    },
+    {
+      "id": "net-dns-11",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `encode_qname(name)` that turns a domain name (`str`, ASCII) into DNS wire form (`bytes`): each label as a length byte followed by the label, ending with a zero byte.\nA single trailing dot is allowed and ignored. The root name `'.'` encodes as `b'\\x00'`.\nRaise `ValueError` for an empty label (for example `'a..b'` or `''`), a label longer than 63 bytes, or a wire form longer than 255 bytes.",
+      "starter": "def encode_qname(name):\n    pass\n",
+      "solution": "def encode_qname(name):\n    if name == \".\":\n        return b\"\\x00\"\n    if name.endswith(\".\"):\n        name = name[:-1]\n    out = bytearray()\n    for label in name.split(\".\"):\n        raw = label.encode(\"ascii\")\n        if not 1 <= len(raw) <= 63:\n            raise ValueError(\"bad label length\")\n        out.append(len(raw))\n        out += raw\n    out.append(0)\n    if len(out) > 255:\n        raise ValueError(\"name too long\")\n    return bytes(out)\n",
+      "setup": "def raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\n",
+      "tests": [
+        {
+          "expr": "list(encode_qname('www.example.com'))",
+          "expected": [
+            3,
+            119,
+            119,
+            119,
+            7,
+            101,
+            120,
+            97,
+            109,
+            112,
+            108,
+            101,
+            3,
+            99,
+            111,
+            109,
+            0
+          ]
+        },
+        {
+          "expr": "encode_qname('example.com.') == encode_qname('example.com')",
+          "expected": true
+        },
+        {
+          "expr": "list(encode_qname('.'))",
+          "expected": [
+            0
+          ]
+        },
+        {
+          "expr": "len(encode_qname('a' * 63 + '.org'))",
+          "expected": 69
+        },
+        {
+          "expr": "raises(lambda: encode_qname('a' * 64 + '.org'))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: encode_qname('a..b'))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: encode_qname(''))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: encode_qname('.'.join(['a' * 63] * 4)))",
+          "expected": true
+        },
+        {
+          "expr": "len(encode_qname('.'.join(['a' * 61] * 4)))",
+          "expected": 249
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The length byte's top two bits are reserved (11 marks a compression pointer), which is why a label stops at 63. The 255-byte limit is on the whole wire form including length bytes and the final zero (RFC 1035 section 2.3.4)."
+    },
+    {
+      "id": "net-dns-12",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `read_name(msg, offset)` that decodes a possibly compressed domain name from a DNS message (`bytes`) starting at `offset`.\nReturn `(name, next_offset)`: the name as dotted text without a trailing dot (`''` for the root), and the offset of the first byte after the name **at its original position** (a pointer takes 2 bytes and ends the name there).\n\nA length byte below 64 is a label. A byte with the top two bits set (`0xC0`) starts a 2-byte pointer: the low 14 bits are an offset from the start of the message where the name continues.\nRaise `ValueError` if anything runs past the end of the message, for a length byte of 64 to 191, or for a pointer loop.",
+      "starter": "def read_name(msg, offset):\n    pass\n",
+      "solution": "def read_name(msg, offset):\n    labels = []\n    next_offset = None\n    seen = set()\n    while True:\n        if offset >= len(msg):\n            raise ValueError(\"name runs past the end\")\n        length = msg[offset]\n        if length & 0xC0 == 0xC0:\n            if offset + 1 >= len(msg):\n                raise ValueError(\"truncated pointer\")\n            if next_offset is None:\n                next_offset = offset + 2\n            target = (length & 0x3F) << 8 | msg[offset + 1]\n            if target in seen:\n                raise ValueError(\"compression loop\")\n            seen.add(target)\n            offset = target\n        elif length & 0xC0:\n            raise ValueError(\"bad label type\")\n        elif length == 0:\n            if next_offset is None:\n                next_offset = offset + 1\n            return \".\".join(labels), next_offset\n        else:\n            end = offset + 1 + length\n            if end > len(msg):\n                raise ValueError(\"label runs past the end\")\n            labels.append(msg[offset + 1:end].decode(\"ascii\"))\n            offset = end\n",
+      "setup": "M = bytes(12) + b'\\x07example\\x03com\\x00' + b'\\x03www\\xc0\\x0c' + b'\\xc0\\x0c' + b'\\x00'\n\ndef raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\n",
+      "tests": [
+        {
+          "expr": "read_name(M, 12)",
+          "expected": [
+            "example.com",
+            25
+          ]
+        },
+        {
+          "expr": "read_name(M, 25)",
+          "expected": [
+            "www.example.com",
+            31
+          ]
+        },
+        {
+          "expr": "read_name(M, 31)",
+          "expected": [
+            "example.com",
+            33
+          ]
+        },
+        {
+          "expr": "read_name(M, 33)",
+          "expected": [
+            "",
+            34
+          ]
+        },
+        {
+          "expr": "read_name(M, 20)",
+          "expected": [
+            "com",
+            25
+          ]
+        },
+        {
+          "expr": "raises(lambda: read_name(b'\\xc0\\x00', 0))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: read_name(b'\\xc0\\x02\\xc0\\x00', 0))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: read_name(b'\\x05abc', 0))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: read_name(b'\\x03abc', 0))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: read_name(b'\\xc0', 0))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: read_name(b'\\x80abc\\x00', 0))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: read_name(b'\\xc0\\x63', 0))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Compression lets a message write `example.com` once and point back to it. The parser must return the offset after the pointer in the original place, not where the jump ended, and must refuse loops, or a hostile 2-byte message hangs it."
+    },
+    {
+      "id": "net-dns-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "The `.com` servers answer a query for `www.example.com` with a referral: `example.com. NS ns1.example.com.` Why must they also send an A record for `ns1.example.com` (a glue record)?",
+      "options": [
+        "Referrals without addresses are rejected by DNSSEC",
+        "The glue record is what the client finally receives as the answer",
+        "The name server's own name is inside the zone it serves, so without its address the resolver would have to ask that server where it is",
+        "NS records can only be cached together with an A record"
+      ],
+      "answer": 2,
+      "explain": "It is a chicken-and-egg problem: to resolve `ns1.example.com` you must ask the `example.com` servers, which is `ns1.example.com`. The parent zone breaks the loop by handing out the address in the additional section."
+    },
+    {
+      "id": "net-dns-14",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Walk through how `www.example.com` is resolved when no cache has it, naming who asks whom.",
+      "model_answer": "The application calls the OS stub resolver, which checks `/etc/hosts` and its cache, then sends one recursive query over UDP port 53 to the configured recursive resolver. The recursive resolver has nothing cached, so it works iteratively. It asks a root server, which does not know the answer but refers it to the name servers of `.com`. It asks a `.com` server, which refers it to the authoritative name servers of `example.com` (NS records plus glue addresses). It asks one of those, which returns the A or AAAA record with the authoritative flag set. The resolver caches each answer and referral for its TTL and returns the final answer to the stub, which may cache it too. If a UDP answer is truncated, the query is repeated over TCP.",
+      "rubric": [
+        "Stub resolver sends one recursive query to the configured recursive resolver",
+        "The recursive resolver does iterative queries: root, then TLD, then the zone's authoritative servers",
+        "Root and TLD answer with referrals (NS plus glue), only the authoritative server gives the record",
+        "Every answer is cached for its TTL, at the resolver and often the OS and browser",
+        "UDP port 53, falling back to TCP when the answer is truncated"
+      ],
+      "explain": "`dig +trace www.example.com` shows the same walk, one referral per block."
+    },
+    {
+      "id": "net-dns-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "You must move `api.example.com` to a new IP address with as little downtime as possible. Its A record has a TTL of 86,400 seconds. Explain why the change 'takes time to propagate' and give your plan.",
+      "model_answer": "Nothing pushes a DNS change to the world. Resolvers and clients that looked the name up keep the old answer until its TTL runs out, so for up to 24 hours after the change some users still reach the old address. The plan: at least one full old TTL (24 hours) before the move, lower the TTL to something short such as 60 seconds, and wait for the old long-TTL answers to expire everywhere. Then change the address; now caches pick it up within about a minute. Keep the old server running and serving (or forwarding) for a while, because some clients ignore TTLs: long-lived connection pools, runtimes that cache lookups, and resolvers that enforce a minimum TTL. Once traffic on the old address has gone, shut it down and raise the TTL again to cut query load.",
+      "rubric": [
+        "Caches keep the old answer until its TTL expires; nothing is pushed",
+        "Lower the TTL first, and wait at least one old TTL before changing the record",
+        "Change the record, then verify traffic moves",
+        "Keep the old address serving for a while: some clients and pools hold answers longer than the TTL",
+        "Raise the TTL again afterwards"
+      ],
+      "explain": "The step people skip is waiting out the old TTL after lowering it: the short TTL only applies to answers handed out from then on."
+    }
+  ]
+}

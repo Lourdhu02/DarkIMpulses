@@ -1,0 +1,384 @@
+{
+  "track": "ai",
+  "phase": "Phase 0 · Maths and tools",
+  "order": 3,
+  "title": "Probability and statistics: Bayes, expectation, MLE vs MAP",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p0-ps-01",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A condition affects 1% of people. A test detects it 90% of the time when present and gives a false positive 5% of the time when absent. Given a positive test, what is the probability the person has the condition? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.153846
+      ],
+      "tol": 0.002,
+      "explain": "P(D | +) = 0.01 · 0.90 / (0.01 · 0.90 + 0.99 · 0.05) = 0.009 / 0.0585 ≈ 0.154. The prior is so low that false positives from the 99% outnumber true positives. Answering 0.90 confuses P(+ | D) with P(D | +)."
+    },
+    {
+      "id": "ai-p0-ps-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What is the variance of one roll of a fair six-sided die? Give 2 decimals.",
+      "match": "number",
+      "accept": [
+        2.916667
+      ],
+      "tol": 0.01,
+      "explain": "E[X] = 3.5, E[X²] = 91/6, Var = 91/6 − 3.5² = 35/12 ≈ 2.92."
+    },
+    {
+      "id": "ai-p0-ps-03",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Data: `2, 4, 4, 6`. What is the maximum-likelihood estimate of the variance under a Gaussian model?",
+      "match": "number",
+      "accept": [
+        2.0
+      ],
+      "tol": 1e-06,
+      "explain": "Mean 4; squared deviations 4, 0, 0, 4; MLE divides by n: 8 / 4 = 2. Dividing by n − 1 gives the unbiased estimate 2.67, which is not the maximum of the likelihood."
+    },
+    {
+      "id": "ai-p0-ps-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Four observations with sample mean 2 come from N(μ, 1) with known variance 1. The prior on μ is N(0, 1). What is the MAP estimate of μ?",
+      "match": "number",
+      "accept": [
+        1.6
+      ],
+      "tol": 1e-06,
+      "explain": "Precisions add: posterior precision = n/σ² + 1/τ² = 4 + 1 = 5. Posterior mean = (4 · 2 + 1 · 0) / 5 = 1.6: a precision-weighted average of the sample mean and the prior mean, pulled from the MLE (2) toward the prior (0)."
+    },
+    {
+      "id": "ai-p0-ps-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Same setting: four observations from N(μ, 1), prior μ ~ N(0, 1). What is the posterior variance of μ?",
+      "match": "number",
+      "accept": [
+        0.2
+      ],
+      "tol": 1e-06,
+      "explain": "1 / (n/σ² + 1/τ²) = 1 / 5 = 0.2. It depends only on n and the two variances, not on the observed values."
+    },
+    {
+      "id": "ai-p0-ps-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A coin shows 7 heads in 10 flips. With a Beta(2, 2) prior on the heads probability, what is the MAP estimate? Give 3 decimals.",
+      "match": "number",
+      "accept": [
+        0.666667
+      ],
+      "tol": 0.002,
+      "explain": "The posterior is Beta(2 + 7, 2 + 3) = Beta(9, 5), whose mode is (9 − 1) / (9 + 5 − 2) = 8/12 ≈ 0.667. The MLE is 0.7; the prior acts like one extra head and one extra tail. The posterior mean, 9/14 ≈ 0.643, is a different quantity."
+    },
+    {
+      "id": "ai-p0-ps-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`X` and `Y` are independent with Var(X) = 1 and Var(Y) = 2. What is Var(2X − 3Y)?",
+      "match": "number",
+      "accept": [
+        22
+      ],
+      "tol": 0,
+      "explain": "Var(aX + bY) = a²Var(X) + b²Var(Y) for independent variables: 4 · 1 + 9 · 2 = 22. The minus sign is squared away; variances never subtract."
+    },
+    {
+      "id": "ai-p0-ps-08",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Samples of size n = 5 are drawn from a distribution with true variance 10. What is the expected value of the maximum-likelihood variance estimate (the one that divides by n)?",
+      "match": "number",
+      "accept": [
+        8.0
+      ],
+      "tol": 1e-06,
+      "explain": "E[σ̂²] = (n − 1)/n · σ² = 0.8 · 10 = 8. Deviations are measured from the sample mean, which was itself fitted to the data, so they are systematically too small. Dividing by n − 1 removes the bias."
+    },
+    {
+      "id": "ai-p0-ps-09",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which statement about E[X + Y] = E[X] + E[Y] is correct?",
+      "options": [
+        "It holds for any X and Y with finite expectations, dependent or not",
+        "It needs X and Y to be independent",
+        "It needs X and Y to be uncorrelated",
+        "It needs X and Y to have the same distribution"
+      ],
+      "answer": 0,
+      "explain": "Linearity of expectation needs no assumption on the joint distribution. It is the variance of a sum that needs zero covariance, and E[XY] = E[X]E[Y] that needs uncorrelatedness."
+    },
+    {
+      "id": "ai-p0-ps-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`X ~ N(0, 1)` and `Y = X²`. Which is true?",
+      "options": [
+        "X and Y are independent because their covariance is 0",
+        "X and Y are uncorrelated but not independent",
+        "X and Y are positively correlated",
+        "X and Y are independent but correlated"
+      ],
+      "answer": 1,
+      "explain": "Cov(X, Y) = E[X³] − E[X]E[X²] = 0 by symmetry, yet Y is a deterministic function of X. Zero correlation only rules out linear dependence. Independence implies zero correlation, never the reverse."
+    },
+    {
+      "id": "ai-p0-ps-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Maximising the posterior over weights `w` with a zero-mean Gaussian prior on `w` is the same as minimising the negative log-likelihood plus which term?",
+      "options": [
+        "An L1 penalty λ‖w‖₁, with λ inversely proportional to the prior variance",
+        "An L2 penalty λ‖w‖², with λ inversely proportional to the prior variance",
+        "An L2 penalty λ‖w‖², with λ proportional to the prior variance",
+        "No extra term: a Gaussian prior does not change the optimum"
+      ],
+      "answer": 1,
+      "explain": "−log N(w; 0, τ²I) = ‖w‖² / (2τ²) + const. A tight prior (small τ²) means a strong penalty. A Laplace prior gives the L1 penalty instead."
+    },
+    {
+      "id": "ai-p0-ps-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "With a fixed prior that is non-zero everywhere, what happens to the MAP estimate as the number of observations grows without bound?",
+      "options": [
+        "It converges to the maximum-likelihood estimate",
+        "It converges to the prior mode",
+        "It stays a fixed distance from the MLE set by the prior variance",
+        "It converges to the average of the prior mode and the MLE"
+      ],
+      "answer": 0,
+      "explain": "The log-likelihood is a sum of n terms and grows with n; the log-prior is a single fixed term. Its relative weight goes to 0, so the prior is washed out. In the Gaussian case the weight on the prior mean is (1/τ²) / (n/σ² + 1/τ²)."
+    },
+    {
+      "id": "ai-p0-ps-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "The standard deviation of one measurement is σ. How many independent measurements must be averaged to halve the standard error of the mean relative to averaging n of them?",
+      "options": [
+        "2n",
+        "n²",
+        "n + 2",
+        "4n"
+      ],
+      "answer": 3,
+      "explain": "The standard error of the mean is σ / √n. Halving it needs √n to double, so four times the data. This square-root law is why tightening an evaluation's error bar is expensive."
+    },
+    {
+      "id": "ai-p0-ps-14",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does maximum-likelihood estimation choose?",
+      "options": [
+        "The parameters that are most probable given the data and a prior",
+        "The parameters that minimise the variance of the estimator",
+        "The parameters under which the observed data are most probable",
+        "The expected value of the parameters under the posterior"
+      ],
+      "answer": 2,
+      "explain": "MLE maximises p(data | θ). MAP maximises p(θ | data) ∝ p(data | θ) p(θ) and equals MLE under a flat prior. The posterior mean is a third, different estimator."
+    },
+    {
+      "id": "ai-p0-ps-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `gaussian_mle(xs)` returning `(mean, variance)` for a list of numbers, using the maximum-likelihood variance. Raise `ValueError` for an empty list.",
+      "starter": "def gaussian_mle(xs):\n    pass\n",
+      "solution": "def gaussian_mle(xs):\n    n = len(xs)\n    if n == 0:\n        raise ValueError(\"no data\")\n    mean = sum(xs) / n\n    return mean, sum((x - mean) ** 2 for x in xs) / n\n",
+      "setup": "def raises_on_empty():\n    try:\n        gaussian_mle([])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "gaussian_mle([2, 4, 4, 6])",
+          "expected": [
+            4.0,
+            2.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "gaussian_mle([5.0])",
+          "expected": [
+            5.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "gaussian_mle([1, 2, 3, 4, 5])",
+          "expected": [
+            3.0,
+            2.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "gaussian_mle([-1.5, 1.5])",
+          "expected": [
+            0.0,
+            2.25
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "gaussian_mle([0.1, 0.2, 0.4])",
+          "expected": [
+            0.23333333333333336,
+            0.015555555555555559
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "raises_on_empty()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The likelihood is maximised by the sample mean and the mean squared deviation (divide by n). A single point has MLE variance 0, where the n − 1 version would divide by zero."
+    },
+    {
+      "id": "ai-p0-ps-16",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Data `xs` come from N(μ, var) with known `var`; the prior is μ ~ N(prior_mean, prior_var). Write `map_mean(xs, var, prior_mean, prior_var)` returning `(MAP estimate of μ, posterior variance of μ)`. With no data it returns the prior.",
+      "starter": "def map_mean(xs, var, prior_mean, prior_var):\n    pass\n",
+      "solution": "def map_mean(xs, var, prior_mean, prior_var):\n    n = len(xs)\n    precision = n / var + 1 / prior_var\n    mean = (sum(xs) / var + prior_mean / prior_var) / precision\n    return mean, 1 / precision\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "map_mean([2, 2, 2, 2], 1.0, 0.0, 1.0)",
+          "expected": [
+            1.6,
+            0.2
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "map_mean([], 1.0, 3.0, 2.0)",
+          "expected": [
+            3.0,
+            2.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "map_mean([1.0, 3.0], 4.0, 10.0, 0.5)",
+          "expected": [
+            8.4,
+            0.4
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "map_mean([5.0], 1.0, 0.0, 1e12)",
+          "expected": [
+            4.9999999999949996,
+            0.9999999999989999
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "map_mean([5.0], 1.0, -2.0, 1e-12)",
+          "expected": [
+            -1.999999999993,
+            9.99999999999e-13
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "map_mean([0.5, 1.5, 2.5], 0.25, 1.0, 1.0)",
+          "expected": [
+            1.4615384615384615,
+            0.07692307692307693
+          ],
+          "tol": 1e-06
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Precisions (inverse variances) add, and the posterior mean is the precision-weighted average of the data and the prior mean. A huge prior variance recovers the MLE; a tiny one returns the prior mean."
+    },
+    {
+      "id": "ai-p0-ps-17",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `posterior(priors, likelihoods)`: `priors[i]` is P(Hᵢ) and `likelihoods[i]` is P(data | Hᵢ). Return the list of P(Hᵢ | data). Raise `ValueError` if the data have probability 0 under every hypothesis.",
+      "starter": "def posterior(priors, likelihoods):\n    pass\n",
+      "solution": "def posterior(priors, likelihoods):\n    joint = [p * l for p, l in zip(priors, likelihoods)]\n    evidence = sum(joint)\n    if evidence == 0:\n        raise ValueError(\"data impossible under every hypothesis\")\n    return [j / evidence for j in joint]\n",
+      "setup": "def raises_on_zero():\n    try:\n        posterior([0.5, 0.5], [0.0, 0.0])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "posterior([0.01, 0.99], [0.9, 0.05])",
+          "expected": [
+            0.15384615384615385,
+            0.8461538461538461
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "posterior([0.5, 0.5], [0.2, 0.2])",
+          "expected": [
+            0.5,
+            0.5
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "posterior([0.2, 0.3, 0.5], [0.0, 0.5, 0.1])",
+          "expected": [
+            0.0,
+            0.7499999999999999,
+            0.25
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "posterior([1.0], [0.3])",
+          "expected": [
+            1.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "posterior([0.25, 0.75], [1.0, 0.0])",
+          "expected": [
+            1.0,
+            0.0
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "raises_on_zero()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Bayes' rule: multiply prior by likelihood and divide by the evidence, the sum of those products. Equal likelihoods leave the prior unchanged; the likelihoods need not sum to 1."
+    },
+    {
+      "id": "ai-p0-ps-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Derive why fitting a linear model `y = wᵀx + noise` by maximum likelihood with Gaussian noise is least squares, and why adding a zero-mean Gaussian prior on `w` gives ridge regression.",
+      "model_answer": "Assume yᵢ = wᵀxᵢ + εᵢ with εᵢ ~ N(0, σ²) independent. The likelihood of the data is the product of N(yᵢ; wᵀxᵢ, σ²). Taking logs turns the product into a sum: log p = −(1/2σ²) Σ (yᵢ − wᵀxᵢ)² − (n/2) log(2πσ²). The second term does not depend on w, and σ² only scales the first, so maximising over w is minimising Σ (yᵢ − wᵀxᵢ)²: least squares. For MAP, multiply the likelihood by the prior N(w; 0, τ²I), whose log is −‖w‖²/(2τ²) + const. The negative log posterior is (1/2σ²) Σ (yᵢ − wᵀxᵢ)² + (1/2τ²) ‖w‖², which is the ridge objective with λ = σ²/τ². A narrower prior (smaller τ²) or noisier data (larger σ²) means stronger regularisation; τ² → ∞ recovers the MLE.",
+      "rubric": [
+        "Model: independent Gaussian noise, so the likelihood is a product of Gaussians centred on wᵀxᵢ",
+        "The log turns the product into a sum of squared residuals plus terms that do not depend on w",
+        "Maximising the log-likelihood over w is therefore minimising the sum of squared errors",
+        "A Gaussian prior adds −‖w‖²/(2τ²) to the log posterior",
+        "The MAP objective is squared error + λ‖w‖² with λ = σ²/τ², which is ridge",
+        "Limits: a wide prior recovers least squares; a narrow prior or noisy data strengthens the penalty"
+      ],
+      "explain": "Squared error is the negative log-likelihood of Gaussian noise, and an L2 penalty is the negative log of a Gaussian prior. The regularisation strength is the ratio of noise variance to prior variance."
+    }
+  ]
+}

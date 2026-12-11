@@ -1,0 +1,442 @@
+{
+ "track": "git",
+ "phase": "Phase 4 · Internals",
+ "order": 7,
+ "title": "Internals: objects, refs, index, packfiles, plumbing",
+ "est_hours": 14,
+ "plan_ref": "git/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 40,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "git-in-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Which git object records the **name** of a file?",
+   "options": [
+    "The blob that holds the file's content",
+    "The tree that lists the file as an entry (mode, name, object id)",
+    "The commit that first added the file",
+    "The index only; names are never stored in objects"
+   ],
+   "answer": 1,
+   "explain": "A blob is content only: no name, no mode. Names and modes live in tree entries, and a commit points at one root tree."
+  },
+  {
+   "id": "git-in-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "You are on branch `main` with one commit. What does the file `.git/HEAD` contain, and what would it contain after `git switch --detach`?",
+   "options": [
+    "The commit hash in both cases",
+    "`ref: refs/heads/main` in both cases",
+    "`ref: refs/heads/main` on the branch; the raw commit hash when detached",
+    "`main` on the branch; `detached` when detached"
+   ],
+   "answer": 2,
+   "explain": "HEAD is normally a symbolic ref naming the current branch. Detached HEAD means the file holds a commit id directly, so new commits move HEAD itself and no branch."
+  },
+  {
+   "id": "git-in-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\ngit init -q -b main\nmkdir a b\necho \"same text\" > a/x.txt\necho \"same text\" > b/y.txt\ngit add . && git commit -qm \"two files\"\n```\n\nHow many blob objects does this commit create?",
+   "options": [
+    "2, one per file",
+    "1, because both files have identical content and a blob is addressed by its content alone",
+    "3, one per file plus one for the root",
+    "0, small files are stored inside the tree"
+   ],
+   "answer": 1,
+   "explain": "The blob id is the SHA-1 of `blob <size>\\0` plus the bytes. Same bytes, same id, one object. The two names live in two different trees (`a` and `b`) that point at the same blob."
+  },
+  {
+   "id": "git-in-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\ngit init -q -b main\nfor n in 1 2 3 4 5; do echo \"line $n\" >> data.txt; git add .; git commit -qm \"c$n\"; done\ngit count-objects -v\n```\n\nWhat does the `count:` line (loose objects) report?",
+   "options": [
+    "`count: 5`",
+    "`count: 10`",
+    "`count: 15`",
+    "`count: 6`"
+   ],
+   "answer": 2,
+   "explain": "Each commit here adds one new blob (the file changed), one new root tree and one commit object: 3 objects times 5 commits is 15 loose objects."
+  },
+  {
+   "id": "git-in-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In that repository you run `git gc`. Using the default files ref backend, where is the value of `main` stored afterwards?",
+   "options": [
+    "Still in `.git/refs/heads/main`; gc only touches objects",
+    "Inside the packfile, next to the commit it points at",
+    "In `.git/HEAD`",
+    "As a line in `.git/packed-refs`; `.git/refs/heads/` is empty until the branch moves again"
+   ],
+   "answer": 3,
+   "explain": "`gc` packs loose objects into a packfile and loose refs into the single file `packed-refs`. The next commit on `main` writes a loose ref again, which takes precedence over the packed line."
+  },
+  {
+   "id": "git-in-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\ngit tag -a v1 -m \"release 1\"\ngit cat-file -t \"$(cat .git/refs/tags/v1)\"\n```\n\nWhat is printed?",
+   "options": [
+    "`commit`",
+    "`tag`",
+    "`tree`",
+    "`blob`"
+   ],
+   "answer": 1,
+   "explain": "An annotated tag is its own object: the ref points at a tag object, whose `object` line names the commit. A lightweight tag (no `-a`) would point straight at the commit and print `commit`."
+  },
+  {
+   "id": "git-in-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "In a new empty repository, with no file created on disk:\n\n```bash\nblob=$(echo \"hello plumbing\" | git hash-object -w --stdin)\ngit update-index --add --cacheinfo 100644,$blob,hello.txt\ntree=$(git write-tree)\ncommit=$(git commit-tree $tree -m \"built by hand\")\ngit update-ref refs/heads/main $commit\ngit status --short\n```\n\nWhat does the last command print?",
+   "options": [
+    "Nothing: the tree is clean",
+    "`?? hello.txt`",
+    "`A  hello.txt`",
+    "` D hello.txt`"
+   ],
+   "answer": 3,
+   "explain": "HEAD and the index both contain `hello.txt`, so nothing is staged. But the file was never written to the working tree, so compared with the index it is deleted: ` D`. `git checkout-index -a` writes it out."
+  },
+  {
+   "id": "git-in-08",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Write the command that prints only the **type** (blob, tree, commit or tag) of the object `3b18e51`.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?cat-file\\s+-t\\s+3b18e51"
+   ],
+   "explain": "`git cat-file -t <id>` prints the type; `-s` the size, `-p` a readable form of the content."
+  },
+  {
+   "id": "git-in-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Write the command that computes the blob id of the file `hello.txt` **and** stores the blob in the object database, without touching the index.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?hash-object\\s+-w\\s+(--\\s+)?(\\./)?hello\\.txt"
+   ],
+   "explain": "`git hash-object -w hello.txt` writes the blob and prints its id. Without `-w` it only prints the id."
+  },
+  {
+   "id": "git-in-10",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `blob_id(data)` that returns the id git gives a blob with these bytes: the SHA-1, as 40 lowercase hex characters, of the header `blob <size>\\0` followed by the content. `<size>` is the content length in bytes as a decimal number.\n\n`data` is a `bytes` object.",
+   "starter": "import hashlib\n\ndef blob_id(data):\n    pass\n",
+   "solution": "import hashlib\n\ndef blob_id(data):\n    return hashlib.sha1(b\"blob %d\\x00\" % len(data) + data).hexdigest()\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "blob_id(b\"hello world\\n\")",
+     "expected": "3b18e512dba79e4c8300dd08aeb37f8e728b8dad"
+    },
+    {
+     "expr": "blob_id(b\"\")",
+     "expected": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+     "expr": "blob_id(b\"test content\\n\")",
+     "expected": "d670460b4b4aece5915caf5c68d12f560a9fe3e4"
+    },
+    {
+     "expr": "blob_id(b\"version 1\\n\")",
+     "expected": "83baae61804e65cc73a7201a7252750c76066a30"
+    },
+    {
+     "expr": "blob_id(bytes(range(256)) * 4000)",
+     "expected": "f4e52af7c3bcfb694703d38c47dfde5b76cc6881"
+    },
+    {
+     "expr": "len(blob_id(\"héllo\\n\".encode()))",
+     "expected": 40
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The id covers the header and the content, so two files with the same bytes always share one blob, and the size in the header is a byte count, not a character count."
+  },
+  {
+   "id": "git-in-11",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `object_path(oid)` that returns where a loose object with id `oid` is stored, relative to the top of the working tree: `.git/objects/<first 2 hex chars>/<remaining 38>`.\n\nRaise `ValueError` unless `oid` is exactly 40 characters from `0-9a-f` (lowercase).",
+   "starter": "def object_path(oid):\n    pass\n",
+   "solution": "def object_path(oid):\n    if len(oid) != 40 or any(c not in \"0123456789abcdef\" for c in oid):\n        raise ValueError(\"not a full object id\")\n    return \".git/objects/\" + oid[:2] + \"/\" + oid[2:]\n",
+   "setup": "import zlib\n\ndef raises(f, *args):\n    try:\n        f(*args)\n    except ValueError:\n        return True\n    return False\n",
+   "tests": [
+    {
+     "expr": "object_path(\"3b18e512dba79e4c8300dd08aeb37f8e728b8dad\")",
+     "expected": ".git/objects/3b/18e512dba79e4c8300dd08aeb37f8e728b8dad"
+    },
+    {
+     "expr": "object_path(\"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\")",
+     "expected": ".git/objects/e6/9de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+     "expr": "object_path(\"0\" * 40)",
+     "expected": ".git/objects/00/00000000000000000000000000000000000000"
+    },
+    {
+     "expr": "raises(object_path, \"3b18e51\")",
+     "expected": true
+    },
+    {
+     "expr": "raises(object_path, \"\")",
+     "expected": true
+    },
+    {
+     "expr": "raises(object_path, \"3B18E512DBA79E4C8300DD08AEB37F8E728B8DAD\")",
+     "expected": true
+    },
+    {
+     "expr": "raises(object_path, \"g\" * 40)",
+     "expected": true
+    },
+    {
+     "expr": "raises(object_path, \"3b18e512dba79e4c8300dd08aeb37f8e728b8dad\")",
+     "expected": false
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The two-character directory fans objects out over 256 folders so no single directory grows huge."
+  },
+  {
+   "id": "git-in-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A loose object file is the zlib-compressed bytes `<type> <size>\\0<content>`.\n\nWrite `read_object(raw)` that takes the compressed bytes and returns the tuple `(type, content)`, with `type` as a `str` and `content` as `bytes`. Raise `ValueError` if `<size>` does not equal the length of the content. The content may itself contain NUL bytes.",
+   "starter": "import zlib\n\ndef read_object(raw):\n    pass\n",
+   "solution": "import zlib\n\ndef read_object(raw):\n    data = zlib.decompress(raw)\n    head, _, content = data.partition(b\"\\x00\")\n    kind, _, size = head.partition(b\" \")\n    if int(size) != len(content):\n        raise ValueError(\"size mismatch\")\n    return kind.decode(), content\n",
+   "setup": "import zlib\n\ndef raises(f, *args):\n    try:\n        f(*args)\n    except ValueError:\n        return True\n    return False\n",
+   "tests": [
+    {
+     "expr": "(lambda r: [r[0], r[1].decode()])(read_object(zlib.compress(b\"blob 12\\x00hello world\\n\")))",
+     "expected": [
+      "blob",
+      "hello world\n"
+     ]
+    },
+    {
+     "expr": "(lambda r: [r[0], r[1].hex()])(read_object(zlib.compress(b\"blob 0\\x00\")))",
+     "expected": [
+      "blob",
+      ""
+     ]
+    },
+    {
+     "expr": "(lambda r: [r[0], r[1].hex()])(read_object(zlib.compress(b\"blob 3\\x00a\\x00b\")))",
+     "expected": [
+      "blob",
+      "610062"
+     ]
+    },
+    {
+     "expr": "(lambda r: [r[0], len(r[1])])(read_object(zlib.compress(b\"tree 0\\x00\")))",
+     "expected": [
+      "tree",
+      0
+     ]
+    },
+    {
+     "expr": "(lambda r: [r[0], r[1].decode()])(read_object(zlib.compress(b\"commit 6\\x00tree \\n\", 9)))",
+     "expected": [
+      "commit",
+      "tree \n"
+     ]
+    },
+    {
+     "expr": "raises(read_object, zlib.compress(b\"blob 11\\x00hello world\\n\"))",
+     "expected": true
+    },
+    {
+     "expr": "raises(read_object, zlib.compress(b\"blob 4\\x00a\\x00b\"))",
+     "expected": true
+    },
+    {
+     "expr": "isinstance(read_object(zlib.compress(b\"blob 1\\x00x\"))[1], bytes)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Split at the first NUL only: everything after it is content, even if it contains more NUL bytes. Checking the size catches truncated or corrupted objects."
+  },
+  {
+   "id": "git-in-13",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "The content of a tree object is a sequence of entries with no separator between them. Each entry is:\n\n```text\n<mode in ASCII octal, not zero-padded> <space> <name> <NUL> <20 raw bytes of object id>\n```\n\nWrite `parse_tree(body)` that returns a list of `(mode, name, hex_id)` tuples in stored order, with `mode` and `name` as `str` and the id as 40 hex characters. Names may contain spaces, and the 20 id bytes may contain any byte value.\n\nA helper `entry(mode, name, hexid)` that builds one entry is available for experiments.",
+   "starter": "def parse_tree(body):\n    pass\n",
+   "solution": "def parse_tree(body):\n    out = []\n    i = 0\n    while i < len(body):\n        sp = body.index(b\" \", i)\n        nul = body.index(b\"\\x00\", sp)\n        out.append((body[i:sp].decode(), body[sp + 1:nul].decode(), body[nul + 1:nul + 21].hex()))\n        i = nul + 21\n    return out\n",
+   "setup": "H1 = \"3b18e512dba79e4c8300dd08aeb37f8e728b8dad\"\nH2 = \"e69de29bb2d1d6434b8b29ae775ad8c2e48c5391\"\nH3 = \"4b825dc642cb6eb9a060e54bf8d69288fbee4904\"\nZ = \"00\" * 20\nS = \"20\" * 20\n\ndef entry(mode, name, hexid):\n    return mode.encode() + b\" \" + name.encode() + b\"\\x00\" + bytes.fromhex(hexid)\n",
+   "tests": [
+    {
+     "expr": "parse_tree(b\"\")",
+     "expected": []
+    },
+    {
+     "expr": "parse_tree(entry(\"100644\", \"hello.txt\", H1))",
+     "expected": [
+      [
+       "100644",
+       "hello.txt",
+       "3b18e512dba79e4c8300dd08aeb37f8e728b8dad"
+      ]
+     ]
+    },
+    {
+     "expr": "parse_tree(entry(\"100644\", \"README.md\", H2) + entry(\"40000\", \"src\", H3))",
+     "expected": [
+      [
+       "100644",
+       "README.md",
+       "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+      ],
+      [
+       "40000",
+       "src",
+       "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+      ]
+     ]
+    },
+    {
+     "expr": "parse_tree(entry(\"100644\", \"my file.txt\", H1))",
+     "expected": [
+      [
+       "100644",
+       "my file.txt",
+       "3b18e512dba79e4c8300dd08aeb37f8e728b8dad"
+      ]
+     ]
+    },
+    {
+     "expr": "parse_tree(entry(\"100755\", \"a\", Z) + entry(\"100644\", \"b\", S) + entry(\"160000\", \"lib\", H1))",
+     "expected": [
+      [
+       "100755",
+       "a",
+       "0000000000000000000000000000000000000000"
+      ],
+      [
+       "100644",
+       "b",
+       "2020202020202020202020202020202020202020"
+      ],
+      [
+       "160000",
+       "lib",
+       "3b18e512dba79e4c8300dd08aeb37f8e728b8dad"
+      ]
+     ]
+    },
+    {
+     "expr": "len(parse_tree(b\"\".join(entry(\"100644\", \"f%04d\" % i, H2) for i in range(2000))))",
+     "expected": 2000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The id is 20 raw bytes, not hex text, so it can contain spaces and NULs. Parse by position: find the space, then the NUL, then take exactly 20 bytes. Directories are stored with mode `40000`; `cat-file -p` pads it to `040000` only for display."
+  },
+  {
+   "id": "git-in-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Git orders the entries of a tree by comparing names as bytes, with one twist: a **directory** entry (mode `\"40000\"`) is compared as if its name ended with `/`.\n\nWrite `tree_sort(entries)` that takes a list of `(mode, name)` tuples (names are ASCII) and returns the list of names in the order git stores them.",
+   "starter": "def tree_sort(entries):\n    pass\n",
+   "solution": "def tree_sort(entries):\n    def key(e):\n        mode, name = e\n        return (name + \"/\" if mode == \"40000\" else name).encode()\n    return [name for _, name in sorted(entries, key=key)]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "tree_sort([])",
+     "expected": []
+    },
+    {
+     "expr": "tree_sort([(\"100644\", \"b\"), (\"100644\", \"a\")])",
+     "expected": [
+      "a",
+      "b"
+     ]
+    },
+    {
+     "expr": "tree_sort([(\"100644\", \"foo.txt\"), (\"40000\", \"foo\"), (\"100644\", \"foo-bar.txt\")])",
+     "expected": [
+      "foo-bar.txt",
+      "foo.txt",
+      "foo"
+     ]
+    },
+    {
+     "expr": "tree_sort([(\"40000\", \"lib\"), (\"100644\", \"lib.c\")])",
+     "expected": [
+      "lib.c",
+      "lib"
+     ]
+    },
+    {
+     "expr": "tree_sort([(\"100644\", \"foo\"), (\"100644\", \"foo.txt\")])",
+     "expected": [
+      "foo",
+      "foo.txt"
+     ]
+    },
+    {
+     "expr": "tree_sort([(\"40000\", \"a\"), (\"100644\", \"a0\")])",
+     "expected": [
+      "a",
+      "a0"
+     ]
+    },
+    {
+     "expr": "tree_sort([(\"100644\", \"apple\"), (\"100755\", \"Zed\"), (\"40000\", \"src\")])",
+     "expected": [
+      "Zed",
+      "apple",
+      "src"
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`-` (0x2d) and `.` (0x2e) sort before `/` (0x2f), so `foo-bar.txt` and `foo.txt` come before the directory `foo`. A tree written in plain name order hashes to a different id, and `git fsck` reports it as not properly sorted."
+  },
+  {
+   "id": "git-in-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Changing one old commit (for example its message) changes the id of every commit that comes after it. Explain why, in terms of how objects are identified.",
+   "model_answer": "Every object's id is the SHA-1 of its own content (header plus body). A commit's content includes the id of its tree and the ids of its parent commits, together with author, committer and message. If an old commit changes in any way, its bytes change and so does its id. Its child stores that id in its `parent` line, so the child's bytes change too and it gets a new id, and so on up to the branch tip. The trees and blobs of those commits are unchanged and are reused, which is why a rewrite is cheap; but all the rewritten commits are new objects, which is why rewriting shared history forces everyone to adapt.",
+   "rubric": [
+    "an object id is the hash of the object's content",
+    "a commit's content includes its parent id(s) (and tree id)",
+    "changing a commit changes its id, which changes the parent line of each descendant, cascading to the tip",
+    "unchanged trees and blobs are reused; only commit objects are recreated"
+   ],
+   "explain": "Content addressing makes history tamper-evident: a commit id pins down the entire history behind it."
+  },
+  {
+   "id": "git-in-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Without using `git add` or `git commit`, list the plumbing steps (with the command for each) that create a first commit containing one file and make `main` point at it. Say what each step writes.",
+   "model_answer": "1. `git hash-object -w <file>` (or `--stdin`) writes a blob object holding the content and prints its id. 2. `git update-index --add --cacheinfo 100644,<blob>,<path>` records mode, blob id and path as an entry in the index. 3. `git write-tree` turns the index into tree objects (one per directory) and prints the root tree id. 4. `git commit-tree <tree> -m <msg>` (with `-p <parent>` for later commits) writes a commit object pointing at that tree and prints its id. 5. `git update-ref refs/heads/main <commit>` writes the branch ref; since HEAD is `ref: refs/heads/main`, the commit is now the tip of the current branch. Nothing here touches the working tree, so `git checkout-index -a` is needed if the file is not already on disk.",
+   "rubric": [
+    "hash-object -w writes the blob",
+    "update-index --add --cacheinfo puts mode, blob id and path into the index",
+    "write-tree builds the tree object(s) from the index",
+    "commit-tree creates the commit object pointing at the tree (and parents)",
+    "update-ref moves refs/heads/main to the new commit",
+    "notes that the working tree is not touched by any of these steps"
+   ],
+   "explain": "`git add` is steps 1 and 2; `git commit` is steps 3 to 5."
+  }
+ ]
+}

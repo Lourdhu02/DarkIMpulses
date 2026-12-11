@@ -1,0 +1,230 @@
+{
+  "track": "bash",
+  "phase": "Week 6 · Security and logs",
+  "order": 12,
+  "title": "Logs & monitoring",
+  "est_hours": 3,
+  "plan_ref": "bash/12-logs-monitoring.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-12-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`free -h` shows 0.4 GiB in the `free` column and 11 GiB in `available`. Is the machine short of memory?",
+      "options": [
+        "Yes: only 0.4 GiB is free",
+        "No: Linux uses spare RAM as cache, and `available` is what programs can still get",
+        "Yes, unless swap is larger than 11 GiB",
+        "It cannot be told without `top`"
+      ],
+      "answer": 1,
+      "explain": "Free is always low because of the page cache. Read `available`."
+    },
+    {
+      "id": "bash-12-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You follow a log with `tail -f app.log`. At midnight logrotate renames it to `app.log.1` and creates a new `app.log`. What happens, and what should you have used?",
+      "options": [
+        "tail switches to the new file automatically; nothing to change",
+        "tail keeps following the renamed old file and shows nothing new; use `tail -F`",
+        "tail exits with an error; use `less +F`",
+        "tail prints both files interleaved; use `tail -n 0`"
+      ],
+      "answer": 1,
+      "explain": "`-f` follows the open file. `-F` follows by name and reopens it after rotation."
+    },
+    {
+      "id": "bash-12-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print? (no `set -o pipefail`)\n\n```bash\nfalse | tee out.log; echo \"rc=$? first=${PIPESTATUS[0]}\"\n```",
+      "options": [
+        "`rc=1 first=1`",
+        "`rc=0 first=1`",
+        "`rc=0 first=0`",
+        "`rc=1 first=0`"
+      ],
+      "answer": 1,
+      "explain": "`$?` is the status of the last command, `tee`, which succeeded. `PIPESTATUS[0]` keeps the first command's status, which is why the log recipe reads `${PIPESTATUS[0]}`."
+    },
+    {
+      "id": "bash-12-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`vmstat 1` during a slow training run shows `wa` around 60 and `si`/`so` at 0. What is the likely bottleneck?",
+      "options": [
+        "Swapping: memory is full",
+        "The CPU is busy with user code",
+        "Disk I/O: the CPU is waiting on reads or writes",
+        "The network"
+      ],
+      "answer": 2,
+      "explain": "`wa` is CPU time waiting for I/O. Non-zero `si`/`so` would mean swapping. Confirm with `iostat -xz 1`."
+    },
+    {
+      "id": "bash-12-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A training job vanished with no Python traceback. Which command checks whether the kernel's OOM killer ended it?",
+      "options": [
+        "`journalctl -u ssh -b`",
+        "`journalctl -k -b -g 'out of memory|oom-kill|Killed process' --no-pager`",
+        "`free -h`",
+        "`tail /var/log/dpkg.log`"
+      ],
+      "answer": 1,
+      "explain": "`-k` keeps kernel messages, `-b` limits to this boot, `-g` filters by regex."
+    },
+    {
+      "id": "bash-12-06",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which messages does `journalctl -p err -b` show?",
+      "options": [
+        "Only messages at exactly err priority",
+        "err and every less severe priority (warning, notice, info)",
+        "err and every more severe priority (crit, alert, emerg), from this boot",
+        "Messages containing the word \"err\""
+      ],
+      "answer": 2,
+      "explain": "`-p err` means err and worse. `-b` restricts it to the current boot; without it every remembered boot is scanned."
+    },
+    {
+      "id": "bash-12-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`df -h` says `/data` is 100% full, but `du -sh /data` adds up to half the disk. What is the likely cause?",
+      "options": [
+        "`du` rounds sizes down",
+        "A deleted file is still held open by a running process; find it with `sudo lsof +L1`",
+        "The inodes are full",
+        "`df` counts the journal twice"
+      ],
+      "answer": 1,
+      "explain": "`du` only sees files with a name. A deleted file that a process still has open keeps its space until the process closes it or exits."
+    },
+    {
+      "id": "bash-12-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "On an Ubuntu server, plain `dmesg` fails with \"Operation not permitted\". You are in the `adm` group. Which works without sudo?",
+      "options": [
+        "`dmesg -T`",
+        "`journalctl -k`",
+        "`cat /proc/kmsg`",
+        "`tail /var/log/dpkg.log`"
+      ],
+      "answer": 1,
+      "explain": "Servers set `kernel.dmesg_restrict=1`. `adm` members can read the journal, and `journalctl -k` shows kernel messages."
+    },
+    {
+      "id": "bash-12-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that follows new journal lines for the unit `myjob`, like `tail -f`.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?journalctl\\s+(-f\\s+-u\\s*myjob(\\.service)?|-u\\s*myjob(\\.service)?\\s+-f|-fu\\s*myjob(\\.service)?|--follow\\s+-u\\s*myjob(\\.service)?|-u\\s*myjob(\\.service)?\\s+--follow|-f\\s+--unit[= ]myjob(\\.service)?|--unit[= ]myjob(\\.service)?\\s+-f)"
+      ],
+      "explain": "`journalctl -f -u myjob`. For a user service add `--user`."
+    },
+    {
+      "id": "bash-12-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that writes the message `epoch 3 done` to the journal with the tag `train`.",
+      "match": "regex",
+      "accept": [
+        "logger\\s+-t\\s*train\\s+('epoch 3 done'|\"epoch 3 done\"|epoch 3 done)",
+        "logger\\s+('epoch 3 done'|\"epoch 3 done\")\\s+-t\\s*train",
+        "logger\\s+--tag[= ]train\\s+('epoch 3 done'|\"epoch 3 done\"|epoch 3 done)"
+      ],
+      "explain": "`logger -t train \"epoch 3 done\"`. Read it back with `journalctl -t train`."
+    },
+    {
+      "id": "bash-12-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that shows how much disk space the journal uses.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?journalctl\\s+--disk-usage"
+      ],
+      "explain": "`journalctl --disk-usage`. Shrink with `sudo journalctl --vacuum-size=500M` or `--vacuum-time=2weeks`."
+    },
+    {
+      "id": "bash-12-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `logrotate` command that runs `my.conf` as a normal user, keeping state in `state.txt`.",
+      "match": "regex",
+      "accept": [
+        "logrotate(\\s+-v)?\\s+(-s\\s*state\\.txt|--state[= ]state\\.txt)(\\s+-v)?\\s+my\\.conf",
+        "logrotate(\\s+-v)?\\s+my\\.conf\\s+(-s\\s*state\\.txt|--state[= ]state\\.txt)"
+      ],
+      "explain": "The default state file is under `/var/lib`, which a normal user cannot write. `-s` gives your own."
+    },
+    {
+      "id": "bash-12-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which tool answers \"which disk is busy and how slow are its reads and writes\"?",
+      "options": [
+        "`free -h`",
+        "`iostat -xz 1`, from the sysstat package",
+        "`uptime`",
+        "`du -sh *`"
+      ],
+      "answer": 1,
+      "explain": "`iostat -xz` shows `%util`, `r_await` and `w_await` per disk. It is not on a minimal image: `sudo apt install sysstat`."
+    },
+    {
+      "id": "bash-12-14",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`uptime` shows a load average of 12 on an 8-core box, but `top` shows the CPUs mostly idle. What explains it?",
+      "options": [
+        "The load average is out of date",
+        "Load counts processes waiting on disk too, so this points to I/O wait",
+        "Load counts only sleeping processes",
+        "The GPU is busy"
+      ],
+      "answer": 1,
+      "explain": "Processes in uninterruptible disk wait count toward load. High load with idle CPUs means look at `vmstat` `wa` and `iostat`."
+    },
+    {
+      "id": "bash-12-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A training run is slower than yesterday. Describe how you would find the bottleneck from the terminal in under a minute, and what each reading would tell you.",
+      "model_answer": "Watch the resources the job can wait on. `vmstat 1 10`: high `wa` means waiting on disk; `si`/`so` above zero means swapping, so memory is short (confirm with `free -h` and the `available` column). `iostat -xz 1 3`: `%util` near 100 or high await on the data disk means the job is disk-bound. `nvidia-smi dmon -c 10`: low SM % while the CPU is busy means the data loader is the bottleneck, not the GPU. `top` or `pidstat 1` show which process uses the CPU. Whichever resource is saturated is the problem.",
+      "rubric": [
+        "`vmstat 1`: `wa` for I/O wait, `si`/`so` for swapping",
+        "`iostat -xz 1`: `%util` and await on the data disk",
+        "`nvidia-smi dmon`: low SM % with busy CPU means the data loader limits",
+        "`free -h` available or `top`/`pidstat` to confirm memory or CPU",
+        "The saturated resource is the bottleneck"
+      ],
+      "explain": "A slow job is waiting on something: data loading, swap or the GPU. Look at all of them."
+    },
+    {
+      "id": "bash-12-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Explain the two log systems on Ubuntu and when you reach for each.",
+      "model_answer": "journald collects messages from systemd services, the kernel and anything logged with `logger`; it stores them in a binary, indexed journal under `/var/log/journal`, read with `journalctl` and filters such as `-u`, `-b`, `-p`, `-k`, `--since`, `-g`. rsyslog copies most of that into plain text files under `/var/log` such as `syslog`, `auth.log` and `kern.log`, which `grep`, `tail -F` and `zgrep` for rotated `.gz` files work on. Some programs (apt, dpkg, nginx, Postgres) write their own files. Use journalctl for filtering by unit, boot, priority or time; use the text files for quick greps and old habits. logrotate keeps the text files in check.",
+      "rubric": [
+        "journald: binary, indexed, read with `journalctl`",
+        "journalctl filters: `-u`, `-b`, `-p`, `-k`, `--since`",
+        "rsyslog writes text files such as `/var/log/syslog` and `auth.log`",
+        "Some programs write their own logs (apt, dpkg, nginx)",
+        "logrotate rotates and compresses the text files"
+      ],
+      "explain": "Two systems side by side: query the journal, grep the files."
+    }
+  ]
+}

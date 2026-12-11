@@ -1,0 +1,342 @@
+{
+  "track": "networking",
+  "phase": "Phase 2 · Application layer",
+  "order": 2,
+  "title": "HTTP/1.1: messages, methods, status codes, caching, cookies, CORS",
+  "est_hours": 7,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-http-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Why must every HTTP/1.1 request carry a `Host` header?",
+      "options": [
+        "The server uses it to find the client's IP address for the reply",
+        "DNS resolvers read it to answer the lookup",
+        "One IP address can serve many sites, and the request line carries only the path",
+        "It tells the server which TCP port the client used"
+      ],
+      "answer": 2,
+      "explain": "With virtual hosting, many names share one IP and port. The request line (`GET /path HTTP/1.1`) has no name in it, so `Host` is what lets the server choose the site."
+    },
+    {
+      "id": "net-http-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which method is idempotent but not safe?",
+      "options": [
+        "POST",
+        "PUT",
+        "GET",
+        "PATCH"
+      ],
+      "answer": 1,
+      "explain": "Safe means read-only in intent (GET, HEAD, OPTIONS, TRACE). Idempotent means repeating it has the same effect as doing it once: all safe methods plus PUT and DELETE. PUT changes state, so it is not safe, but two identical PUTs leave the same result."
+    },
+    {
+      "id": "net-http-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A client sends `POST /payments` and the connection drops before any response arrives. What makes it correct to send the request again?",
+      "options": [
+        "An idempotency key that the server stores and deduplicates on",
+        "Waiting with exponential backoff before the retry",
+        "Sending the retry on a new TCP connection",
+        "Adding `Connection: close` to the retry"
+      ],
+      "answer": 0,
+      "explain": "The client cannot know whether the first POST was processed. POST is not idempotent, so a blind retry may charge twice. With an idempotency key the server recognises the repeat and returns the first result."
+    },
+    {
+      "id": "net-http-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A request carries a valid login token, but that user is not allowed to read the resource. Which status code fits?",
+      "options": [
+        "401 Unauthorized",
+        "404 Not Found",
+        "400 Bad Request",
+        "403 Forbidden"
+      ],
+      "answer": 3,
+      "explain": "401 means the request is not authenticated (missing or bad credentials; the response carries `WWW-Authenticate`). 403 means the server knows who you are and still refuses."
+    },
+    {
+      "id": "net-http-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "An API must temporarily redirect `POST /v1/jobs` to another host, and the client must repeat the POST with its body. Which status code guarantees that?",
+      "options": [
+        "302 Found",
+        "303 See Other",
+        "307 Temporary Redirect",
+        "301 Moved Permanently"
+      ],
+      "answer": 2,
+      "explain": "For 301 and 302 a client may change POST to GET, for historical reasons. 303 always switches to GET. 307 (temporary) and 308 (permanent) forbid changing the method or body."
+    },
+    {
+      "id": "net-http-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "nginx forwards a request to an app server. The app accepts the connection but is stuck and never answers. What does the client receive from nginx after `proxy_read_timeout`?",
+      "options": [
+        "502 Bad Gateway",
+        "504 Gateway Timeout",
+        "503 Service Unavailable",
+        "408 Request Timeout"
+      ],
+      "answer": 1,
+      "explain": "504: the proxy waited for the upstream and gave up. 502 is for an upstream that refused, reset, closed early or sent something invalid. 408 is about a slow client, not a slow upstream."
+    },
+    {
+      "id": "net-http-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `Cache-Control: no-cache` on a response tell a cache?",
+      "options": [
+        "It may store the response but must revalidate it with the server before each reuse",
+        "It must not store the response at all",
+        "It may reuse the response forever without asking",
+        "Only shared caches such as CDNs may store it"
+      ],
+      "answer": 0,
+      "explain": "`no-cache` is about reuse, not storage: store, but check first (which can end in a cheap 304). `no-store` is the directive that forbids storing."
+    },
+    {
+      "id": "net-http-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A browser has a cached copy of `/app.css` with `ETag: \"v7\"`, now stale. It sends:\n\n```text\nGET /app.css HTTP/1.1\nHost: example.com\nIf-None-Match: \"v7\"\n```\n\nThe file has not changed. What does the server send back?",
+      "options": [
+        "`200 OK` with the full file again",
+        "`204 No Content` with a new ETag",
+        "`412 Precondition Failed`",
+        "`304 Not Modified` with no body"
+      ],
+      "answer": 3,
+      "explain": "This is revalidation. The validator still matches, so the server answers 304 with headers only and the browser reuses its copy: one round trip, almost no bytes."
+    },
+    {
+      "id": "net-http-09",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which cookie attribute stops page JavaScript from reading the cookie?",
+      "options": [
+        "Secure",
+        "SameSite=Strict",
+        "HttpOnly",
+        "Path=/"
+      ],
+      "answer": 2,
+      "explain": "`HttpOnly` hides the cookie from `document.cookie`, which limits theft through XSS. `Secure` restricts it to HTTPS; `SameSite` controls sending on cross-site requests (the CSRF defence)."
+    },
+    {
+      "id": "net-http-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`curl https://api.example.com/items` returns JSON. The same URL fetched by a script on `https://app.example.net` fails with a CORS error, yet the API's access log shows a 200 for that request. Why?",
+      "options": [
+        "The API server rejected the request because the `Origin` header did not match",
+        "The browser got the response but refuses to hand it to the script, because no `Access-Control-Allow-Origin` header allows that origin",
+        "curl skipped TLS verification, the browser did not",
+        "The firewall blocks browsers but not curl"
+      ],
+      "answer": 1,
+      "explain": "CORS is enforced by the browser, not the server. The request was sent and answered; without the opt-in header the browser blocks the script from reading it. curl has no same-origin policy, so it shows the body."
+    },
+    {
+      "id": "net-http-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which request from a page's script makes the browser send an `OPTIONS` preflight first?",
+      "options": [
+        "`POST` with `Content-Type: application/json` to another origin",
+        "`GET` to another origin with no custom headers",
+        "`POST` with `Content-Type: application/x-www-form-urlencoded` to another origin",
+        "`POST` with a JSON body to the page's own origin"
+      ],
+      "answer": 0,
+      "explain": "Cross-origin requests are preflighted unless they are 'simple': GET, HEAD or POST with only safelisted headers and one of three form-style content types. JSON is not one of them. Same-origin requests never need CORS."
+    },
+    {
+      "id": "net-http-12",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "With `Cache-Control: max-age=600`, for how many minutes may a cache serve the response without contacting the server?",
+      "match": "number",
+      "accept": [
+        10
+      ],
+      "tol": 0,
+      "explain": "`max-age` is in seconds: 600 s = 10 minutes of freshness. After that the cache must revalidate or refetch."
+    },
+    {
+      "id": "net-http-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `parse_request_line(line)` for an HTTP/1.1 request line given as `str` without the trailing CRLF.\nReturn `(method, target, version)`, for example `('GET', '/index.html', 'HTTP/1.1')`.\nReturn `None` if the line is not exactly three parts separated by single spaces, or if the version is not `HTTP/` followed by digit, dot, digit.",
+      "starter": "def parse_request_line(line):\n    pass\n",
+      "solution": "def parse_request_line(line):\n    parts = line.split(\" \")\n    if len(parts) != 3 or \"\" in parts:\n        return None\n    method, target, version = parts\n    if len(version) != 8 or not version.startswith(\"HTTP/\"):\n        return None\n    major, dot, minor = version[5], version[6], version[7]\n    if not (major.isdigit() and dot == \".\" and minor.isdigit()):\n        return None\n    return (method, target, version)\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "parse_request_line('GET /index.html HTTP/1.1')",
+          "expected": [
+            "GET",
+            "/index.html",
+            "HTTP/1.1"
+          ]
+        },
+        {
+          "expr": "parse_request_line('POST /v1/predict?x=1 HTTP/1.0')",
+          "expected": [
+            "POST",
+            "/v1/predict?x=1",
+            "HTTP/1.0"
+          ]
+        },
+        {
+          "expr": "parse_request_line('OPTIONS * HTTP/1.1')",
+          "expected": [
+            "OPTIONS",
+            "*",
+            "HTTP/1.1"
+          ]
+        },
+        {
+          "expr": "parse_request_line('GET  /index.html HTTP/1.1')",
+          "expected": null
+        },
+        {
+          "expr": "parse_request_line('GET /index.html')",
+          "expected": null
+        },
+        {
+          "expr": "parse_request_line('GET / HTTP/11')",
+          "expected": null
+        },
+        {
+          "expr": "parse_request_line('GET / http/1.1') is None",
+          "expected": true
+        },
+        {
+          "expr": "parse_request_line('') is None",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "RFC 9112 defines the request line as method SP request-target SP HTTP-version. Splitting on a single space and checking for exactly three non-empty parts rejects doubled spaces and missing fields; a server answers those with 400."
+    },
+    {
+      "id": "net-http-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `body_framing(headers)` where `headers` is a list of `(name, value)` string pairs from an HTTP/1.1 **request**. Header names are case-insensitive.\nReturn how the body length is determined:\n\n- `('chunked', None)` if `Transfer-Encoding` is present and its last coding is `chunked` (this wins over `Content-Length`)\n- `('length', n)` if there is a valid `Content-Length` (a non-negative decimal integer)\n- `('none', 0)` if neither is present\n- `('error', None)` if `Content-Length` is not a valid number, or appears more than once with different values",
+      "starter": "def body_framing(headers):\n    pass\n",
+      "solution": "def body_framing(headers):\n    te = [v for k, v in headers if k.lower() == \"transfer-encoding\"]\n    cl = [v.strip() for k, v in headers if k.lower() == \"content-length\"]\n    if te:\n        codings = [c.strip().lower() for c in \",\".join(te).split(\",\") if c.strip()]\n        if codings and codings[-1] == \"chunked\":\n            return (\"chunked\", None)\n    if cl:\n        if len(set(cl)) != 1 or not (cl[0].isascii() and cl[0].isdigit()):\n            return (\"error\", None)\n        return (\"length\", int(cl[0]))\n    return (\"none\", 0)\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "body_framing([('Host', 'a'), ('Content-Length', '42')])",
+          "expected": [
+            "length",
+            42
+          ]
+        },
+        {
+          "expr": "body_framing([('content-length', ' 0 ')])",
+          "expected": [
+            "length",
+            0
+          ]
+        },
+        {
+          "expr": "body_framing([('Host', 'a')])",
+          "expected": [
+            "none",
+            0
+          ]
+        },
+        {
+          "expr": "body_framing([('Transfer-Encoding', 'gzip, chunked'), ('Content-Length', '5')])",
+          "expected": [
+            "chunked",
+            null
+          ]
+        },
+        {
+          "expr": "body_framing([('TRANSFER-ENCODING', 'Chunked')])",
+          "expected": [
+            "chunked",
+            null
+          ]
+        },
+        {
+          "expr": "body_framing([('Content-Length', '12abc')])",
+          "expected": [
+            "error",
+            null
+          ]
+        },
+        {
+          "expr": "body_framing([('Content-Length', '-1')])",
+          "expected": [
+            "error",
+            null
+          ]
+        },
+        {
+          "expr": "body_framing([('Content-Length', '5'), ('Content-Length', '6')])",
+          "expected": [
+            "error",
+            null
+          ]
+        },
+        {
+          "expr": "body_framing([('Content-Length', '5'), ('content-length', '5')])",
+          "expected": [
+            "length",
+            5
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A receiver has to know where the body ends before it can read the next request on a kept-alive connection. RFC 9112 says Transfer-Encoding overrides Content-Length, and conflicting Content-Length values must be rejected, because proxies and servers disagreeing on the length is how request smuggling works."
+    },
+    {
+      "id": "net-http-15",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "What does a persistent (keep-alive) connection save in HTTP/1.1, and what are its limits?",
+      "model_answer": "HTTP/1.1 connections stay open after a response unless one side sends `Connection: close`. Reusing one saves a TCP handshake and a TLS handshake per request, and the connection keeps its grown congestion window instead of starting slow start again. The limit is that a connection carries one request at a time: the next response cannot start until the previous one is finished, so a slow response blocks the ones behind it (pipelining exists but is disabled in practice). Browsers work around this by opening about six connections per host. Servers close idle connections after a timeout, so a client can find a reused connection closed under it and must retry, which is only safe for idempotent requests.",
+      "rubric": [
+        "Persistent by default in HTTP/1.1; `Connection: close` ends it",
+        "Saves TCP and TLS handshakes (round trips) per request",
+        "Keeps the warmed-up congestion window instead of a new slow start",
+        "One request at a time per connection: head-of-line blocking, so browsers open several connections",
+        "Idle timeouts close connections; retries on a closed reused connection are only safe for idempotent requests"
+      ],
+      "explain": "HTTP/2 removes the one-at-a-time limit by multiplexing streams on a single connection."
+    },
+    {
+      "id": "net-http-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A teammate proposes `PATCH /cart` with body `{\"add\": \"sku-9\"}` and wants the HTTP client to retry it automatically on timeouts. Explain the problem using the definitions of PUT, PATCH and POST, and give two ways to fix it.",
+      "model_answer": "Automatic retries are only safe for idempotent requests, where repeating has the same effect as doing it once. PUT replaces the whole resource with the representation sent, so repeating it is harmless. PATCH applies a partial change and is not idempotent in general: this patch is an 'append', so if the first attempt was applied and only the response was lost, the retry adds the item a second time. POST has the same problem. Fix 1: make the operation idempotent by design, for example `PUT /cart/items/sku-9` with the wanted quantity, or a patch that sets a value instead of adding. Fix 2: keep the operation but send an idempotency key (a unique request ID) that the server stores with the result and uses to detect the repeat. A conditional request with `If-Match` on the cart's ETag also works: the retry fails with 412 if the first attempt already changed the cart.",
+      "rubric": [
+        "Automatic retry is safe only for idempotent requests",
+        "PUT replaces the full resource and is idempotent",
+        "PATCH is a partial change and is not guaranteed idempotent; this 'add' applies twice",
+        "Fix: redesign as an idempotent operation (PUT to an item URL, or set instead of add)",
+        "Fix: idempotency key stored server-side, or a conditional request with If-Match"
+      ],
+      "explain": "The failure case to picture is 'request applied, response lost'. The client cannot tell it apart from 'request never arrived'."
+    }
+  ]
+}

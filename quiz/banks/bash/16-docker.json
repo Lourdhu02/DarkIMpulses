@@ -1,0 +1,231 @@
+{
+  "track": "bash",
+  "phase": "Week 8 · Long jobs and containers",
+  "order": 16,
+  "title": "Docker",
+  "est_hours": 3,
+  "plan_ref": "bash/16-docker.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-16-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the difference between an image and a container?",
+      "options": [
+        "An image is a running process; a container is the file it was built from",
+        "An image is read-only layers plus metadata; a container is an instance of it with a thin writable layer",
+        "An image is a virtual machine; a container is a process inside it",
+        "They are two names for the same thing"
+      ],
+      "answer": 1,
+      "explain": "Many containers can run from one image. Each gets its own writable layer, deleted with the container."
+    },
+    {
+      "id": "bash-16-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does the last command print?\n\n```bash\ndocker run --name lab-a -v lab-vol:/data alpine sh -c 'echo kept > /data/f; echo lost > /tmp/f'\ndocker rm lab-a\ndocker run --rm -v lab-vol:/data alpine cat /data/f\n```",
+      "options": [
+        "`lost`",
+        "`kept`",
+        "An error: `/data/f` was removed with the container",
+        "Nothing: a new container starts from a clean image"
+      ],
+      "answer": 1,
+      "explain": "`/data` is a named volume, which outlives containers. `/tmp/f` lived in the container's writable layer and went away with `docker rm`."
+    },
+    {
+      "id": "bash-16-03",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "With this Dockerfile, you edit `main.py` and rebuild. Which steps run again?\n\n```dockerfile\nFROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nCMD [\"python\", \"main.py\"]\n```",
+      "options": [
+        "Every step, because the build context changed",
+        "Only `COPY . .` and what comes after it; the pip layer is cached",
+        "`COPY requirements.txt .` and everything after it",
+        "None; you need `--no-cache` to pick up the change"
+      ],
+      "answer": 1,
+      "explain": "A changed layer invalidates only the layers above it. Copying requirements first keeps the slow install cached."
+    },
+    {
+      "id": "bash-16-04",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the `-p` option that publishes container port 80 on host port 8080, reachable only from this machine.",
+      "match": "regex",
+      "accept": [
+        "(-p\\s*|--publish[= ])127\\.0\\.0\\.1:8080:80"
+      ],
+      "explain": "`-p 127.0.0.1:8080:80`. Plain `-p 8080:80` binds every interface."
+    },
+    {
+      "id": "bash-16-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`ufw` denies port 8080, yet a container started with `-p 8080:80` is reachable from the internet. Why?",
+      "options": [
+        "ufw only filters UDP",
+        "Docker's own iptables rules bypass ufw for published ports",
+        "The container runs as root, which ignores firewalls",
+        "ufw needs a reboot after every rule"
+      ],
+      "answer": 1,
+      "explain": "Bind to `127.0.0.1:` for anything that is not meant to be public."
+    },
+    {
+      "id": "bash-16-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why is adding a user to the `docker` group close to giving them `sudo`?",
+      "options": [
+        "The group can read `/etc/shadow` directly",
+        "They can run `docker run -v /:/host ...` and edit any file on the host as root",
+        "The group is also added to `sudoers`",
+        "It is not; containers cannot touch the host"
+      ],
+      "answer": 1,
+      "explain": "The Docker daemon runs as root and will mount any host path. Rootless mode exists if you need a real boundary."
+    },
+    {
+      "id": "bash-16-07",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that opens an interactive `bash` in an `ubuntu` container that is deleted when you exit.",
+      "match": "regex",
+      "accept": [
+        "docker\\s+(container\\s+)?run\\s+((-it|-ti|-i\\s+-t|-t\\s+-i)\\s+--rm|--rm\\s+(-it|-ti|-i\\s+-t|-t\\s+-i))\\s+ubuntu(:[\\w.-]+)?\\s+(/bin/)?bash"
+      ],
+      "explain": "`docker run -it --rm ubuntu bash`: `-i` keeps stdin open, `-t` gives a terminal, `--rm` deletes the container on exit."
+    },
+    {
+      "id": "bash-16-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Your compose app stores Postgres data in the named volume `pgdata`. Which command removes the containers but keeps the data?",
+      "options": [
+        "`docker compose down -v`",
+        "`docker system prune -a --volumes`",
+        "`docker compose down`",
+        "`docker volume rm pgdata`"
+      ],
+      "answer": 2,
+      "explain": "`down` removes containers and networks and keeps volumes. `-v` and `--volumes` delete the data."
+    },
+    {
+      "id": "bash-16-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A PyTorch DataLoader with several workers crashes with \"bus error\" inside a container. What is the usual fix?",
+      "options": [
+        "Add `--gpus all`",
+        "Raise `--shm-size` (for example `--shm-size=8g`) or use `--ipc=host`",
+        "Rebuild with `--no-cache`",
+        "Run the container with `--rm`"
+      ],
+      "answer": 1,
+      "explain": "Workers share data through `/dev/shm`, which is small by default in a container."
+    },
+    {
+      "id": "bash-16-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Your project folder holds a 40 GB `data/` and a `.env`. Why add both to `.dockerignore`?",
+      "options": [
+        "Everything in the folder is sent to the builder: builds get slow and `COPY . .` may bake secrets into the image",
+        "Docker refuses to build when the folder is over 1 GB",
+        "`.dockerignore` also stops containers from reading those files through bind mounts",
+        "It makes `docker run` start faster, nothing else"
+      ],
+      "answer": 0,
+      "explain": "The build context is everything not ignored. Keep data, weights, `.venv` and `.env` out of it."
+    },
+    {
+      "id": "bash-16-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Where should an `HF_TOKEN` go so it does not end up in the image?",
+      "options": [
+        "In an `ARG` in the Dockerfile",
+        "In a file copied in with `COPY`",
+        "In an `ENV` line in the Dockerfile",
+        "Passed at run time with `-e HF_TOKEN` or `--env-file .env`"
+      ],
+      "answer": 3,
+      "explain": "Build arguments and copied files are stored in the image layers, readable by anyone with the image."
+    },
+    {
+      "id": "bash-16-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `docker run` option that exposes every GPU to the container (the NVIDIA Container Toolkit is installed).",
+      "match": "exact",
+      "accept": [
+        "--gpus all",
+        "--gpus=all",
+        "--gpus \"all\"",
+        "--gpus 'all'"
+      ],
+      "explain": "`--gpus all`; `--gpus '\"device=0\"'` picks one GPU."
+    },
+    {
+      "id": "bash-16-13",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A tutorial uses `docker-compose up`. What is current?",
+      "options": [
+        "`docker-compose`; the plugin was removed",
+        "`docker compose` (with a space), the Compose plugin",
+        "`docker stack compose`",
+        "`compose up` without `docker`"
+      ],
+      "answer": 1,
+      "explain": "The hyphenated command is the old Python tool. The plugin is installed as `docker-compose-plugin`."
+    },
+    {
+      "id": "bash-16-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that shows how much disk images, containers, volumes and the build cache use.",
+      "match": "exact",
+      "accept": [
+        "docker system df",
+        "docker system df -v"
+      ],
+      "explain": "`docker system df`. The build cache is often the biggest item; `docker builder prune` clears it."
+    },
+    {
+      "id": "bash-16-15",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A container writes checkpoints into a bind-mounted folder, and on the host they are owned by root, so you cannot delete them. What prevents this next time?",
+      "options": [
+        "Add `--rm`",
+        "Use a named volume for the code",
+        "Run with `--user \"$(id -u):$(id -g)\"`",
+        "Mount with `:ro`"
+      ],
+      "answer": 2,
+      "explain": "The container process runs as root by default, so its files are root-owned on the host. Running as your UID and GID fixes ownership."
+    },
+    {
+      "id": "bash-16-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain what each part of this command does and why it is there:\n\n```bash\ndocker run --rm -it --gpus all --shm-size=8g \\\n  -v hfcache:/root/.cache/huggingface \\\n  -v \"$PWD\":/work -w /work \\\n  -e HF_TOKEN \\\n  pytorch/pytorch:latest python train.py\n```",
+      "model_answer": "`--rm -it` gives an interactive terminal and deletes the container when it exits. `--gpus all` exposes the host GPUs through the NVIDIA Container Toolkit; the driver stays on the host. `--shm-size=8g` enlarges `/dev/shm` so DataLoader workers do not crash with a bus error. `-v hfcache:/root/.cache/huggingface` is a named volume, so downloaded models survive between runs. `-v \"$PWD\":/work -w /work` bind-mounts the project and works in it, so code is read from the host and checkpoints land in the project folder, not in the container layer that `--rm` deletes. `-e HF_TOKEN` passes the host value at run time, so the secret is not stored in the image. `latest` is just a tag; pin one for reproducible runs.",
+      "rubric": [
+        "`--rm -it`: interactive, removed on exit",
+        "`--gpus all` exposes host GPUs via the toolkit",
+        "`--shm-size` avoids DataLoader bus errors",
+        "Named volume keeps the model cache between runs",
+        "Bind mount plus `-w` puts code and outputs on the host",
+        "`-e HF_TOKEN` passes the secret at run time, not into the image"
+      ],
+      "explain": "Everything that must outlive the container lives in a volume or a bind mount."
+    }
+  ]
+}

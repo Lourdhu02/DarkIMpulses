@@ -1,0 +1,372 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 14,
+ "title": "Binary search, including searching on the answer",
+ "est_hours": 10.5,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-bs-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Binary search over a range of candidates is only correct when one condition holds. Which one?",
+   "options": [
+    "The candidates can be split by a yes/no test that is false for a prefix and true for the rest (or the reverse)",
+    "The number of candidates is a power of two",
+    "The candidates contain no duplicates",
+    "The candidates fit in memory as a Python list"
+   ],
+   "answer": 0,
+   "explain": "Each step throws away half the range, which is only safe if the test is monotonic: once it flips, it never flips back. A sorted list is the usual special case (`a[i] >= x` is false then true)."
+  },
+  {
+   "id": "dsa-bs-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the worst-case time of binary search on a sorted list of `n` items? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*log\\s*2?\\s*\\(?\\s*n\\s*\\)?\\s*\\)"
+   ],
+   "explain": "The range halves each step, so about log2 n steps are needed."
+  },
+  {
+   "id": "dsa-bs-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A sorted list has 1,000,000 items. About how many comparisons does binary search need in the worst case?",
+   "options": [
+    "20",
+    "100",
+    "1,000",
+    "500,000"
+   ],
+   "answer": 0,
+   "explain": "2^20 is about 1,000,000, so about 20 halvings reduce the range to one item."
+  },
+  {
+   "id": "dsa-bs-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This function should return the first index `i` with `a[i] >= x`. What is wrong?\n\n```python\ndef lower_bound(a, x):\n    lo, hi = 0, len(a)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] < x:\n            lo = mid\n        else:\n            hi = mid\n    return lo\n```",
+   "options": [
+    "`lo = mid` can leave the range unchanged, so the loop can run forever; it must be `lo = mid + 1`",
+    "`hi` must start at `len(a) - 1`, otherwise `a[mid]` goes out of range",
+    "`hi = mid` skips the answer; it must be `hi = mid - 1`",
+    "`mid` must be `(lo + hi + 1) // 2` when `hi = mid` is used"
+   ],
+   "answer": 0,
+   "explain": "When `hi == lo + 1`, `mid == lo`. If `a[mid] < x` the assignment `lo = mid` changes nothing and the loop never ends. `a[mid] < x` proves `mid` is not the answer, so `lo = mid + 1` is safe. `hi = len(a)` is fine because `mid < hi` always."
+  },
+  {
+   "id": "dsa-bs-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\nimport bisect\na = [2, 4, 4, 4, 8]\nprint(bisect.bisect_left(a, 4), bisect.bisect_right(a, 4), bisect.bisect_left(a, 5))\n```\n\nWhat is printed?",
+   "options": [
+    "1 4 4",
+    "1 3 4",
+    "1 4 5",
+    "2 4 4"
+   ],
+   "answer": 0,
+   "explain": "`bisect_left` gives the first index with a value >= 4 (index 1). `bisect_right` gives the first index with a value > 4 (index 4). 5 is not present; the first value >= 5 is 8 at index 4."
+  },
+  {
+   "id": "dsa-bs-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`a` is sorted ascending and may hold duplicates. Which expression is the index of the LAST item `<= x`, or `-1` when there is none?",
+   "options": [
+    "`bisect.bisect_right(a, x) - 1`",
+    "`bisect.bisect_left(a, x) - 1`",
+    "`bisect.bisect_right(a, x)`",
+    "`bisect.bisect_left(a, x)`"
+   ],
+   "answer": 0,
+   "explain": "`bisect_right(a, x)` is the first index whose value is greater than `x`, so the item just before it is the last one `<= x`. If every item is greater, it returns 0 and the expression gives -1. `bisect_left(a, x) - 1` is the last item strictly less than `x`."
+  },
+  {
+   "id": "dsa-bs-07",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `count_in_range(a, lo, hi)`. `a` is sorted ascending and may hold duplicates.\nReturn how many items `v` satisfy `lo <= v <= hi`. If `lo > hi` the answer is 0.\n\nIt will be called many times on a large list, so each call must be O(log n).",
+   "starter": "def count_in_range(a, lo, hi):\n    pass\n",
+   "solution": "def count_in_range(a, lo, hi):\n    if lo > hi:\n        return 0\n\n    def first(pred_gt, x):\n        l, r = 0, len(a)\n        while l < r:\n            m = (l + r) // 2\n            if a[m] > x or (not pred_gt and a[m] == x):\n                r = m\n            else:\n                l = m + 1\n        return l\n\n    return first(True, hi) - first(False, lo)\n",
+   "setup": "BIG = list(range(0, 400000, 2))\n",
+   "tests": [
+    {
+     "expr": "count_in_range([1, 3, 3, 5, 8], 3, 5)",
+     "expected": 3
+    },
+    {
+     "expr": "count_in_range([], 0, 10)",
+     "expected": 0
+    },
+    {
+     "expr": "count_in_range([4], 4, 4)",
+     "expected": 1
+    },
+    {
+     "expr": "count_in_range([1, 2, 3], 4, 9)",
+     "expected": 0
+    },
+    {
+     "expr": "count_in_range([-5, -2, -2, 0, 7], -2, -2)",
+     "expected": 2
+    },
+    {
+     "expr": "count_in_range([1, 2, 3], 3, 1)",
+     "expected": 0
+    },
+    {
+     "expr": "sum(count_in_range(BIG, i, i + 1000) for i in range(0, 200000, 10))",
+     "expected": 10020000
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "Two boundary searches: the first index with a value > hi, minus the first index with a value >= lo. Everything between them is in range. A linear scan per call is too slow for the last test."
+  },
+  {
+   "id": "dsa-bs-08",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A workshop has ropes with integer lengths `ropes` and needs at least `k` pieces that all\nhave the same integer length. Pieces are cut from the ropes; leftovers are thrown away and\npieces cannot be joined.\n\nWrite `max_piece_length(ropes, k)` returning the largest possible piece length, or `0` if\neven length 1 does not give `k` pieces. `k >= 1`. Lengths can be as large as 10**12.",
+   "starter": "def max_piece_length(ropes, k):\n    pass\n",
+   "solution": "def max_piece_length(ropes, k):\n    lo, hi = 0, max(ropes, default=0)\n    while lo < hi:\n        mid = (lo + hi + 1) // 2\n        if sum(r // mid for r in ropes) >= k:\n            lo = mid\n        else:\n            hi = mid - 1\n    return lo\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "max_piece_length([9, 7, 5], 4)",
+     "expected": 4
+    },
+    {
+     "expr": "max_piece_length([10], 3)",
+     "expected": 3
+    },
+    {
+     "expr": "max_piece_length([1, 1], 3)",
+     "expected": 0
+    },
+    {
+     "expr": "max_piece_length([], 1)",
+     "expected": 0
+    },
+    {
+     "expr": "max_piece_length([5, 5, 5], 3)",
+     "expected": 5
+    },
+    {
+     "expr": "max_piece_length([8], 1)",
+     "expected": 8
+    },
+    {
+     "expr": "max_piece_length([10**12, 10**12 - 1, 7], 3)",
+     "expected": 500000000000
+    }
+   ],
+   "time_limit_s": 3,
+   "explain": "If length L works, every shorter length works too, so the answers form a true-then-false pattern and the last true one can be binary searched. The loop keeps `lo` feasible (0 always is) and rounds `mid` up so that `lo = mid` always makes progress."
+  },
+  {
+   "id": "dsa-bs-09",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A list of distinct integers was sorted ascending and then rotated: some number of items\nwere moved from the front to the back, keeping their order. For example\n`[1, 2, 3, 4, 5, 6]` may become `[4, 5, 6, 1, 2, 3]`.\n\nWrite `rotation_point(a)` returning the index of the smallest item (0 for an empty list or\na list that is not rotated). It must run in O(log n).",
+   "starter": "def rotation_point(a):\n    pass\n",
+   "solution": "def rotation_point(a):\n    lo, hi = 0, len(a) - 1\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] > a[hi]:\n            lo = mid + 1\n        else:\n            hi = mid\n    return max(lo, 0)\n",
+   "setup": "BIG = list(range(300000, 1000000)) + list(range(300000))\n",
+   "tests": [
+    {
+     "expr": "rotation_point([4, 5, 6, 1, 2, 3])",
+     "expected": 3
+    },
+    {
+     "expr": "rotation_point([1, 2, 3])",
+     "expected": 0
+    },
+    {
+     "expr": "rotation_point([])",
+     "expected": 0
+    },
+    {
+     "expr": "rotation_point([7])",
+     "expected": 0
+    },
+    {
+     "expr": "rotation_point([2, 1])",
+     "expected": 1
+    },
+    {
+     "expr": "rotation_point([5, -3, -1, 0, 4])",
+     "expected": 1
+    },
+    {
+     "expr": "[rotation_point(BIG) for _ in range(3000)].count(700000)",
+     "expected": 3000
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "Compare the middle with the last item. If `a[mid] > a[hi]` the drop lies to the right of `mid`, so the minimum is in `mid+1..hi`. Otherwise `mid..hi` is sorted and the minimum is at `mid` or to its left."
+  },
+  {
+   "id": "dsa-bs-10",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Books with thicknesses `books` must be placed, in the given order, on at most `k` shelves.\nEach shelf holds a run of consecutive books, and every shelf has the same width.\n\nWrite `min_shelf_width(books, k)` returning the smallest width that works: the smallest\npossible value of the largest total thickness on one shelf. Return `0` for no books.\n`k >= 1`, thicknesses are positive integers up to 10**9.",
+   "starter": "def min_shelf_width(books, k):\n    pass\n",
+   "solution": "def min_shelf_width(books, k):\n    if not books:\n        return 0\n\n    def fits(width):\n        shelves, used = 1, 0\n        for b in books:\n            if used + b > width:\n                shelves += 1\n                used = b\n            else:\n                used += b\n        return shelves <= k\n\n    lo, hi = max(books), sum(books)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if fits(mid):\n            hi = mid\n        else:\n            lo = mid + 1\n    return lo\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "min_shelf_width([3, 1, 4, 1, 5], 2)",
+     "expected": 8
+    },
+    {
+     "expr": "min_shelf_width([7], 3)",
+     "expected": 7
+    },
+    {
+     "expr": "min_shelf_width([2, 2, 2, 2], 4)",
+     "expected": 2
+    },
+    {
+     "expr": "min_shelf_width([2, 2, 2, 2], 1)",
+     "expected": 8
+    },
+    {
+     "expr": "min_shelf_width([], 2)",
+     "expected": 0
+    },
+    {
+     "expr": "min_shelf_width([5, 1, 1, 1, 5], 3)",
+     "expected": 5
+    },
+    {
+     "expr": "min_shelf_width([10**9] * 1000, 10)",
+     "expected": 100000000000
+    }
+   ],
+   "time_limit_s": 3,
+   "explain": "Search on the answer. A width works if a greedy fill (start a new shelf only when the next book does not fit) needs at most k shelves; a wider shelf never needs more shelves, so the test is monotonic. The lowest sensible width is the thickest book and the highest is the total."
+  },
+  {
+   "id": "dsa-bs-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `closest_value(a, x)`. `a` is sorted ascending. Return the item of `a` whose\ndistance to `x` is smallest; on a tie return the smaller item. Return `None` for an empty\nlist. Each call must be O(log n).",
+   "starter": "def closest_value(a, x):\n    pass\n",
+   "solution": "def closest_value(a, x):\n    if not a:\n        return None\n    lo, hi = 0, len(a)\n    while lo < hi:\n        mid = (lo + hi) // 2\n        if a[mid] < x:\n            lo = mid + 1\n        else:\n            hi = mid\n    if lo == 0:\n        return a[0]\n    if lo == len(a):\n        return a[-1]\n    return a[lo - 1] if x - a[lo - 1] <= a[lo] - x else a[lo]\n",
+   "setup": "BIG = list(range(0, 400000, 2))\n",
+   "tests": [
+    {
+     "expr": "closest_value([1, 4, 9], 5)",
+     "expected": 4
+    },
+    {
+     "expr": "closest_value([1, 4, 9], 7)",
+     "expected": 9
+    },
+    {
+     "expr": "closest_value([1, 5], 3)",
+     "expected": 1
+    },
+    {
+     "expr": "closest_value([10], -100)",
+     "expected": 10
+    },
+    {
+     "expr": "closest_value([], 3)",
+     "expected": null
+    },
+    {
+     "expr": "closest_value([2, 2, 2], 2)",
+     "expected": 2
+    },
+    {
+     "expr": "closest_value([1, 4, 9], 100)",
+     "expected": 9
+    },
+    {
+     "expr": "sum(closest_value(BIG, q) for q in range(1, 300001, 3))",
+     "expected": 14999900000
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "Find the first item >= x. The answer is that item or the one just before it; compare the two distances and prefer the left one on a tie. The two ends need their own cases."
+  },
+  {
+   "id": "dsa-bs-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "You binary search over `W` candidate answers. Checking one candidate takes one pass over\n`n` items. What is the total time? Answer in Big-O using `n` and `W`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\*?\\s*log\\s*\\(?\\s*W\\s*\\)?\\s*\\)",
+    "O\\(\\s*log\\s*\\(?\\s*W\\s*\\)?\\s*\\*?\\s*n\\s*\\)"
+   ],
+   "explain": "There are about log2 W candidates tested and each test costs O(n)."
+  },
+  {
+   "id": "dsa-bs-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A delivery van must finish a fixed route of `n` parcels within `d` days. You must find the\nsmallest van capacity that makes this possible. A bigger van never needs more days.\n\nWhich approach fits best?",
+   "options": [
+    "Binary search on the capacity, with a greedy pass that counts the days a capacity needs",
+    "Sort the parcels by weight and take prefixes",
+    "A sliding window of size `d` over the parcels",
+    "Try every capacity from 1 upward until one works"
+   ],
+   "answer": 0,
+   "explain": "'Smallest value such that a monotonic check passes' is the signature of searching on the answer. Trying every capacity is correct but takes O(n * W) instead of O(n log W). Sorting would break the fixed route order."
+  },
+  {
+   "id": "dsa-bs-14",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "`ok(v)` is true for `v = lo` and stays true up to some point, then is false forever.\nThis loop should return the LAST value for which `ok` is true:\n\n```python\nwhile lo < hi:\n    mid = (lo + hi) // 2\n    if ok(mid):\n        lo = mid\n    else:\n        hi = mid - 1\nreturn lo\n```\n\nWhat happens with `lo = 3, hi = 4` when `ok(3)` and `ok(4)` are both true?",
+   "options": [
+    "It loops forever: `mid` is 3 every time and `lo = mid` changes nothing",
+    "It returns 3, which is one too small",
+    "It returns 4 after one step",
+    "It raises an error because `hi` drops below `lo`"
+   ],
+   "answer": 0,
+   "explain": "With `lo = mid`, the midpoint must round up: `mid = (lo + hi + 1) // 2`. Rounding down picks `mid == lo` whenever the range has two values, so a true test leaves the range unchanged."
+  },
+  {
+   "id": "dsa-bs-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Consider the standard lower-bound loop on a sorted list `a`:\n\n```python\nlo, hi = 0, len(a)\nwhile lo < hi:\n    mid = (lo + hi) // 2\n    if a[mid] < x:\n        lo = mid + 1\n    else:\n        hi = mid\nreturn lo\n```\n\nExplain why it always terminates and why the value returned is the first index with\n`a[i] >= x` (or `len(a)` if there is none).",
+   "model_answer": "Invariant: every index before `lo` holds a value < x, and every index from `hi` onward holds a value >= x (treating index len(a) as infinitely large). It holds at the start because both regions are empty. If a[mid] < x then, because the list is sorted, everything up to mid is < x, so lo = mid + 1 keeps the invariant. Otherwise a[mid] >= x and everything after it is too, so hi = mid keeps it. Since lo <= mid < hi, both branches make hi - lo strictly smaller, so the loop ends with lo == hi. At that point everything before lo is < x and everything from lo on is >= x, so lo is the first index with a value >= x, or len(a) when no such value exists.",
+   "rubric": [
+    "States an invariant: indexes before lo are < x, indexes from hi on are >= x",
+    "Shows each branch keeps the invariant, using the fact that the list is sorted",
+    "Notes lo <= mid < hi, so both `lo = mid + 1` and `hi = mid` shrink the range",
+    "Concludes that at lo == hi the invariant pins down the first index >= x",
+    "Covers the case of no such item: the result is len(a)"
+   ],
+   "explain": "Termination comes from the range shrinking every step; correctness comes from an invariant that is true before the loop and preserved by both branches."
+  },
+  {
+   "id": "dsa-bs-16",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A sorted list of customer ids is searched once. The list has 50 items and is already in memory. A colleague wants to convert it to a set first 'for speed'. For this single lookup, what is the cost of building the set?",
+   "options": [
+    "O(n), which is more work than one O(log n) binary search",
+    "O(1)",
+    "O(log n)",
+    "O(n log n)"
+   ],
+   "answer": 0,
+   "explain": "Building a set touches every item once: O(n). For a single query on data that is already sorted, binary search at O(log n) does less work. A set pays off when there are many lookups."
+  }
+ ]
+}

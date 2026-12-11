@@ -1,0 +1,230 @@
+{
+  "track": "bash",
+  "phase": "Week 2 · Permissions and processes",
+  "order": 4,
+  "title": "Processes & system",
+  "est_hours": 3,
+  "plan_ref": "bash/04-processes-system.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-04-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which signal does `kill PID` send when no signal is named?",
+      "options": [
+        "SIGKILL (9)",
+        "SIGINT (2)",
+        "SIGHUP (1)",
+        "SIGTERM (15)"
+      ],
+      "answer": 3,
+      "explain": "Plain `kill` sends SIGTERM, a request to exit cleanly that the process can catch."
+    },
+    {
+      "id": "bash-04-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which two signals can a process neither catch nor ignore?",
+      "options": [
+        "SIGTERM and SIGINT",
+        "SIGKILL and SIGSTOP",
+        "SIGHUP and SIGQUIT",
+        "SIGTSTP and SIGCONT"
+      ],
+      "answer": 1,
+      "explain": "SIGKILL and SIGSTOP are handled by the kernel itself. The others can be caught with a handler or `trap`."
+    },
+    {
+      "id": "bash-04-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`ps` shows a process with `T` in the STAT column. What is it doing, and how do you continue it?",
+      "options": [
+        "It is a zombie; its parent must collect it",
+        "It is waiting on disk I/O; wait for the disk",
+        "It is running in a tmux session; attach to it",
+        "It is stopped (Ctrl+Z or SIGSTOP); resume with `fg`, `bg` or SIGCONT"
+      ],
+      "answer": 3,
+      "explain": "`T` is stopped. `Z` is a zombie and `D` is uninterruptible sleep, usually disk I/O."
+    },
+    {
+      "id": "bash-04-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is a zombie process?",
+      "options": [
+        "A process that has exited but whose parent has not yet collected its exit code",
+        "A process that ignores SIGTERM and keeps using CPU",
+        "A process whose parent died, now adopted by PID 1",
+        "A process stopped with Ctrl+Z"
+      ],
+      "answer": 0,
+      "explain": "A zombie uses no CPU or memory, only a slot in the process table. Many zombies point to a buggy parent. An orphan adopted by PID 1 is a different thing."
+    },
+    {
+      "id": "bash-04-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`RUN_NAME` is not set in your shell. What does this print?\n\n```bash\nRUN_NAME=test1 bash -c 'echo \"child: $RUN_NAME\"'\necho \"parent: ${RUN_NAME:-unset}\"\n```",
+      "options": [
+        "`child: test1` then `parent: test1`",
+        "`child: ` then `parent: unset`",
+        "`child: test1` then `parent: unset`",
+        "`child: ` then `parent: test1`"
+      ],
+      "answer": 2,
+      "explain": "`VAR=value cmd` sets the variable for that one command only. The parent shell never has it."
+    },
+    {
+      "id": "bash-04-06",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which special variable holds the PID of the most recent background job? Type it.",
+      "match": "exact",
+      "accept": [
+        "$!",
+        "!",
+        "\"$!\"",
+        "echo $!"
+      ],
+      "explain": "`$!` is the PID of the last background job, as in `echo $! > train.pid`."
+    },
+    {
+      "id": "bash-04-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that lists the PID and full command line of every process whose command line contains `train.py`.",
+      "match": "regex",
+      "accept": [
+        "pgrep\\s+(-af|-fa|-a\\s+-f|-f\\s+-a)\\s+['\\\"]?train\\.py['\\\"]?"
+      ],
+      "explain": "`pgrep -af train.py`: `-f` matches against the full command line and `-a` prints it. Run this before any `pkill -f` with the same pattern."
+    },
+    {
+      "id": "bash-04-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`uptime` on a 16-CPU server shows a load average of 8. What does that tell you?",
+      "options": [
+        "The machine is overloaded, because any load above 1 means waiting",
+        "Eight users are logged in",
+        "CPU usage is at 8 percent",
+        "The machine is not overloaded; load should be compared with the CPU count from `nproc`"
+      ],
+      "answer": 3,
+      "explain": "Load average counts runnable and uninterruptible tasks. Below the number of CPUs is fine."
+    },
+    {
+      "id": "bash-04-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`free -h` shows almost no memory in the `free` column but plenty in `available`. What should you conclude?",
+      "options": [
+        "The machine is about to run out of memory",
+        "This is normal: Linux uses spare memory as cache, and `available` is the number that matters",
+        "A process is leaking memory",
+        "Swap is disabled"
+      ],
+      "answer": 1,
+      "explain": "Cache is given back when programs need it. Low `available` is the real problem, not low `free`."
+    },
+    {
+      "id": "bash-04-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A script contains this and runs in the background with PID `$pid`. What is the result of `kill -9 $pid`?\n\n```bash\ntrap 'echo saved > ckpt.txt; exit 0' INT TERM\nwhile true; do sleep 1; done\n```",
+      "options": [
+        "The script dies at once and `ckpt.txt` is not written",
+        "`ckpt.txt` is written and the script exits with 0",
+        "The trap prints `saved` to the terminal and the script keeps running",
+        "Nothing: the script ignores the signal"
+      ],
+      "answer": 0,
+      "explain": "SIGKILL cannot be caught, so the trap never runs. Plain `kill` (SIGTERM) would run the trap and save the checkpoint."
+    },
+    {
+      "id": "bash-04-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A long job is running in the foreground and you need to close the terminal. Which sequence keeps it running?",
+      "options": [
+        "Ctrl+C, then `bg`",
+        "Ctrl+Z, then `fg`",
+        "Ctrl+Z, then `bg`, then `disown -h %1`",
+        "Ctrl+Z, then `kill %1`"
+      ],
+      "answer": 2,
+      "explain": "Ctrl+Z stops the job, `bg` resumes it in the background, and `disown -h` stops the shell sending it SIGHUP on exit."
+    },
+    {
+      "id": "bash-04-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that runs `cmd` and sends it SIGTERM if it is still running after 30 seconds.",
+      "match": "regex",
+      "accept": [
+        "timeout\\s+30s?\\s+cmd"
+      ],
+      "explain": "`timeout 30s cmd` runs the command with a time limit. `timeout -k 5s 30s cmd` adds SIGKILL five seconds later."
+    },
+    {
+      "id": "bash-04-13",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`env.sh` contains `export HF_HOME=/data/hf`. You run it as below. Why is the variable still unset afterwards?\n\n```bash\n./env.sh\necho \"${HF_HOME:-unset}\"\n```",
+      "options": [
+        "`export` only works inside functions",
+        "The variable is set, but `echo` needs `printenv` to show exported values",
+        "The script ran in a child process, and a child cannot change its parent's environment; use `source env.sh`",
+        "Exported variables only appear in new terminals"
+      ],
+      "answer": 2,
+      "explain": "`export` passes a variable down to children, never up. `source env.sh` runs the lines in the current shell."
+    },
+    {
+      "id": "bash-04-14",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which file under `/proc` holds the system load averages? Type the full path.",
+      "match": "exact",
+      "accept": [
+        "/proc/loadavg",
+        "cat /proc/loadavg"
+      ],
+      "explain": "`/proc/loadavg` is the number behind `uptime`."
+    },
+    {
+      "id": "bash-04-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "You must stop a training run started as `python train.py --run 3`. Describe the sequence of commands and explain why `kill -9` is not the first step.",
+      "model_answer": "First check what the pattern matches with `pgrep -af 'train.py --run 3'`, because `pkill -f` with a loose pattern such as `python` would hit notebooks and editors too. Then send SIGTERM: `pkill -TERM -f 'train.py --run 3'` (or `kill PID`). SIGTERM can be caught, so the script can save a checkpoint, flush buffers and remove lock files. Wait some seconds, check again with `pgrep`, and only if it is still there send SIGKILL (`pkill -KILL -f ...`). SIGKILL cannot be caught: the kernel removes the process with no cleanup, so checkpoints may be half-written.",
+      "rubric": [
+        "Check the match first with `pgrep -af` and a specific pattern",
+        "Send SIGTERM first (`kill PID` or `pkill -TERM -f`)",
+        "SIGTERM can be caught: the job can save a checkpoint and clean up",
+        "Wait, then check whether it is gone",
+        "SIGKILL only as the last resort, because it allows no cleanup"
+      ],
+      "explain": "TERM, wait, then KILL only if it hangs."
+    },
+    {
+      "id": "bash-04-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Explain the difference between `VAR=1`, `VAR=1 cmd` and `export VAR=1` in bash.",
+      "model_answer": "`VAR=1` sets a shell variable in the current shell only; programs started from it do not see it. `VAR=1 cmd` puts the variable in the environment of that one command and leaves the shell itself unchanged. `export VAR=1` sets it in the current shell and marks it for export, so every child started afterwards inherits it. None of them can change the parent of the current shell; to persist a setting, put the export in `~/.bashrc`.",
+      "rubric": [
+        "`VAR=1`: current shell only, children do not see it",
+        "`VAR=1 cmd`: only for that one command",
+        "`export VAR=1`: this shell and every child started from it",
+        "No form reaches the parent shell; persist it in a startup file"
+      ],
+      "explain": "Set for one command, for the shell, or for the shell and its children."
+    }
+  ]
+}

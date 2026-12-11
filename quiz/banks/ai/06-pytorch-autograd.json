@@ -1,0 +1,354 @@
+{
+  "track": "ai",
+  "phase": "Phase 0 · Maths and tools",
+  "order": 6,
+  "title": "PyTorch and autograd: graph, backward, in-place pitfalls, micrograd",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p0-pt-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nx = torch.tensor(2.0, requires_grad=True)\ny = x ** 2 + 3 * x\ny.backward()\nprint(x.grad)\n```",
+      "options": [
+        "tensor(7.)",
+        "tensor(10.)",
+        "tensor(4.)",
+        "None"
+      ],
+      "answer": 0,
+      "explain": "dy/dx = 2x + 3 = 7 at x = 2. `backward()` on a scalar seeds its gradient with 1 and fills `.grad` on the leaves that require grad. 10 is the value of y, not its derivative."
+    },
+    {
+      "id": "ai-p0-pt-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nx = torch.tensor(3.0, requires_grad=True)\nfor _ in range(2):\n    y = x * x\n    y.backward()\nprint(x.grad)\n```",
+      "options": [
+        "tensor(6.)",
+        "tensor(12.)",
+        "tensor(36.)",
+        "It raises RuntimeError on the second backward"
+      ],
+      "answer": 1,
+      "explain": "Each `backward()` adds into `.grad` instead of overwriting it: 6 + 6 = 12. A new graph is built on each loop iteration, so there is no error. This accumulation is why a training loop must zero the gradients every step."
+    },
+    {
+      "id": "ai-p0-pt-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What happens on the last line?\n\n```python\nx = torch.tensor(3.0, requires_grad=True)\ny = x * x\ny.backward()\ny.backward()\n```",
+      "options": [
+        "x.grad becomes tensor(12.)",
+        "RuntimeError: the graph's saved intermediate values were freed after the first backward",
+        "x.grad stays tensor(6.): the second call is ignored",
+        "x.grad becomes tensor(36.)"
+      ],
+      "answer": 1,
+      "explain": "After a backward pass the buffers saved for the graph are freed to save memory. Going through the same graph again needs `retain_graph=True` on the first call, in which case the gradients would accumulate to 12."
+    },
+    {
+      "id": "ai-p0-pt-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What happens?\n\n```python\nx = torch.ones(3, requires_grad=True)\ny = x * 2\ny.backward()\n```",
+      "options": [
+        "x.grad is tensor([2., 2., 2.])",
+        "x.grad is tensor(6.)",
+        "RuntimeError: a gradient can be created implicitly only for a scalar output",
+        "x.grad is a 3 × 3 Jacobian"
+      ],
+      "answer": 2,
+      "explain": "`backward()` computes a vector–Jacobian product and needs the vector. For a scalar it defaults to 1; for a non-scalar you must reduce first (`y.sum().backward()`) or pass `gradient=`."
+    },
+    {
+      "id": "ai-p0-pt-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A hand-written SGD step. What happens on the last line?\n\n```python\nw = torch.ones(3, requires_grad=True)\nloss = (w * w).sum()\nloss.backward()\nw -= 0.1 * w.grad\n```",
+      "options": [
+        "w becomes tensor([0.8, 0.8, 0.8]) and stays a leaf",
+        "w becomes tensor([0.8, 0.8, 0.8]) but silently stops requiring grad",
+        "Nothing: in-place operations are ignored for tensors that require grad",
+        "RuntimeError: an in-place operation on a leaf tensor that requires grad"
+      ],
+      "answer": 3,
+      "explain": "Autograd refuses to record an in-place change to a leaf it is tracking. Parameter updates are not part of the model's computation, so they go inside `with torch.no_grad():`, where the update works and w remains a leaf."
+    },
+    {
+      "id": "ai-p0-pt-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Which snippet raises a RuntimeError at `backward()`?\n\n```python\n# A\nx = torch.ones(3, requires_grad=True)\ny = x.exp()\ny.add_(1)\ny.sum().backward()\n\n# B\nx = torch.ones(3, requires_grad=True)\ny = x * 2\ny.add_(1)\ny.sum().backward()\n```",
+      "options": [
+        "B only",
+        "Both A and B",
+        "Neither",
+        "A only"
+      ],
+      "answer": 3,
+      "explain": "The derivative of exp is its own output, so autograd saved `y` for the backward pass; modifying it in place bumps its version counter and backward detects the stale value. The derivative of `x * 2` needs only the constant 2, not the output, so the in-place add in B is harmless."
+    },
+    {
+      "id": "ai-p0-pt-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nx = torch.tensor(2.0, requires_grad=True)\nz = x.detach() * x\nz.backward()\nprint(x.grad)\n```",
+      "options": [
+        "tensor(4.)",
+        "tensor(0.)",
+        "tensor(2.)",
+        "None"
+      ],
+      "answer": 2,
+      "explain": "`x.detach()` has the same value but is a constant to autograd. z is treated as c · x with c = 2, so the gradient is 2, not the 2x = 4 of x²."
+    },
+    {
+      "id": "ai-p0-pt-08",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nx = torch.ones(2, requires_grad=True)\nwith torch.no_grad():\n    y = x * 2\nprint(y.requires_grad, x.requires_grad)\n```",
+      "options": [
+        "True True",
+        "False False",
+        "True False",
+        "False True"
+      ],
+      "answer": 3,
+      "explain": "Inside `no_grad` no graph is recorded, so results do not require grad. The flag on the existing leaf x is untouched."
+    },
+    {
+      "id": "ai-p0-pt-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does the last line print (apart from a warning)?\n\n```python\nx = torch.ones(2, requires_grad=True)\ny = x * 2\nz = y.sum()\nz.backward()\nprint(y.grad)\n```",
+      "options": [
+        "tensor([1., 1.])",
+        "tensor([2., 2.])",
+        "It raises AttributeError",
+        "None"
+      ],
+      "answer": 3,
+      "explain": "`.grad` is kept only for leaf tensors. y is an intermediate result, so its gradient is used during the backward pass and then discarded. Call `y.retain_grad()` before backward to keep it."
+    },
+    {
+      "id": "ai-p0-pt-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is `x.grad[2]` after this runs?\n\n```python\nx = torch.tensor([1., 2., 3.], requires_grad=True)\ny = (x * x).mean()\ny.backward()\n```",
+      "match": "number",
+      "accept": [
+        2.0
+      ],
+      "tol": 1e-06,
+      "explain": "y = (x₀² + x₁² + x₂²) / 3, so ∂y/∂x₂ = 2 · 3 / 3 = 2. Forgetting the 1/3 from the mean gives 6."
+    },
+    {
+      "id": "ai-p0-pt-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many learnable scalars does `torch.nn.Linear(10, 5)` have?",
+      "match": "number",
+      "accept": [
+        55
+      ],
+      "tol": 0,
+      "explain": "A (5, 10) weight plus a bias of 5: 50 + 5 = 55. The weight is stored as (out_features, in_features)."
+    },
+    {
+      "id": "ai-p0-pt-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass Net(torch.nn.Module):\n    def __init__(self):\n        super().__init__()\n        self.layers = [torch.nn.Linear(2, 2), torch.nn.Linear(2, 2)]\n\nprint(len(list(Net().parameters())))\n```",
+      "options": [
+        "4",
+        "2",
+        "8",
+        "0"
+      ],
+      "answer": 3,
+      "explain": "`nn.Module` registers submodules when they are assigned as attributes. A plain Python list is not a module, so the layers inside it are invisible: the optimiser gets no parameters, and `.to(device)` and `state_dict()` skip them. `nn.ModuleList` fixes it and gives 4 tensors (two weights, two biases)."
+    },
+    {
+      "id": "ai-p0-pt-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the difference between `model.eval()` and `torch.no_grad()`?",
+      "options": [
+        "`eval()` switches layers such as dropout and batch norm to inference behaviour; `no_grad()` stops autograd from recording a graph. Neither does the other's job",
+        "`eval()` disables gradient tracking; `no_grad()` switches dropout and batch norm to inference behaviour",
+        "They are equivalent; `eval()` is the module-level spelling",
+        "`eval()` freezes the parameters so the optimiser cannot change them; `no_grad()` only saves memory"
+      ],
+      "answer": 0,
+      "explain": "They are independent switches. Evaluation normally wants both: `eval()` for correct outputs and `no_grad()` to save memory and time. Calling only `no_grad()` leaves dropout active."
+    },
+    {
+      "id": "ai-p0-pt-14",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the dtype of `torch.tensor([1.0, 2.0])`, and of `np.array([1.0, 2.0])`?",
+      "options": [
+        "torch.float64 and float64",
+        "torch.float32 and float32",
+        "torch.float32 and float64",
+        "torch.float64 and float32"
+      ],
+      "answer": 2,
+      "explain": "PyTorch defaults to single precision for Python floats; NumPy defaults to double. This is why gradient checks build tensors with `dtype=torch.float64` explicitly: finite differences at eps = 1e-6 are meaningless in float32."
+    },
+    {
+      "id": "ai-p0-pt-15",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A dataset has 10 items. How many batches does `DataLoader(dataset, batch_size=4, drop_last=True)` yield per epoch?",
+      "match": "number",
+      "accept": [
+        2
+      ],
+      "tol": 0,
+      "explain": "10 items in batches of 4 gives 4, 4 and a short batch of 2. `drop_last=True` discards the short one, leaving 2; the default keeps it, giving 3."
+    },
+    {
+      "id": "ai-p0-pt-16",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write a scalar autograd class `Value` with attributes `data` and `grad` (initially 0.0), supporting `+` and `*` between Values and with plain numbers on either side, a `tanh()` method, and `backward()`. `backward()` sets the output's gradient to 1 and adds into `.grad` of every node in reverse topological order; calling it twice without zeroing doubles the leaf gradients. It must handle a chain 5 000 additions deep, so do not recurse.",
+      "starter": "class Value:\n    def __init__(self, data, _children=()):\n        self.data = data\n        self.grad = 0.0\n\n    def backward(self):\n        pass\n",
+      "solution": "import math\n\nclass Value:\n    def __init__(self, data, _children=()):\n        self.data = data\n        self.grad = 0.0\n        self._prev = _children\n        self._backward = lambda: None\n\n    def __add__(self, other):\n        other = other if isinstance(other, Value) else Value(other)\n        out = Value(self.data + other.data, (self, other))\n        def _backward():\n            self.grad += out.grad\n            other.grad += out.grad\n        out._backward = _backward\n        return out\n\n    def __mul__(self, other):\n        other = other if isinstance(other, Value) else Value(other)\n        out = Value(self.data * other.data, (self, other))\n        def _backward():\n            self.grad += other.data * out.grad\n            other.grad += self.data * out.grad\n        out._backward = _backward\n        return out\n\n    __radd__ = __add__\n    __rmul__ = __mul__\n\n    def tanh(self):\n        t = math.tanh(self.data)\n        out = Value(t, (self,))\n        def _backward():\n            self.grad += (1 - t * t) * out.grad\n        out._backward = _backward\n        return out\n\n    def backward(self):\n        topo, seen = [], set()\n        stack = [(self, False)]\n        while stack:\n            node, done = stack.pop()\n            if done:\n                topo.append(node)\n            elif id(node) not in seen:\n                seen.add(id(node))\n                stack.append((node, True))\n                for child in node._prev:\n                    if id(child) not in seen:\n                        stack.append((child, False))\n        for node in topo:\n            if node is not self and node._prev:\n                node.grad = 0.0\n        self.grad = 1.0\n        for node in reversed(topo):\n            node._backward()\n",
+      "setup": "def grads(build):\n    leaves, out = build()\n    out.backward()\n    return [out.data] + [v.grad for v in leaves]\n\ndef t_basic():\n    a, b = Value(2.0), Value(-3.0)\n    return (a, b), a * b + a\n\ndef t_tanh():\n    a, b = Value(0.5), Value(1.5)\n    return (a, b), (a * b + b).tanh()\n\ndef t_reuse():\n    a, b = Value(3.0), Value(-2.0)\n    return (a, b), (a * b + b) * a + a * a + (a + a)\n\ndef t_numbers():\n    a = Value(4.0)\n    return (a,), 2 * a + 1 + a * 3 + (5 + a)\n\ndef t_neuron():\n    w1, w2, x1, x2, bias = Value(-3.0), Value(1.0), Value(2.0), Value(0.0), Value(6.8813735870195432)\n    return (w1, w2, x1, x2, bias), (x1 * w1 + x2 * w2 + bias).tanh()\n\ndef t_twice():\n    a = Value(3.0)\n    out = a * a\n    out.backward()\n    out.backward()\n    return a.grad\n\ndef t_deep():\n    a = Value(1.0)\n    out = a\n    for _ in range(5000):\n        out = out + a\n    out.backward()\n    return [out.data, a.grad]\n",
+      "tests": [
+        {
+          "expr": "grads(t_basic)",
+          "expected": [
+            -4.0,
+            -2.0,
+            2.0
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "grads(t_tanh)",
+          "expected": [
+            0.9780261147388136,
+            0.06519737833335137,
+            0.06519737833335137
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "grads(t_reuse)",
+          "expected": [
+            -9.0,
+            -6.0,
+            12.0
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "grads(t_numbers)",
+          "expected": [
+            30.0,
+            6.0
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "grads(t_neuron)",
+          "expected": [
+            0.7071067811865476,
+            0.9999999999999998,
+            0.0,
+            -1.4999999999999996,
+            0.4999999999999999,
+            0.4999999999999999
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "t_twice()",
+          "expected": 12.0,
+          "tol": 1e-09
+        },
+        {
+          "expr": "t_deep()",
+          "expected": [
+            5001.0,
+            5001.0
+          ],
+          "tol": 1e-09
+        }
+      ],
+      "time_limit_s": 10,
+      "explain": "Each operation records its inputs and a closure that applies the local chain rule with `+=`, so a value used twice receives both contributions. `backward()` builds a topological order with an explicit stack (recursion would exceed Python's limit on a deep chain), seeds the output with 1 and runs the closures in reverse. Intermediate gradients are reset at the start of each backward so only leaves accumulate across calls, as in PyTorch with `retain_graph=True`."
+    },
+    {
+      "id": "ai-p0-pt-17",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "A computation graph is given as a dict mapping each node name to the list of its input node names (leaves map to `[]`). Write `backward_order(graph, root)` returning the nodes reachable from `root` in an order valid for backprop: `root` first, and every node only after all nodes that consume it. Do not recurse.",
+      "starter": "def backward_order(graph, root):\n    pass\n",
+      "solution": "def backward_order(graph, root):\n    topo, seen = [], set()\n    stack = [(root, False)]\n    while stack:\n        node, done = stack.pop()\n        if done:\n            topo.append(node)\n        elif node not in seen:\n            seen.add(node)\n            stack.append((node, True))\n            for child in graph[node]:\n                if child not in seen:\n                    stack.append((child, False))\n    return topo[::-1]\n",
+      "setup": "DEEP = {0: []}\nfor _i in range(1, 5001):\n    DEEP[_i] = [_i - 1]\n\ndef valid(graph, root):\n    order = backward_order(graph, root)\n    reach, todo = set(), [root]\n    while todo:\n        n = todo.pop()\n        if n not in reach:\n            reach.add(n)\n            todo.extend(graph[n])\n    if len(order) != len(reach) or set(order) != reach or order[0] != root:\n        return False\n    pos = {n: i for i, n in enumerate(order)}\n    return all(pos[n] < pos[c] for n in order for c in graph[n])\n",
+      "tests": [
+        {
+          "expr": "valid({'L': ['c'], 'c': ['a', 'b'], 'a': [], 'b': []}, 'L')",
+          "expected": true
+        },
+        {
+          "expr": "valid({'L': ['d', 'e'], 'd': ['a', 'b'], 'e': ['b', 'd'], 'a': [], 'b': []}, 'L')",
+          "expected": true
+        },
+        {
+          "expr": "backward_order({'x': []}, 'x')",
+          "expected": [
+            "x"
+          ]
+        },
+        {
+          "expr": "backward_order({'L': ['c'], 'c': ['b'], 'b': ['a'], 'a': [], 'unused': ['a']}, 'L')",
+          "expected": [
+            "L",
+            "c",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "expr": "valid({'L': ['a', 'a'], 'a': ['b'], 'b': []}, 'L')",
+          "expected": true
+        },
+        {
+          "expr": "valid(DEEP, 5000)",
+          "expected": true
+        },
+        {
+          "expr": "valid({'L': ['p', 'q'], 'p': ['s'], 'q': ['s'], 's': ['t'], 't': []}, 'L')",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 10,
+      "explain": "A node may be processed only after every consumer has added to its gradient, which is a reverse topological order of the input → output graph. A depth-first post-order lists inputs before consumers; reversing it gives the backprop order. A plain breadth-first walk from the root gets the diamond case wrong, visiting a shared node before its second consumer."
+    },
+    {
+      "id": "ai-p0-pt-18",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain what `loss.backward()` does to the computation graph and to `.grad`, why gradients accumulate, why a training loop must call `zero_grad`, and why an in-place operation can make `backward()` fail.",
+      "model_answer": "During the forward pass every operation on tensors that require grad records a node (its `grad_fn`) holding references to its inputs and whatever values its derivative needs. `loss.backward()` seeds d loss / d loss = 1 and walks this graph in reverse topological order, calling each node's backward function to compute vector–Jacobian products and passing them to its inputs. When a gradient reaches a leaf tensor with `requires_grad=True`, it is added to that tensor's `.grad`; intermediate gradients are not kept. Then the saved buffers are freed unless `retain_graph=True`. Accumulation with += is deliberate: a tensor used in several places must receive the sum of all contributions, and it also lets gradients from several losses or micro-batches be summed. The side effect is that `.grad` still holds the previous step's gradient at the next step, so without `zero_grad` each update uses the sum of all gradients so far, which behaves like a growing step size and usually diverges. In-place operations are a problem because backward functions use saved forward values: if a saved tensor is overwritten in place, the derivative would be computed from the wrong value. PyTorch tracks a version counter on each tensor and raises a RuntimeError when a saved tensor's version has changed. Separately, an in-place change to a leaf that requires grad is refused outright, which is why parameter updates are wrapped in `torch.no_grad()`.",
+      "rubric": [
+        "The forward pass builds a graph of grad_fn nodes that save the values their derivatives need",
+        "backward() seeds 1 at the scalar loss and propagates vector–Jacobian products in reverse topological order",
+        "Gradients are added into .grad of leaf tensors; intermediates are not kept and the graph's buffers are freed",
+        "Accumulation is needed so a tensor used several times gets the sum of its contributions",
+        "Without zero_grad the next step uses stale gradients summed with new ones",
+        "In-place edits can overwrite a saved forward value; the version counter detects this and backward raises"
+      ],
+      "explain": "Autograd is a tape: recorded on the way forward, replayed backwards once, adding into leaf `.grad`. Anything that changes what the tape saved, or forgets to clear what the last replay left behind, breaks the result."
+    }
+  ]
+}

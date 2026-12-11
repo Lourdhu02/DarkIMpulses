@@ -1,0 +1,387 @@
+{
+  "track": "networking",
+  "phase": "Phase 5 · Network layer",
+  "order": 8,
+  "title": "IPv4 addressing, CIDR and subnet arithmetic",
+  "est_hours": 10,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-sub-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many usable host addresses does a /26 network have?",
+      "match": "number",
+      "accept": [
+        62
+      ],
+      "tol": 0,
+      "explain": "32 − 26 = 6 host bits, so 2^6 = 64 addresses. The network and broadcast addresses cannot be given to hosts: 62."
+    },
+    {
+      "id": "net-sub-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the longest prefix (smallest subnet) that still holds 500 hosts? Give the prefix length as a number.",
+      "match": "number",
+      "accept": [
+        23
+      ],
+      "tol": 0,
+      "explain": "You need 2^h − 2 ≥ 500. h = 8 gives 254, h = 9 gives 510. Nine host bits means a /23."
+    },
+    {
+      "id": "net-sub-03",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the network address of the subnet that contains `192.168.10.77/27`?",
+      "match": "regex",
+      "accept": [
+        "192\\.168\\.10\\.64(\\s*/\\s*27)?"
+      ],
+      "explain": "A /27 has a block size of 32 in the last octet: 0, 32, 64, 96. 77 falls in the block that starts at 64, so the network is 192.168.10.64."
+    },
+    {
+      "id": "net-sub-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the broadcast address of the subnet that contains `10.20.30.40/22`?",
+      "match": "regex",
+      "accept": [
+        "10\\.20\\.31\\.255"
+      ],
+      "explain": "A /22 has a block size of 4 in the third octet: ..., 24, 28, 32. 30 is in the block 28 to 31, so the network is 10.20.28.0 and the last address is 10.20.31.255."
+    },
+    {
+      "id": "net-sub-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "How many usable host addresses are in the subnet that contains `10.20.30.40/22`?",
+      "match": "number",
+      "accept": [
+        1022
+      ],
+      "tol": 0,
+      "explain": "32 − 22 = 10 host bits: 2^10 − 2 = 1022."
+    },
+    {
+      "id": "net-sub-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Is `10.0.5.7` inside `10.0.4.0/23`?",
+      "options": [
+        "No: the third octet is 5, and the network's is 4",
+        "Yes: a /23 spans two values of the third octet, 4 and 5, so it covers 10.0.4.0 to 10.0.5.255",
+        "No: a /23 only covers 10.0.4.0 to 10.0.4.127",
+        "Yes: any address starting with 10.0 is in a /23"
+      ],
+      "answer": 1,
+      "explain": "Mask 255.255.254.0. 5 AND 254 = 4, so the address masks to 10.0.4.0, the network address. The range is 10.0.4.0 to 10.0.5.255."
+    },
+    {
+      "id": "net-sub-07",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Write the dotted-decimal subnet mask for a /20.",
+      "match": "regex",
+      "accept": [
+        "255\\.255\\.240\\.0"
+      ],
+      "explain": "20 one-bits: 8 + 8 + 4. Four bits in the third octet are 128 + 64 + 32 + 16 = 240, so 255.255.240.0."
+    },
+    {
+      "id": "net-sub-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "You split a /24 into 8 equal subnets. What is the new prefix length?",
+      "match": "number",
+      "accept": [
+        27
+      ],
+      "tol": 0,
+      "explain": "8 = 2^3, so borrow 3 bits: 24 + 3 = 27. Each /27 has 32 addresses, 30 usable."
+    },
+    {
+      "id": "net-sub-09",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "`192.168.1.0/24` is split into 4 equal subnets. Write the third one in CIDR notation.",
+      "match": "regex",
+      "accept": [
+        "192\\.168\\.1\\.128\\s*/\\s*26"
+      ],
+      "explain": "Four subnets need 2 more bits: /26, 64 addresses each. They start at .0, .64, .128 and .192, so the third is 192.168.1.128/26."
+    },
+    {
+      "id": "net-sub-10",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Summarise `10.0.0.0/24`, `10.0.1.0/24`, `10.0.2.0/24` and `10.0.3.0/24` as one route in CIDR notation.",
+      "match": "regex",
+      "accept": [
+        "10\\.0\\.0\\.0\\s*/\\s*22"
+      ],
+      "explain": "The third octets 0 to 3 differ only in their last two bits, so two bits come off the prefix: 10.0.0.0/22, covering exactly 10.0.0.0 to 10.0.3.255."
+    },
+    {
+      "id": "net-sub-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which of these addresses is in a private (RFC 1918) range?",
+      "options": [
+        "172.20.1.1",
+        "172.32.0.1",
+        "192.169.1.1",
+        "11.0.0.1"
+      ],
+      "answer": 0,
+      "explain": "The private ranges are 10.0.0.0/8, 172.16.0.0/12 (172.16.0.0 to 172.31.255.255) and 192.168.0.0/16. 172.20.1.1 is inside the /12; 172.32.0.1 is just outside it."
+    },
+    {
+      "id": "net-sub-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A point-to-point link between two routers is numbered from a /31. How many addresses can be assigned to interfaces, and why?",
+      "options": [
+        "0: the two addresses are the network and broadcast addresses",
+        "1: one address is the network address",
+        "4: a /31 has two host bits",
+        "2: with only two addresses there is nothing to reserve, so both are usable (RFC 3021)"
+      ],
+      "answer": 3,
+      "explain": "The usual rule 2^h − 2 would give zero for h = 1. RFC 3021 makes an exception for point-to-point links, where a broadcast address is pointless. A /32 is a single host route."
+    },
+    {
+      "id": "net-sub-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `subnet_info(cidr)` for an IPv4 address with prefix such as `'192.168.10.77/27'`.\nReturn `(network, last, hosts)`:\n\n- `network`: the network address as dotted text\n- `last`: the last address of the block as dotted text (the broadcast address for /30 and shorter)\n- `hosts`: the number of usable host addresses: block size minus 2 for /0 to /30, 2 for /31, 1 for /32\n\nDo the bit arithmetic yourself: the `ipaddress` module is not available. Input is always valid.",
+      "starter": "def subnet_info(cidr):\n    pass\n",
+      "solution": "def _parse(addr):\n    value = 0\n    for part in addr.split(\".\"):\n        value = value << 8 | int(part)\n    return value\n\ndef _text(value):\n    return \".\".join(str(value >> shift & 255) for shift in (24, 16, 8, 0))\n\ndef subnet_info(cidr):\n    addr, prefix = cidr.split(\"/\")\n    prefix = int(prefix)\n    mask = (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF\n    network = _parse(addr) & mask\n    last = network | (~mask & 0xFFFFFFFF)\n    size = 1 << (32 - prefix)\n    hosts = size - 2 if prefix <= 30 else size\n    return (_text(network), _text(last), hosts)\n",
+      "setup": "import sys\nsys.modules[\"ipaddress\"] = None\n",
+      "tests": [
+        {
+          "expr": "subnet_info('192.168.10.77/27')",
+          "expected": [
+            "192.168.10.64",
+            "192.168.10.95",
+            30
+          ]
+        },
+        {
+          "expr": "subnet_info('10.20.30.40/22')",
+          "expected": [
+            "10.20.28.0",
+            "10.20.31.255",
+            1022
+          ]
+        },
+        {
+          "expr": "subnet_info('10.0.5.7/23')",
+          "expected": [
+            "10.0.4.0",
+            "10.0.5.255",
+            510
+          ]
+        },
+        {
+          "expr": "subnet_info('172.16.45.200/20')",
+          "expected": [
+            "172.16.32.0",
+            "172.16.47.255",
+            4094
+          ]
+        },
+        {
+          "expr": "subnet_info('8.8.8.8/8')",
+          "expected": [
+            "8.0.0.0",
+            "8.255.255.255",
+            16777214
+          ]
+        },
+        {
+          "expr": "subnet_info('203.0.113.9/30')",
+          "expected": [
+            "203.0.113.8",
+            "203.0.113.11",
+            2
+          ]
+        },
+        {
+          "expr": "subnet_info('198.51.100.1/31')",
+          "expected": [
+            "198.51.100.0",
+            "198.51.100.1",
+            2
+          ]
+        },
+        {
+          "expr": "subnet_info('192.0.2.55/32')",
+          "expected": [
+            "192.0.2.55",
+            "192.0.2.55",
+            1
+          ]
+        },
+        {
+          "expr": "subnet_info('1.2.3.4/0')",
+          "expected": [
+            "0.0.0.0",
+            "255.255.255.255",
+            4294967294
+          ]
+        },
+        {
+          "expr": "subnet_info('255.255.255.255/1')",
+          "expected": [
+            "128.0.0.0",
+            "255.255.255.255",
+            2147483646
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Turn the address into a 32-bit integer, build the mask from the prefix, AND for the network, OR with the inverted mask for the last address. Every subnet question is these three operations."
+    },
+    {
+      "id": "net-sub-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `contains(cidr, addr)` that returns `True` if the IPv4 address `addr` is inside the subnet `cidr`, else `False`.\n`cidr` may have host bits set (`'192.168.1.77/26'` means the subnet that contains that address).\n\nDo the bit arithmetic yourself: the `ipaddress` module is not available. Input is always valid.",
+      "starter": "def contains(cidr, addr):\n    pass\n",
+      "solution": "def _parse(addr):\n    value = 0\n    for part in addr.split(\".\"):\n        value = value << 8 | int(part)\n    return value\n\ndef contains(cidr, addr):\n    base, prefix = cidr.split(\"/\")\n    prefix = int(prefix)\n    mask = (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF\n    return _parse(base) & mask == _parse(addr) & mask\n",
+      "setup": "import sys\nsys.modules[\"ipaddress\"] = None\n",
+      "tests": [
+        {
+          "expr": "contains('10.0.4.0/23', '10.0.5.7')",
+          "expected": true
+        },
+        {
+          "expr": "contains('10.0.4.0/23', '10.0.6.1')",
+          "expected": false
+        },
+        {
+          "expr": "contains('192.168.1.64/26', '192.168.1.127')",
+          "expected": true
+        },
+        {
+          "expr": "contains('192.168.1.64/26', '192.168.1.128')",
+          "expected": false
+        },
+        {
+          "expr": "contains('192.168.1.77/26', '192.168.1.100')",
+          "expected": true
+        },
+        {
+          "expr": "contains('0.0.0.0/0', '8.8.8.8')",
+          "expected": true
+        },
+        {
+          "expr": "contains('172.16.0.0/12', '172.31.255.255')",
+          "expected": true
+        },
+        {
+          "expr": "contains('172.16.0.0/12', '172.32.0.0')",
+          "expected": false
+        },
+        {
+          "expr": "contains('192.0.2.1/32', '192.0.2.1')",
+          "expected": true
+        },
+        {
+          "expr": "contains('192.0.2.1/32', '192.0.2.2')",
+          "expected": false
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Two addresses are in the same subnet when they are equal after ANDing with the mask. This is the same test a host runs to decide between 'send directly' and 'send to the gateway'."
+    },
+    {
+      "id": "net-sub-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `split(cidr, n)` that divides the IPv4 network `cidr` (no host bits set) into `n` equal subnets and returns them as a list of CIDR strings in address order.\nRaise `ValueError` if `n` is not a power of two (1, 2, 4, ...), or if the new prefix would be longer than /32.\n\nDo the bit arithmetic yourself: the `ipaddress` module is not available.",
+      "starter": "def split(cidr, n):\n    pass\n",
+      "solution": "def _parse(addr):\n    value = 0\n    for part in addr.split(\".\"):\n        value = value << 8 | int(part)\n    return value\n\ndef _text(value):\n    return \".\".join(str(value >> shift & 255) for shift in (24, 16, 8, 0))\n\ndef split(cidr, n):\n    base, prefix = cidr.split(\"/\")\n    prefix = int(prefix)\n    if n < 1 or n & (n - 1):\n        raise ValueError(\"n must be a power of two\")\n    new_prefix = prefix + n.bit_length() - 1\n    if new_prefix > 32:\n        raise ValueError(\"too many subnets for this prefix\")\n    mask = (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF\n    start = _parse(base) & mask\n    step = 1 << (32 - new_prefix)\n    return [f\"{_text(start + i * step)}/{new_prefix}\" for i in range(n)]\n",
+      "setup": "import sys\nsys.modules[\"ipaddress\"] = None\n\ndef raises(f):\n    try:\n        f()\n    except ValueError:\n        return True\n    except Exception:\n        return False\n    return False\n",
+      "tests": [
+        {
+          "expr": "split('192.168.1.0/24', 4)",
+          "expected": [
+            "192.168.1.0/26",
+            "192.168.1.64/26",
+            "192.168.1.128/26",
+            "192.168.1.192/26"
+          ]
+        },
+        {
+          "expr": "split('10.0.0.0/22', 2)",
+          "expected": [
+            "10.0.0.0/23",
+            "10.0.2.0/23"
+          ]
+        },
+        {
+          "expr": "split('10.1.2.0/30', 4)",
+          "expected": [
+            "10.1.2.0/32",
+            "10.1.2.1/32",
+            "10.1.2.2/32",
+            "10.1.2.3/32"
+          ]
+        },
+        {
+          "expr": "split('172.16.32.0/20', 8)",
+          "expected": [
+            "172.16.32.0/23",
+            "172.16.34.0/23",
+            "172.16.36.0/23",
+            "172.16.38.0/23",
+            "172.16.40.0/23",
+            "172.16.42.0/23",
+            "172.16.44.0/23",
+            "172.16.46.0/23"
+          ]
+        },
+        {
+          "expr": "split('192.0.2.8/29', 1)",
+          "expected": [
+            "192.0.2.8/29"
+          ]
+        },
+        {
+          "expr": "raises(lambda: split('192.168.1.0/24', 3))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: split('10.1.2.0/30', 8))",
+          "expected": true
+        },
+        {
+          "expr": "raises(lambda: split('10.1.2.0/24', 0))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Splitting into n = 2^k subnets adds k bits to the prefix; the subnets start at multiples of the new block size. A /30 has only 4 addresses, so it cannot be cut into 8."
+    },
+    {
+      "id": "net-sub-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Explain, step by step and without a calculator, how you find the network address, broadcast address and usable range for `192.168.10.77/27`.",
+      "model_answer": "A /27 leaves 32 − 27 = 5 host bits, so each subnet has 2^5 = 32 addresses: the block size. The mask is 255.255.255.224 (256 − 32). The interesting octet is the last one, and subnets start at multiples of 32: 0, 32, 64, 96. 77 lies between 64 and 96, so the network address is 192.168.10.64. The broadcast address is one below the next block: 96 − 1 = 95, so 192.168.10.95. Usable hosts are everything between: 192.168.10.65 to 192.168.10.94, which is 32 − 2 = 30 addresses. In binary it is the same thing: AND the address with the mask to get the network, and set all host bits to one for the broadcast.",
+      "rubric": [
+        "Host bits = 32 − prefix; block size = 2^host bits = 32 (mask 255.255.255.224)",
+        "Subnets start at multiples of the block size in the interesting octet; 77 is in the block starting at 64",
+        "Network 192.168.10.64; broadcast is the next block start minus one: 192.168.10.95",
+        "Usable range .65 to .94, 30 hosts (block size minus 2)"
+      ],
+      "explain": "The block-size method works for any prefix: find the octet where the mask is neither 255 nor 0, and count in steps of 256 minus that mask octet."
+    }
+  ]
+}

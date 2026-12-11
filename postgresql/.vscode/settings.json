@@ -1,9 +1,6 @@
 {
-    // Learning mode: no AI ghost-text completions in this folder. Type every query yourself.
     "editor.inlineSuggest.enabled": false,
     "continue.enableTabAutocomplete": false,
-
-    // SQL editing
     "[sql]": {
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
@@ -13,8 +10,6 @@
     "files.associations": {
         "*.sql": "sql"
     },
-
-    // The dataset dumps are hundreds of MB: keep VS Code from indexing or searching them.
     "files.watcherExclude": {
         "**/database/**": true
     },

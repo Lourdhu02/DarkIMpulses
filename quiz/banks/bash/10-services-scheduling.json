@@ -1,0 +1,235 @@
+{
+  "track": "bash",
+  "phase": "Week 5 · SSH and services",
+  "order": 10,
+  "title": "Services & scheduling",
+  "est_hours": 3,
+  "plan_ref": "bash/10-services-scheduling.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-10-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "You ran `sudo systemctl enable api` on a stopped service. What is its state now?",
+      "options": [
+        "Running, and it will start at boot",
+        "Running, but only until reboot",
+        "Still stopped, but it will start at boot",
+        "Still stopped; enable only works after start"
+      ],
+      "answer": 2,
+      "explain": "enable/disable decide boot behaviour, start/stop act now. `enable --now` does both."
+    },
+    {
+      "id": "bash-10-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "When does this crontab line run?\n\n```text\n0 9 * * 1-5  /home/ubuntu/report.sh\n```",
+      "options": [
+        "At 09:00, Monday to Friday",
+        "Every 9 minutes on weekdays",
+        "At 09:00 on days 1 to 5 of each month",
+        "At 00:09, Monday to Friday"
+      ],
+      "answer": 0,
+      "explain": "Fields are minute, hour, day of month, month, day of week. Day of week 1-5 is Monday to Friday."
+    },
+    {
+      "id": "bash-10-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You edited `/etc/systemd/system/api.service` and ran `sudo systemctl restart api`, but the old settings are still used. What did you forget?",
+      "options": [
+        "`sudo systemctl enable api`",
+        "`sudo systemctl daemon-reload`",
+        "`sudo systemctl reset-failed api`",
+        "Rebooting the machine"
+      ],
+      "answer": 1,
+      "explain": "systemd keeps unit files in memory. `daemon-reload` re-reads them; `status` warns when the file changed on disk."
+    },
+    {
+      "id": "bash-10-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A unit has `ExecStart=python train.py > ~/train.log`. Why does it not work as intended?",
+      "options": [
+        "`ExecStart` is not a shell: no redirection, no `~`, and no login `PATH`; use absolute paths and let the journal take the output",
+        "systemd only runs binaries, never Python",
+        "The redirection works, but only as root",
+        "`ExecStart` needs quotes around the whole command"
+      ],
+      "answer": 0,
+      "explain": "systemd splits the line itself. Use `/srv/api/.venv/bin/python ...`, or `/bin/bash -c '...'` when you truly need a shell."
+    },
+    {
+      "id": "bash-10-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A Python service runs fine, but `journalctl -u api` shows its prints minutes late or not at all. What is the fix?",
+      "options": [
+        "Add `Restart=always`",
+        "Run `journalctl --vacuum-size`",
+        "Set `Environment=PYTHONUNBUFFERED=1` or run `python -u`",
+        "Switch `Type=simple` to `Type=oneshot`"
+      ],
+      "answer": 2,
+      "explain": "Python buffers stdout when it is not a terminal. Unbuffered output reaches the journal at once."
+    },
+    {
+      "id": "bash-10-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A script works from your terminal but fails under cron with `python: command not found`. Why?",
+      "options": [
+        "cron runs jobs as root",
+        "cron runs with a minimal environment: a short `PATH`, no venv, no `.bashrc`",
+        "cron cannot run Python",
+        "The crontab needs `daemon-reload`"
+      ],
+      "answer": 1,
+      "explain": "Use absolute paths, such as the venv's `python`, or set `PATH=...` at the top of the crontab."
+    },
+    {
+      "id": "bash-10-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A nightly `backup.timer` with `OnCalendar=*-*-* 02:30` and `Persistent=true` exists next to `backup.service`. Which is right?",
+      "options": [
+        "Enable `backup.service`; the timer starts on its own",
+        "Enable both; otherwise the service never runs",
+        "Enable `backup.timer`; if the machine was off at 02:30, the job runs at the next boot",
+        "Enable `backup.timer`; missed runs are skipped"
+      ],
+      "answer": 2,
+      "explain": "You enable the timer, not the service. `Persistent=true` catches up a run missed while the machine was off."
+    },
+    {
+      "id": "bash-10-08",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Your crontab line `0 1 * * * tar czf /backup/data-$(date +%F).tgz /data` never produces a file. What is the bug?",
+      "options": [
+        "`$(...)` is not allowed in cron",
+        "`%` means newline in crontab lines; it must be written `\\%`",
+        "Hour 1 means 01:00 only on Sundays",
+        "tar needs `-v` under cron"
+      ],
+      "answer": 1,
+      "explain": "cron cuts the command at the first unescaped `%`. Write `date +\\%F`."
+    },
+    {
+      "id": "bash-10-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the single command that both enables `api` at boot and starts it now.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?systemctl\\s+enable\\s+--now\\s+api(\\.service)?",
+        "(sudo\\s+)?systemctl\\s+--now\\s+enable\\s+api(\\.service)?",
+        "(sudo\\s+)?systemctl\\s+enable\\s+api(\\.service)?\\s+--now"
+      ],
+      "explain": "`sudo systemctl enable --now api`. `disable --now` is the reverse."
+    },
+    {
+      "id": "bash-10-10",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the `journalctl` command that follows the logs of the unit `api` live.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?journalctl\\s+-u\\s*api(\\.service)?\\s+-f",
+        "(sudo\\s+)?journalctl\\s+-f\\s+-u\\s*api(\\.service)?",
+        "(sudo\\s+)?journalctl\\s+-fu\\s*api(\\.service)?",
+        "(sudo\\s+)?journalctl\\s+(--unit[= ]api(\\.service)?\\s+--follow|--follow\\s+--unit[= ]api(\\.service)?)"
+      ],
+      "explain": "`journalctl -u api -f`. `-n 50 --no-pager` prints the last lines and exits instead."
+    },
+    {
+      "id": "bash-10-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the crontab time fields (five fields, no command) for \"every 15 minutes\".",
+      "match": "regex",
+      "accept": [
+        "\\*/15\\s+\\*\\s+\\*\\s+\\*\\s+\\*",
+        "0,15,30,45\\s+\\*\\s+\\*\\s+\\*\\s+\\*"
+      ],
+      "explain": "`*/15 * * * *`: every minute divisible by 15, every hour, every day."
+    },
+    {
+      "id": "bash-10-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that shows journal entries of priority error and worse since the current boot.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?journalctl\\s+(-p\\s*err\\s+-b|-b\\s+-p\\s*err)(\\s+--no-pager)?",
+        "(sudo\\s+)?journalctl\\s+(-p\\s*3\\s+-b|-b\\s+-p\\s*3)(\\s+--no-pager)?",
+        "(sudo\\s+)?journalctl\\s+-bp\\s*(err|3)(\\s+--no-pager)?"
+      ],
+      "explain": "`journalctl -p err -b`. `-p` filters by priority, `-b` limits to this boot."
+    },
+    {
+      "id": "bash-10-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `systemd-analyze calendar '*:0/15'` print as the normalized form?",
+      "options": [
+        "`*-*-* 00:15:00`",
+        "`*-*-* *:00/15:00`",
+        "`*/15 * * * *`",
+        "`daily`"
+      ],
+      "answer": 1,
+      "explain": "The expression means every 15 minutes from minute 0 of every hour. `systemd-analyze calendar` also shows the next run, so check expressions before writing a timer."
+    },
+    {
+      "id": "bash-10-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You started TensorBoard as a user service with `systemctl --user enable --now tb`. It stops when you log out. Why?",
+      "options": [
+        "User services cannot use `Restart=on-failure`",
+        "`WantedBy=default.target` is wrong for user units",
+        "User services stop when your last session ends unless linger is on: `sudo loginctl enable-linger $USER`",
+        "The unit needs `sudo systemctl daemon-reload`"
+      ],
+      "answer": 2,
+      "explain": "Linger keeps your user manager running after logout and starts it at boot."
+    },
+    {
+      "id": "bash-10-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Compare running a nightly job with cron versus a systemd timer. When would you pick each?",
+      "model_answer": "cron is one line per job in `crontab -e`, simple and everywhere. It runs with a minimal environment, `%` must be escaped, and output must be redirected yourself or it is lost. A missed run while the machine is off is skipped. A systemd timer is a `.timer` unit that triggers a `.service`: output goes to the journal, `systemctl list-timers` shows the last and next runs, `Persistent=true` catches up missed runs, `RandomizedDelaySec` spreads load, `OnCalendar` takes a time zone and `systemd-analyze calendar` checks it. Pick cron for a quick personal one-liner; pick a timer for anything you need to monitor, log or rely on after downtime.",
+      "rubric": [
+        "cron: one line per job, minimal environment, `%` must be escaped",
+        "cron: you redirect output yourself; missed runs are skipped",
+        "Timer: a `.timer` unit triggers a `.service`, and you enable the timer",
+        "Timer: logs in the journal and `list-timers` shows next and last run",
+        "Timer: `Persistent=true` catches up after downtime"
+      ],
+      "explain": "cron is simple; timers are observable and catch up."
+    },
+    {
+      "id": "bash-10-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "An inference API service keeps crashing and restarting. Describe how you investigate it with systemctl and journalctl, and why `Restart=on-failure` is preferred over `Restart=always`.",
+      "model_answer": "Check `systemctl status api` for state, exit code and last lines. Follow the log with `journalctl -u api -f`, or search past runs with `journalctl -u api --since \"1 hour ago\"` and `-g Traceback`. `systemctl show api -p NRestarts -p ActiveState -p Result` counts automatic restarts. Fix the cause, run `daemon-reload` if the unit changed, and `reset-failed` if systemd hit the start limit. `Restart=always` also restarts after a clean exit and hides crash loops; `on-failure` restarts only after a failure, so problems stay visible.",
+      "rubric": [
+        "`systemctl status` for state and exit code",
+        "`journalctl -u api` with `-f`, `--since` or `-g` to read the error",
+        "`systemctl show -p NRestarts` to count restarts",
+        "`reset-failed` after the start limit is hit, `daemon-reload` after editing",
+        "`Restart=always` hides crash loops; `on-failure` keeps them visible"
+      ],
+      "explain": "Read the journal, count restarts, fix the cause, then clear the failed state."
+    }
+  ]
+}

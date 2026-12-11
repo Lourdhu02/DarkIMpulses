@@ -1,0 +1,286 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 4: Internals and performance",
+  "order": 13,
+  "title": "Partitioning, performance and operations",
+  "est_hours": 3,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-ops-01",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`measurements` is range-partitioned by `logdate` into monthly partitions. Which query benefits from partition pruning?",
+      "options": [
+        "`WHERE logdate >= '2026-11-01' AND logdate < '2026-12-01'`",
+        "`WHERE sensor_id = 42`",
+        "`WHERE extract(month FROM logdate) = 11`",
+        "`ORDER BY logdate`"
+      ],
+      "answer": 0,
+      "explain": "Pruning needs a condition on the partition key that the planner can compare with partition bounds. Wrapping the key in a function hides it."
+    },
+    {
+      "id": "pg-ops-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why must a primary key on a partitioned table include the partition key column?",
+      "options": [
+        "Uniqueness is enforced by an index on each partition, so it can only be guaranteed across partitions if the partition key is part of the key",
+        "It is a naming convention",
+        "Partitions cannot have indexes otherwise",
+        "The planner needs it for statistics"
+      ],
+      "answer": 0,
+      "explain": "Each partition has its own index; with the partition key included, two equal keys can never land in different partitions."
+    },
+    {
+      "id": "pg-ops-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You keep 12 months of logs. What is the cheapest way to remove the oldest month from a table partitioned by month?",
+      "options": [
+        "Detach or drop that month's partition",
+        "`DELETE FROM logs WHERE logdate < ...` followed by `VACUUM`",
+        "`TRUNCATE logs`",
+        "`VACUUM FULL logs`"
+      ],
+      "answer": 0,
+      "explain": "Dropping a partition is a metadata operation: no dead tuples, no vacuum work, no bloat. That is one of the main reasons to partition by time."
+    },
+    {
+      "id": "pg-ops-04",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What happens to a row inserted into a range-partitioned table when no partition covers its key and there is no default partition?",
+      "options": [
+        "The insert fails with an error",
+        "It goes into the first partition",
+        "It is silently dropped",
+        "PostgreSQL creates a new partition automatically"
+      ],
+      "answer": 0,
+      "explain": "Create partitions ahead of time, or add a `DEFAULT` partition to catch stragglers."
+    },
+    {
+      "id": "pg-ops-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How do you find the queries that consume the most total database time across all calls?",
+      "options": [
+        "Enable the `pg_stat_statements` extension (it must be in `shared_preload_libraries`) and sort by total execution time",
+        "Run `EXPLAIN` on every query",
+        "Read `pg_stat_user_tables`",
+        "Set `log_statement = 'all'` and count lines"
+      ],
+      "answer": 0,
+      "explain": "A query that takes 5 ms but runs a million times can matter more than one 10-second report. `pg_stat_statements` aggregates by normalised query text."
+    },
+    {
+      "id": "pg-ops-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why do busy applications put a pooler such as PgBouncer in front of PostgreSQL?",
+      "options": [
+        "Each connection is a separate server process with its own memory, so thousands of mostly idle connections waste resources; a pooler shares a few server connections",
+        "PostgreSQL cannot accept more than 100 connections",
+        "Poolers cache query results",
+        "Poolers make transactions serializable"
+      ],
+      "answer": 0,
+      "explain": "Connection setup is also slow. In transaction pooling mode, session state such as `SET` or session-level prepared statements needs care."
+    },
+    {
+      "id": "pg-ops-07",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A page loads 50 orders and then runs one query per order to fetch its customer. What is this pattern called, and the fix?",
+      "options": [
+        "The N+1 query problem; fetch all customers in one query with a join or `WHERE id = ANY(...)`",
+        "A deadlock; add locks",
+        "A phantom read; use Serializable",
+        "Bloat; run vacuum"
+      ],
+      "answer": 0,
+      "explain": "Round trips dominate when each query is tiny. Batch the lookups."
+    },
+    {
+      "id": "pg-ops-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does `ORDER BY created_at DESC LIMIT 20 OFFSET 100000` get slower as users page deeper?",
+      "options": [
+        "The database must produce and throw away the first 100 000 rows before returning 20",
+        "OFFSET disables indexes",
+        "LIMIT is applied before ORDER BY",
+        "OFFSET forces a sequential scan of the whole table every time"
+      ],
+      "answer": 0,
+      "explain": "Keyset pagination (`WHERE (created_at, id) < (last_seen_created_at, last_seen_id)`) jumps straight to the next page through the index and stays fast. It also does not skip or repeat rows when new rows are inserted."
+    },
+    {
+      "id": "pg-ops-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why is `SELECT count(*) FROM big_table` slow in PostgreSQL, and what is a cheap alternative when an estimate is enough?",
+      "options": [
+        "MVCC means visibility must be checked row by row, so there is no stored exact count; `reltuples` in `pg_class` gives the planner's estimate",
+        "count is not indexed; add an index on `*`",
+        "The table is locked during counting",
+        "count reads the WAL"
+      ],
+      "answer": 0,
+      "explain": "Different transactions may see different counts, so it cannot be cached. Index-only scans can speed it up on well-vacuumed tables."
+    },
+    {
+      "id": "pg-ops-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A session shows `state = 'idle in transaction'` for an hour in `pg_stat_activity`. Why is that harmful?",
+      "options": [
+        "It can hold locks and keeps an old snapshot that stops vacuum from cleaning dead rows",
+        "It uses 100% CPU",
+        "It blocks all new connections",
+        "It is harmless"
+      ],
+      "answer": 0,
+      "explain": "Set `idle_in_transaction_session_timeout` and fix the application path that left the transaction open."
+    },
+    {
+      "id": "pg-ops-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the difference between `pg_cancel_backend(pid)` and `pg_terminate_backend(pid)`?",
+      "options": [
+        "Cancel stops the backend's current query and keeps the connection; terminate ends the whole session",
+        "They are the same",
+        "Cancel also rolls back committed data",
+        "Terminate only works on idle sessions"
+      ],
+      "answer": 0,
+      "explain": "Try cancel first. Terminating a session rolls back its open transaction."
+    },
+    {
+      "id": "pg-ops-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which setting protects the database from a single runaway query in a web application?",
+      "options": [
+        "`statement_timeout`, set for the application's role",
+        "`work_mem = 0`",
+        "`max_connections = 1`",
+        "`fsync = off`"
+      ],
+      "answer": 0,
+      "explain": "Queries running longer than the limit are cancelled. Set it per role or per session so maintenance jobs can have a different limit."
+    },
+    {
+      "id": "pg-ops-13",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which system view lists current sessions with their state, current query and transaction start time? Give its name.",
+      "match": "exact",
+      "accept": [
+        "pg_stat_activity"
+      ],
+      "explain": "Filter on `state`, `xact_start`, `wait_event_type` to find long transactions and blocked sessions; `pg_blocking_pids(pid)` shows who blocks whom."
+    },
+    {
+      "id": "pg-ops-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which `postgresql.conf` setting must include `pg_stat_statements` before the extension can collect data? Give the parameter name.",
+      "match": "exact",
+      "accept": [
+        "shared_preload_libraries"
+      ],
+      "explain": "The module must be loaded at server start (restart required), then `CREATE EXTENSION pg_stat_statements` in the database."
+    },
+    {
+      "id": "pg-ops-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Keyset pagination: posts are shown newest first, ordered by `created_at DESC, id DESC`. The last post on the current page had `created_at = 50` and `id = 7`. Return the `id` and `title` of the **next 3** posts. Do not use `OFFSET`.\n\n```sql\nCREATE TABLE posts (id int PRIMARY KEY, created_at int, title text);\nINSERT INTO posts VALUES\n  (1, 10, 'a'), (2, 20, 'b'), (3, 50, 'c'), (7, 50, 'd'), (9, 50, 'e'), (4, 40, 'f'), (5, 60, 'g'), (6, 45, 'h');\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT id, title FROM posts\n        WHERE (created_at, id) < (50, 7)\n        ORDER BY created_at DESC, id DESC\n        LIMIT 3\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE posts (id int PRIMARY KEY, created_at int, title text);\\nINSERT INTO posts VALUES\\n  (1, 10, 'a'), (2, 20, 'b'), (3, 50, 'c'), (7, 50, 'd'), (9, 50, 'e'), (4, 40, 'f'), (5, 60, 'g'), (6, 45, 'h');\\n\", 'end': \"CREATE TABLE posts (id int PRIMARY KEY, created_at int, title text);\\nINSERT INTO posts VALUES (7, 50, 'x'), (8, 51, 'y');\\n\", 'ties': \"CREATE TABLE posts (id int PRIMARY KEY, created_at int, title text);\\nINSERT INTO posts VALUES (1, 50, 'p'), (2, 50, 'q'), (3, 50, 'r'), (4, 50, 's'), (6, 50, 't'), (8, 50, 'u');\\n\", 'older': \"CREATE TABLE posts (id int PRIMARY KEY, created_at int, title text);\\nINSERT INTO posts VALUES (10, 49, 'm'), (11, 48, 'n'), (12, 47, 'o'), (13, 46, 'p'), (14, 60, 'z');\\n\"}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              3,
+              "c"
+            ],
+            [
+              6,
+              "h"
+            ],
+            [
+              4,
+              "f"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'end')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'ties')",
+          "expected": [
+            [
+              6,
+              "t"
+            ],
+            [
+              4,
+              "s"
+            ],
+            [
+              3,
+              "r"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'older')",
+          "expected": [
+            [
+              10,
+              "m"
+            ],
+            [
+              11,
+              "n"
+            ],
+            [
+              12,
+              "o"
+            ]
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The row-value comparison `(created_at, id) < (50, 7)` means \"older, or same time with a smaller id\", which matches the sort exactly, including ties on `created_at`. An index on `(created_at, id)` serves it directly."
+    },
+    {
+      "id": "pg-ops-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Users report that the 500th page of a list is very slow while the first page is fast. Explain why and how you would redesign the pagination.",
+      "model_answer": "With `ORDER BY ... LIMIT 20 OFFSET 9980`, the database has to find and discard the first 9 980 rows in order before returning 20, so the work grows with the page number; an index on the sort key avoids the sort but still walks all skipped entries, and each heap fetch costs. Results also shift when rows are inserted or deleted between requests, so users see duplicates or miss rows. Keyset (seek) pagination remembers the sort key of the last row shown and asks for rows after it: `WHERE (created_at, id) < ($last_created_at, $last_id) ORDER BY created_at DESC, id DESC LIMIT 20`, backed by an index on `(created_at, id)`. Every page then costs the same: an index descent plus 20 entries. The unique tie-breaker `id` makes the order total. The trade-off is no random jumps to page N; the API returns a cursor instead of page numbers.",
+      "rubric": [
+        "OFFSET reads and discards all skipped rows, so cost grows with depth",
+        "OFFSET pages shift when data changes",
+        "Keyset uses the last seen sort key with a `WHERE` condition",
+        "A unique tie-breaker and a matching composite index",
+        "Trade-off: no jumping to arbitrary page numbers; use a cursor"
+      ],
+      "explain": "Seek, don't skip."
+    }
+  ]
+}

@@ -174,6 +174,29 @@ Done when: you can take a slow query, find the cause in the plan, and fix it. Yo
 
 ---
 
+## How to practise
+
+| File | What it is for |
+|---|---|
+| [DRILLS.md](DRILLS.md) | 60 drills on your three databases, S01 to S60, in phase order. Hint and solution are folded away |
+| [INTERNALS.md](INTERNALS.md) | Study guide for phase 4, with experiments to run on `demo_large` |
+| [review.csv](review.csv) | The spaced-repetition queue: one line per drill you have solved |
+| [notes.md](notes.md) | Mistakes log, drill mismatches, plans worth remembering |
+| `..\quiz\banks\postgresql\` | One quiz per topic. A topic is done when its quiz is passed |
+
+- Before the first drill run `\dt public.*` in `pagila` and `\dt bookings.*` in `demo_medium`,
+  and compare with the table list at the top of `DRILLS.md`.
+- The drill solutions were never executed. If one is wrong, write it in `notes.md` and fix it.
+- Work the drills of the current phase in order, next to the external problem sources.
+- After solving a drill, add it to `review.csv` and re-solve it from a blank file after
+  1, 3, 7, 14, 30 and 60 days. A failed review goes back to 1 day.
+- If you opened the solution, set `assisted` to `yes` and write the query again the next day.
+
+```text
+id,name,phase,first_solved,last_review,next_review,step,assisted
+S01,top-ten-customers,1,2026-12-11,2026-12-11,2026-12-12,1,no
+```
+
 ## Progress checklist
 
 - [ ] Step 0: 3 databases loaded
@@ -182,3 +205,13 @@ Done when: you can take a slow query, find the cause in the plan, and fix it. Yo
 - [ ] Phase 3 done (Advanced SQL 50 + hard problems)
 - [ ] Phase 4 done
 - [ ] 5 mock interviews done
+
+Drills and quizzes:
+
+- [ ] Drills S01–S12 (phase 1)
+- [ ] Drills S13–S24 (phase 2)
+- [ ] Drills S25–S42 (phase 3)
+- [ ] Drills S43–S56 (phase 4) + every `INTERNALS.md` experiment
+- [ ] Drills S57–S60 (phase 5)
+- [ ] All drills past their +14 day review
+- [ ] All quizzes in `quiz\banks\postgresql\` passed

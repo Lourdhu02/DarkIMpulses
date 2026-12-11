@@ -1,0 +1,395 @@
+{
+ "track": "ai",
+ "phase": "Phase 3 · Transformers and LLMs from scratch",
+ "order": 35,
+ "title": "Sampling, decoding and the KV cache",
+ "est_hours": 7,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p3-samp-01",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Logits are [2, 1, 0]. What is the probability of the first token after temperature 0.5? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.8668133322
+   ],
+   "tol": 0.001,
+   "explain": "Divide logits by 0.5 to get [4, 2, 0]; softmax gives e^4 / (e^4 + e^2 + 1) = 0.867. At temperature 1 it is 0.665: lower temperature sharpens."
+  },
+  {
+   "id": "ai-p3-samp-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does sampling at temperature T -> 0 become?",
+   "options": [
+    "Uniform sampling",
+    "Greedy decoding (argmax)",
+    "Top-p sampling with p = 0.5",
+    "Beam search with beam 1 and length penalty"
+   ],
+   "answer": 1,
+   "explain": "Dividing logits by a vanishing T sends the largest one to infinity relative to the others, so all mass goes to the argmax. Implementations special-case T = 0 to avoid dividing by zero."
+  },
+  {
+   "id": "ai-p3-samp-03",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `top_k_filter(probs, k)`: keep every token whose probability is at least the k-th largest (ties at the boundary are kept), zero the rest, and renormalise. `k >= len(probs)` keeps everything.",
+   "starter": "def top_k_filter(probs, k):\n    pass\n",
+   "solution": "def top_k_filter(probs, k):\n    if k >= len(probs):\n        kept = list(probs)\n    else:\n        kth = sorted(probs, reverse=True)[k - 1]\n        kept = [p if p >= kth else 0.0 for p in probs]\n    s = sum(kept)\n    return [p / s for p in kept]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "top_k_filter([0.5, 0.3, 0.2], 2)",
+     "expected": [
+      0.625,
+      0.37499999999999994,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_k_filter([0.5, 0.3, 0.2], 1)",
+     "expected": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_k_filter([0.4, 0.2, 0.2, 0.2], 2)",
+     "expected": [
+      0.4,
+      0.2,
+      0.2,
+      0.2
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_k_filter([0.1, 0.6, 0.3], 5)",
+     "expected": [
+      0.1,
+      0.6,
+      0.3
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_k_filter([0.25, 0.25, 0.25, 0.25], 3)",
+     "expected": [
+      0.25,
+      0.25,
+      0.25,
+      0.25
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Comparing against the k-th largest value keeps ties, so more than k tokens can survive; the third test keeps all four. Renormalising is what makes the result a distribution to sample from."
+  },
+  {
+   "id": "ai-p3-samp-04",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `top_p_filter(probs, p)` (nucleus sampling, Holtzman et al. 2019): sort tokens by probability (ties by lower index first), keep the smallest prefix whose total probability reaches `p`, always at least one token, zero the rest and renormalise. Return the list in the original token order.",
+   "starter": "def top_p_filter(probs, p):\n    pass\n",
+   "solution": "def top_p_filter(probs, p):\n    order = sorted(range(len(probs)), key=lambda i: (-probs[i], i))\n    keep = set()\n    total = 0.0\n    for i in order:\n        keep.add(i)\n        total += probs[i]\n        if total >= p:\n            break\n    s = sum(probs[i] for i in keep)\n    return [probs[i] / s if i in keep else 0.0 for i in range(len(probs))]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "top_p_filter([0.1, 0.6, 0.3], 0.5)",
+     "expected": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_p_filter([0.1, 0.6, 0.3], 0.7)",
+     "expected": [
+      0.0,
+      0.6666666666666667,
+      0.33333333333333337
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_p_filter([0.1, 0.6, 0.3], 0.9)",
+     "expected": [
+      0.1,
+      0.6,
+      0.3
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_p_filter([0.1, 0.6, 0.3], 1.0)",
+     "expected": [
+      0.1,
+      0.6,
+      0.3
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_p_filter([0.5, 0.5], 0.01)",
+     "expected": [
+      1.0,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "top_p_filter([0.2, 0.3, 0.5], 0.8)",
+     "expected": [
+      0.0,
+      0.37499999999999994,
+      0.625
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The token that crosses the threshold is included. A very small p keeps exactly one token; p = 1 keeps everything. Answers must come back in vocabulary order, not sorted order."
+  },
+  {
+   "id": "ai-p3-samp-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Temperature is applied before top-p. Lowering the temperature from 1.0 to 0.7 with p fixed at 0.9 does what to the nucleus?",
+   "options": [
+    "Nothing; top-p is independent of temperature",
+    "Usually shrinks it, because sharper probabilities reach 0.9 with fewer tokens",
+    "Always grows it",
+    "Makes it contain exactly 70 percent of the vocabulary"
+   ],
+   "answer": 1,
+   "explain": "Top-p works on the probabilities after temperature. A sharper distribution concentrates mass, so fewer tokens are needed to reach p. This is why the processing order must match between your sampler and a reference."
+  },
+  {
+   "id": "ai-p3-samp-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Holtzman et al. 2019 (*The Curious Case of Neural Text Degeneration*) argue against maximisation-based decoding for open-ended generation. Why?",
+   "options": [
+    "Greedy and beam search are too slow",
+    "Likelihood-maximising decoding produces bland, repetitive text, while human text is not the highest-probability continuation",
+    "Beam search cannot be batched",
+    "Maximisation always yields shorter outputs than the reference"
+   ],
+   "answer": 1,
+   "explain": "They show that human text has varying, often low, per-token probability, while beam search falls into repetition loops. Truncating the unreliable tail (top-p) and sampling from the rest gives text closer to human statistics."
+  },
+  {
+   "id": "ai-p3-samp-07",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `beam_search(table, beam, steps)`. `table` maps a prefix tuple to a dict `{token: probability}` for the next token. Keep the `beam` best prefixes by summed log-probability at every step (ties: lexicographically smaller sequence first). Return the best sequence after `steps` steps as a list of tokens. The table `T` is defined for you.",
+   "starter": "def beam_search(table, beam, steps):\n    pass\n",
+   "solution": "import math\n\n\ndef beam_search(table, beam, steps):\n    beams = [((), 0.0)]\n    for _ in range(steps):\n        cand = []\n        for seq, score in beams:\n            for tok, p in table[seq].items():\n                cand.append((seq + (tok,), score + math.log(p)))\n        cand.sort(key=lambda c: (-c[1], c[0]))\n        beams = cand[:beam]\n    return list(beams[0][0])\n",
+   "setup": "T = {(): {'a': 0.6, 'b': 0.4},\n     ('a',): {'x': 0.5, 'y': 0.5},\n     ('b',): {'x': 0.9, 'y': 0.1},\n     ('a', 'x'): {'c': 0.5, 'd': 0.5}, ('a', 'y'): {'c': 0.5, 'd': 0.5},\n     ('b', 'x'): {'c': 0.95, 'd': 0.05}, ('b', 'y'): {'c': 0.5, 'd': 0.5}}\n",
+   "tests": [
+    {
+     "expr": "beam_search(T, 1, 1)",
+     "expected": [
+      "a"
+     ]
+    },
+    {
+     "expr": "beam_search(T, 1, 2)",
+     "expected": [
+      "a",
+      "x"
+     ]
+    },
+    {
+     "expr": "beam_search(T, 2, 2)",
+     "expected": [
+      "b",
+      "x"
+     ]
+    },
+    {
+     "expr": "beam_search(T, 1, 3)",
+     "expected": [
+      "a",
+      "x",
+      "c"
+     ]
+    },
+    {
+     "expr": "beam_search(T, 2, 3)",
+     "expected": [
+      "b",
+      "x",
+      "c"
+     ]
+    },
+    {
+     "expr": "beam_search(T, 4, 3)",
+     "expected": [
+      "b",
+      "x",
+      "c"
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Greedy (beam 1) picks `a` (0.6) and is stuck with 0.6 x 0.5 = 0.30 after two steps, while `b x` has 0.4 x 0.9 = 0.36. A beam of 2 keeps `b` alive and finds it. Summing log-probabilities avoids underflow on long sequences."
+  },
+  {
+   "id": "ai-p3-samp-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "KV cache for a model with 32 layers, 32 key/value heads, head width 128, stored in bf16. How many bytes does it take per token per sequence?",
+   "match": "number",
+   "accept": [
+    524288
+   ],
+   "tol": 0,
+   "explain": "2 (K and V) x 32 layers x 32 heads x 128 x 2 bytes = 524,288 bytes, 0.5 MiB per token. A 4,096-token sequence needs 2 GiB."
+  },
+  {
+   "id": "ai-p3-samp-09",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `kv_cache_bytes(layers, kv_heads, head_dim, seq_len, batch, bytes_per_el)` returning the size of a full KV cache.",
+   "starter": "def kv_cache_bytes(layers, kv_heads, head_dim, seq_len, batch, bytes_per_el):\n    pass\n",
+   "solution": "def kv_cache_bytes(layers, kv_heads, head_dim, seq_len, batch, bytes_per_el):\n    return 2 * layers * kv_heads * head_dim * seq_len * batch * bytes_per_el\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "kv_cache_bytes(32, 32, 128, 4096, 1, 2)",
+     "expected": 2147483648
+    },
+    {
+     "expr": "kv_cache_bytes(32, 8, 128, 4096, 1, 2)",
+     "expected": 536870912
+    },
+    {
+     "expr": "kv_cache_bytes(80, 8, 128, 8192, 16, 2)",
+     "expected": 42949672960
+    },
+    {
+     "expr": "kv_cache_bytes(1, 1, 1, 1, 1, 1)",
+     "expected": 2
+    },
+    {
+     "expr": "kv_cache_bytes(12, 12, 64, 0, 4, 4)",
+     "expected": 0
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The leading 2 is for keys and values. Cache size is linear in layers, key/value heads, head width, sequence length and batch, which is why grouped-query attention and quantised caches matter for serving."
+  },
+  {
+   "id": "ai-p3-samp-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Without a KV cache, generating token t recomputes the whole prefix. With a cache, what is the per-step cost of the attention scores for one new token at position t?",
+   "options": [
+    "O(1)",
+    "O(t d) for one query against t cached keys",
+    "O(t^2 d), same as recompute",
+    "O(d^2) independent of t"
+   ],
+   "answer": 1,
+   "explain": "The cache removes the recomputation of earlier keys and values, but the new query still attends to every cached position: per-step attention is linear in t, and the cache must be read from memory every step."
+  },
+  {
+   "id": "ai-p3-samp-11",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Your cached decoding matches full recompute at the first generated token but diverges from the second token on. Which bug fits best?",
+   "options": [
+    "The softmax is not numerically stable",
+    "The new token's RoPE position (or `start_pos`) is wrong, for example 0 instead of the true index",
+    "The output projection is untied",
+    "Temperature is applied twice"
+   ],
+   "answer": 1,
+   "explain": "The first generated token comes from the prefill pass, which uses correct positions. From then on every new key and query depends on the position passed in. The fix is a test against full recompute at every step."
+  },
+  {
+   "id": "ai-p3-samp-12",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Top-k with k = 1 is equivalent to which decoding rule?",
+   "options": [
+    "Uniform sampling",
+    "Greedy decoding (barring ties)",
+    "Top-p with p = 1",
+    "Beam search with beam 2"
+   ],
+   "answer": 1,
+   "explain": "Only the most likely token survives, so sampling from the filtered distribution always returns it."
+  },
+  {
+   "id": "ai-p3-samp-13",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Probabilities after filtering are [0.6, 0.3, 0.1]. In 200,000 draws, what is the standard deviation of the empirical frequency of the first token? Give 5 decimals.",
+   "match": "number",
+   "accept": [
+    0.0010954451
+   ],
+   "tol": 1e-05,
+   "explain": "A frequency from n Bernoulli draws has standard deviation sqrt(p(1-p)/n) = sqrt(0.24 / 200,000) = 0.0011. A test tolerance of 0.005 is more than four standard deviations."
+  },
+  {
+   "id": "ai-p3-samp-14",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Beam search keeps the top B partial sequences by which quantity? Answer in two words (what is summed).",
+   "match": "exact",
+   "accept": [
+    "log probabilities",
+    "log-probabilities",
+    "log probability",
+    "log-probability",
+    "log probs",
+    "log likelihood",
+    "log-likelihood"
+   ],
+   "explain": "Sequences are ranked by summed log-probability (product of probabilities). Many implementations divide by a length penalty to stop the search preferring short sequences."
+  },
+  {
+   "id": "ai-p3-samp-15",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Beam search with a large beam on a machine-translation model often prefers very short outputs. Why?",
+   "options": [
+    "Long outputs are not allowed by the tokenizer",
+    "Every extra token multiplies the probability by a number below 1, so ending early tends to have higher total probability",
+    "The end-of-sequence token always has the highest probability",
+    "Beams are sorted by length"
+   ],
+   "answer": 1,
+   "explain": "Summed log-probability is a sum of negative terms, so it decreases with length. A length penalty or normalisation counters this."
+  },
+  {
+   "id": "ai-p3-samp-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain how a KV cache works in a decoder-only transformer, what must be true for it to give exactly the same logits as full recompute, and how much memory it costs.",
+   "model_answer": "During decoding the keys and values of earlier positions do not change, because causal attention means position i never sees later tokens. A cache stores K and V for every layer and every past position. A prompt is prefilled in one forward pass, writing its K and V; then each step feeds one new token, computes its q, k, v in every layer, appends k and v to the cache, and attends the new query to all cached keys and values. For exactness: the new token's RoPE rotation must use its true absolute position; cached keys must have been rotated with theirs; the mask must let the new token see all cached positions (a top-left-aligned causal mask is wrong when query and key lengths differ); and the context limit must be enforced. Memory is 2 x layers x batch x kv_heads x seq_len x head_dim x bytes per element, so for a 7B-class model in bf16 about 0.5 MiB per token per sequence with full multi-head attention, which grouped-query attention reduces by H / H_kv.",
+   "rubric": [
+    "Keys and values of past positions are fixed under causal attention, so they can be stored",
+    "Prefill once, then one token per step, appending to the cache",
+    "Correctness conditions: true positions for RoPE, correct mask for Tq != Tk",
+    "Memory formula 2 x L x B x H_kv x T x d_head x bytes",
+    "GQA/MQA or cache quantisation as the ways to shrink it"
+   ],
+   "explain": "The cache trades memory for compute; that trade is what drives serving design."
+  }
+ ]
+}

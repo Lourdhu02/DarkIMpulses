@@ -1,0 +1,370 @@
+{
+  "track": "python",
+  "phase": "Phase 2 · Functions and objects in depth",
+  "order": 6,
+  "title": "Iterators and generators",
+  "est_hours": 3,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-gen-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\ng = (x * x for x in range(3))\nprint(sum(g), sum(g))\n```",
+      "options": [
+        "`5 0`",
+        "`5 5`",
+        "`14 0`",
+        "The second `sum` raises `StopIteration`"
+      ],
+      "answer": 0,
+      "explain": "A generator can be consumed once. The second `sum` gets an exhausted iterator, which simply yields nothing."
+    },
+    {
+      "id": "py-gen-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nnums = [1, 2, 3]\nit = iter(nums)\nprint(next(it), list(it), list(nums))\n```",
+      "options": [
+        "`1 [2, 3] [1, 2, 3]`",
+        "`1 [1, 2, 3] [1, 2, 3]`",
+        "`1 [2, 3] [2, 3]`",
+        "`1 [2, 3] []`"
+      ],
+      "answer": 0,
+      "explain": "A list is an iterable: each `iter()` gives a fresh iterator. The iterator remembers its position; the list is untouched."
+    },
+    {
+      "id": "py-gen-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nit = iter(range(6))\nprint(list(zip(it, it)))\n```",
+      "options": [
+        "`[(0, 1), (2, 3), (4, 5)]`",
+        "`[(0, 0), (1, 1), (2, 2), (3, 3), (4, 4), (5, 5)]`",
+        "`[(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]`",
+        "`[]`"
+      ],
+      "answer": 0,
+      "explain": "Both arguments are the same iterator, so `zip` pulls alternately from one stream. This is the classic pairing idiom."
+    },
+    {
+      "id": "py-gen-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef gen():\n    print(\"start\", end=\" \")\n    yield 1\n    print(\"end\", end=\" \")\n\ng = gen()\nprint(\"created\", end=\" \")\nprint(next(g), end=\" \")\nprint(list(g))\n```",
+      "options": [
+        "`created start 1 end []`",
+        "`start created 1 end []`",
+        "`created start 1 []`",
+        "`created start 1 end [1]`"
+      ],
+      "answer": 0,
+      "explain": "Calling a generator function runs none of its body. The body runs up to each `yield` on demand; `list(g)` resumes it after the `yield`, prints `end`, and gets no more values."
+    },
+    {
+      "id": "py-gen-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef inner():\n    yield 1\n    return \"done\"\n\ndef outer():\n    r = yield from inner()\n    yield r\n\nprint(list(outer()))\n```",
+      "options": [
+        "`[1, 'done']`",
+        "`[1]`",
+        "`[1, None]`",
+        "`['done']`"
+      ],
+      "answer": 0,
+      "explain": "`yield from` passes on everything the inner generator yields, and evaluates to the inner generator's `return` value."
+    },
+    {
+      "id": "py-gen-06",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\ndef avg():\n    total = n = 0\n    mean = None\n    while True:\n        x = yield mean\n        total += x\n        n += 1\n        mean = total / n\n\ng = avg()\nnext(g)\ng.send(10)\nprint(g.send(20))\n```",
+      "match": "exact",
+      "accept": [
+        "15.0"
+      ],
+      "explain": "`next(g)` primes the generator up to the first `yield`. Each `send` resumes it with the value assigned to `x`, then returns the next yielded mean: 10.0, then 15.0."
+    },
+    {
+      "id": "py-gen-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\ndef g():\n    yield 1\n    raise StopIteration\n\ntry:\n    print(list(g()))\nexcept RuntimeError:\n    print(\"RuntimeError\")\n```",
+      "options": [
+        "`RuntimeError`",
+        "`[1]`",
+        "`[]`",
+        "It ends with a `StopIteration` traceback"
+      ],
+      "answer": 0,
+      "explain": "Since PEP 479, a `StopIteration` raised inside a generator body is turned into `RuntimeError`, so it cannot silently end an outer loop. To finish a generator, use `return`."
+    },
+    {
+      "id": "py-gen-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nit = iter([1, 2, 3, 4])\nprint(3 in it, list(it))\n```",
+      "options": [
+        "`True [4]`",
+        "`True [1, 2, 3, 4]`",
+        "`True []`",
+        "`False [4]`"
+      ],
+      "answer": 0,
+      "explain": "`in` on an iterator consumes items until it finds a match, so everything up to and including `3` is gone."
+    },
+    {
+      "id": "py-gen-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef g():\n    try:\n        yield 1\n        yield 2\n    finally:\n        print(\"cleanup\", end=\" \")\n\nx = g()\nprint(next(x), end=\" \")\nx.close()\nprint(\"closed\")\n```",
+      "options": [
+        "`1 cleanup closed`",
+        "`1 closed`",
+        "`1 closed cleanup`",
+        "`1 2 cleanup closed`"
+      ],
+      "answer": 0,
+      "explain": "`close()` raises `GeneratorExit` at the paused `yield`, so the `finally` block runs at once."
+    },
+    {
+      "id": "py-gen-10",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which exception does `next(it)` raise when the iterator `it` is exhausted and no default is given? Give the class name.",
+      "match": "exact",
+      "accept": [
+        "StopIteration"
+      ],
+      "explain": "The iterator protocol signals the end with `StopIteration`. `for` loops catch it for you; `next(it, default)` returns the default instead."
+    },
+    {
+      "id": "py-gen-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass Countdown:\n    def __init__(self, n):\n        self.n = n\n    def __iter__(self):\n        return self\n    def __next__(self):\n        if self.n == 0:\n            raise StopIteration\n        self.n -= 1\n        return self.n + 1\n\nc = Countdown(3)\nprint(list(c), list(c))\n```",
+      "options": [
+        "`[3, 2, 1] []`",
+        "`[3, 2, 1] [3, 2, 1]`",
+        "`[2, 1, 0] []`",
+        "`[3, 2, 1, 0] []`"
+      ],
+      "answer": 0,
+      "explain": "`Countdown` is its own iterator, so it holds a single position and is used up after one pass. A reusable iterable returns a new iterator from `__iter__`, for example by making `__iter__` a generator."
+    },
+    {
+      "id": "py-gen-12",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a generator `chunked(iterable, n)` that yields tuples of `n` consecutive items; the last tuple may be shorter. It must work lazily on any iterable, including an infinite one. Do not use `itertools.batched`.",
+      "starter": "def chunked(iterable, n):\n    return []\n",
+      "solution": "def chunked(iterable, n):\n    buf = []\n    for x in iterable:\n        buf.append(x)\n        if len(buf) == n:\n            yield tuple(buf)\n            buf = []\n    if buf:\n        yield tuple(buf)\n",
+      "setup": "import itertools\n",
+      "tests": [
+        {
+          "expr": "list(chunked(range(5), 2))",
+          "expected": [
+            [
+              0,
+              1
+            ],
+            [
+              2,
+              3
+            ],
+            [
+              4
+            ]
+          ]
+        },
+        {
+          "expr": "list(chunked([], 3))",
+          "expected": []
+        },
+        {
+          "expr": "next(chunked(itertools.count(), 3))",
+          "expected": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "expr": "list(chunked('abc', 3))",
+          "expected": [
+            [
+              "a",
+              "b",
+              "c"
+            ]
+          ]
+        },
+        {
+          "expr": "hasattr(chunked([1], 1), '__next__')",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A generator holds only the current chunk in memory, so it works on infinite input. Remember the final partial chunk after the loop."
+    },
+    {
+      "id": "py-gen-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a generator `flatten(items)` that yields the leaves of arbitrarily nested lists and tuples, in order. Strings are leaves and must not be split into characters. Use `yield from`.",
+      "starter": "def flatten(items):\n    yield from items\n",
+      "solution": "def flatten(items):\n    for x in items:\n        if isinstance(x, (list, tuple)):\n            yield from flatten(x)\n        else:\n            yield x\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "list(flatten([1, [2, [3, 'ab']], ()]))",
+          "expected": [
+            1,
+            2,
+            3,
+            "ab"
+          ]
+        },
+        {
+          "expr": "list(flatten([]))",
+          "expected": []
+        },
+        {
+          "expr": "list(flatten([[[[5]]]]))",
+          "expected": [
+            5
+          ]
+        },
+        {
+          "expr": "list(flatten(('x', ['y', ('z',)])))",
+          "expected": [
+            "x",
+            "y",
+            "z"
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`yield from` delegates to the recursive generator without a manual inner loop. Checking only `list` and `tuple` keeps strings whole."
+    },
+    {
+      "id": "py-gen-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a class `Span(start, stop)` that can be iterated **many times**, each time producing `start, start + 1, ..., stop - 1`. Two loops over the same `Span` (also nested loops) must not interfere.",
+      "starter": "class Span:\n    def __init__(self, start, stop):\n        self.start = start\n        self.stop = stop\n",
+      "solution": "class Span:\n    def __init__(self, start, stop):\n        self.start = start\n        self.stop = stop\n\n    def __iter__(self):\n        i = self.start\n        while i < self.stop:\n            yield i\n            i += 1\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "(lambda s: [list(s), list(s)])(Span(1, 4))",
+          "expected": [
+            [
+              1,
+              2,
+              3
+            ],
+            [
+              1,
+              2,
+              3
+            ]
+          ]
+        },
+        {
+          "expr": "list(Span(3, 3))",
+          "expected": []
+        },
+        {
+          "expr": "(lambda s: [(a, b) for a in s for b in s])(Span(0, 2))",
+          "expected": [
+            [
+              0,
+              0
+            ],
+            [
+              0,
+              1
+            ],
+            [
+              1,
+              0
+            ],
+            [
+              1,
+              1
+            ]
+          ]
+        },
+        {
+          "expr": "(lambda s: iter(s) is not iter(s))(Span(0, 1))",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Making `__iter__` a generator function returns a fresh, independent iterator on every call, so the object is a reusable iterable rather than a one-shot iterator."
+    },
+    {
+      "id": "py-gen-15",
+      "type": "code",
+      "difficulty": 1,
+      "prompt": "Write a generator `running_max(iterable)` that yields, for each item, the largest item seen so far.",
+      "starter": "def running_max(iterable):\n    yield from iterable\n",
+      "solution": "def running_max(iterable):\n    best = None\n    for x in iterable:\n        if best is None or x > best:\n            best = x\n        yield best\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "list(running_max([3, 1, 4, 1, 5]))",
+          "expected": [
+            3,
+            3,
+            4,
+            4,
+            5
+          ]
+        },
+        {
+          "expr": "list(running_max([]))",
+          "expected": []
+        },
+        {
+          "expr": "list(running_max(x for x in [-2, -5, -1]))",
+          "expected": [
+            -2,
+            -2,
+            -1
+          ]
+        },
+        {
+          "expr": "list(running_max([0, 0]))",
+          "expected": [
+            0,
+            0
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Track the state in a local variable and yield after every item. Starting with `None` (not `0`) handles negative numbers."
+    },
+    {
+      "id": "py-gen-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain the difference between an iterable and an iterator, and why a chain of generators such as `parse(read_lines(path))` processes a 10 GB file in constant memory.",
+      "model_answer": "An iterable is anything that can give an iterator through `__iter__` (lists, dicts, files, ranges); it can usually be iterated many times. An iterator is the object that keeps the position: `__next__` returns the next item or raises `StopIteration`, and its `__iter__` returns itself, so it is single-use. A generator is an iterator whose body runs lazily, pausing at each `yield`. In a pipeline of generators, each stage asks the previous one for one item only when it needs it, so only one line is in flight at a time and nothing is materialised as a list. Memory use is therefore independent of the file size, and work can stop early.",
+      "rubric": [
+        "An iterable provides an iterator through `__iter__` and can usually be looped many times",
+        "An iterator holds the position, implements `__next__` and raises `StopIteration` at the end",
+        "An iterator returns itself from `__iter__` and is single-use",
+        "Generators run lazily, pausing at `yield` until the next item is requested",
+        "Each pipeline stage pulls one item at a time, so nothing is materialised and memory stays constant"
+      ],
+      "explain": "Lazy pull-based pipelines are why generators matter for data work."
+    }
+  ]
+}

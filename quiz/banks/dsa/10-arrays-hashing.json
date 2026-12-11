@@ -1,0 +1,434 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 10,
+ "title": "Arrays & hashing",
+ "est_hours": 10.5,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-ah-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "You must decide whether a list of `n` order ids contains any id twice. Which approach is\nO(n) on average?",
+   "options": [
+    "Walk the list once, keeping the ids seen so far in a set",
+    "Compare every id with every later id",
+    "For each id, call `ids.count(id)` and check for a result above 1",
+    "Walk the list once, keeping the ids seen so far in a list and testing `id in seen`"
+   ],
+   "answer": 0,
+   "explain": "Set membership and insertion are O(1) on average, so one pass is O(n). The other three do O(n) work per id: nested loops, `count`, and `in` on a list are all linear scans, giving O(n²)."
+  },
+  {
+   "id": "dsa-ah-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the average-case time of `x in s` when `s` is a Python `set` with `n` elements?\nAnswer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*1\\s*\\)"
+   ],
+   "explain": "A set is a hash table: the hash of `x` leads straight to its slot. It is O(1) on average and O(n) only in the rare worst case of many collisions."
+  },
+  {
+   "id": "dsa-ah-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "You group `n` words, each of length at most `k`, by using the word's letters in sorted\norder as a dictionary key. What is the total time? Answer in Big-O notation using `n`\nand `k`.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*[\\*·]?\\s*k\\s*[\\*·]?\\s*log\\s*_?2?\\s*\\(?\\s*k\\s*\\)?\\s*\\)",
+    "O\\(\\s*k\\s*[\\*·]?\\s*n\\s*[\\*·]?\\s*log\\s*_?2?\\s*\\(?\\s*k\\s*\\)?\\s*\\)",
+    "O\\(\\s*n\\s*[\\*·]?\\s*\\(\\s*k\\s*[\\*·]?\\s*log\\s*_?2?\\s*\\(?\\s*k\\s*\\)?\\s*\\)\\s*\\)"
+   ],
+   "explain": "Sorting one word of length k costs O(k log k), and that is done once for each of the n words. Hashing the key is O(k), which is smaller."
+  },
+  {
+   "id": "dsa-ah-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef has_pair(nums, target):\n    seen = set(nums)\n    for x in nums:\n        if target - x in seen:\n            return True\n    return False\n```\n\nIt should say whether two *different positions* hold values adding up to `target`.\nWhich call exposes the bug?",
+   "options": [
+    "`has_pair([3, 1], 6)` returns `True`: the 3 is paired with itself",
+    "`has_pair([2, 4], 6)` returns `False`",
+    "`has_pair([], 0)` raises an error",
+    "`has_pair([3, 3], 6)` returns `False`"
+   ],
+   "answer": 0,
+   "explain": "Because every value is in the set before the loop starts, `target - x` can be `x` itself. The fix is to check first and add afterwards: look up `target - x` among the values seen *before* the current position, then add `x`."
+  },
+  {
+   "id": "dsa-ah-05",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "```python\ngroups = {}\nkey = sorted(\"tea\")\ngroups[key] = [\"tea\"]\n```\n\nWhat happens?",
+   "options": [
+    "`TypeError`: `sorted` returns a list, and a list is unhashable so it cannot be a dict key",
+    "The key `['a', 'e', 't']` is stored",
+    "The key is silently converted to the string `'aet'`",
+    "`KeyError`, because the key is not in the dict yet"
+   ],
+   "answer": 0,
+   "explain": "Dict keys must be hashable. Turn the sorted letters into something immutable first: `tuple(sorted(word))` or `''.join(sorted(word))`."
+  },
+  {
+   "id": "dsa-ah-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A sensor log holds `n` readings that never change. You must answer `q` questions of the\nform \"what is the total of readings `l` through `r`?\", with `n` and `q` both around 10⁵.\nWhich technique fits?",
+   "options": [
+    "Prefix sums: build once in O(n), then answer each question in O(1) as a difference of two prefix values",
+    "A hash set of the readings",
+    "Sort the readings, then binary search for `l` and `r`",
+    "Call `sum(readings[l:r + 1])` for each question"
+   ],
+   "answer": 0,
+   "explain": "With `prefix[i]` = sum of the first i readings, the range total is `prefix[r + 1] - prefix[l]`. Summing a slice per question is O(n) each, about 10¹⁰ steps in total. Sorting destroys the positions the questions refer to."
+  },
+  {
+   "id": "dsa-ah-07",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "```python\ndef most_common(nums):\n    best = None\n    for x in nums:\n        if best is None or nums.count(x) > nums.count(best):\n            best = x\n    return best\n```\n\nWhat is its time for a list of `n` items?",
+   "options": [
+    "O(n²)",
+    "O(n)",
+    "O(n log n)",
+    "O(1)"
+   ],
+   "answer": 0,
+   "explain": "`nums.count` scans the whole list, and it is called inside a loop over the list. Counting everything once into a dict (or `Counter`) and then taking the maximum is O(n)."
+  },
+  {
+   "id": "dsa-ah-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You need to pack a list of arbitrary strings into one string and get the exact list back\nlater. Joining with `\",\"` is not enough. Why, and what works?",
+   "options": [
+    "A string may itself contain `,`, so the split is ambiguous; write each string as its length, a marker, then the text (for example `5#hello`)",
+    "Joining is O(n²); use `+=` in a loop instead",
+    "`split` drops empty strings; use a space as the separator instead",
+    "Commas are not allowed in Python strings; use a tab instead"
+   ],
+   "answer": 0,
+   "explain": "Any separator can appear inside the data. With a length prefix the decoder reads the number, skips the marker and takes exactly that many characters, so the content is never inspected for separators."
+  },
+  {
+   "id": "dsa-ah-09",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "The set-based duplicate check walks a list of `n` distinct items. How much extra space\ndoes it use? Answer in Big-O notation.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "In the worst case (no duplicate) every item ends up in the set. This is the usual trade: O(n) extra space buys O(n) time instead of O(n²)."
+  },
+  {
+   "id": "dsa-ah-10",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "A turnstile logs badge ids in the order people pass. Write `first_repeat(ids)` returning\nthe first id that is seen for a second time while reading the log from the start, or\n`None` if no id repeats. The log can hold 200 000 entries.\n\nExample: `[3, 1, 4, 1, 3]` gives `1` (the second `1` arrives before the second `3`).",
+   "starter": "def first_repeat(ids):\n    pass\n",
+   "solution": "def first_repeat(ids):\n    seen = set()\n    for x in ids:\n        if x in seen:\n            return x\n        seen.add(x)\n    return None\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "first_repeat([3, 1, 4, 1, 3])",
+     "expected": 1
+    },
+    {
+     "expr": "first_repeat([])",
+     "expected": null
+    },
+    {
+     "expr": "first_repeat([7])",
+     "expected": null
+    },
+    {
+     "expr": "first_repeat([1, 2, 3])",
+     "expected": null
+    },
+    {
+     "expr": "first_repeat(['a', 'b', 'a', 'b'])",
+     "expected": "a"
+    },
+    {
+     "expr": "first_repeat([0, 0])",
+     "expected": 0
+    },
+    {
+     "expr": "first_repeat([-1, 5, -1, 5, 5])",
+     "expected": -1
+    },
+    {
+     "expr": "first_repeat(list(range(200000)) + [199999])",
+     "expected": 199999
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Keep a set of the ids seen so far. The first id that is already in the set when it arrives is the answer. One pass, O(n) time and space."
+  },
+  {
+   "id": "dsa-ah-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `count_pairs(nums, target)`: the number of pairs of positions `i < j` with\n`nums[i] + nums[j] == target`. Equal values at different positions count as different\npairs. The list can hold 100 000 numbers.",
+   "starter": "def count_pairs(nums, target):\n    pass\n",
+   "solution": "def count_pairs(nums, target):\n    seen = {}\n    total = 0\n    for x in nums:\n        total += seen.get(target - x, 0)\n        seen[x] = seen.get(x, 0) + 1\n    return total\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_pairs([1, 2, 3, 4], 5)",
+     "expected": 2
+    },
+    {
+     "expr": "count_pairs([2, 2, 2], 4)",
+     "expected": 3
+    },
+    {
+     "expr": "count_pairs([], 1)",
+     "expected": 0
+    },
+    {
+     "expr": "count_pairs([5], 5)",
+     "expected": 0
+    },
+    {
+     "expr": "count_pairs([-1, 1, 0, 0], 0)",
+     "expected": 2
+    },
+    {
+     "expr": "count_pairs([3, 1], 6)",
+     "expected": 0
+    },
+    {
+     "expr": "count_pairs([1] * 100000, 2)",
+     "expected": 4999950000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "For each number, the dict says how many earlier numbers equal `target - x`; each of those forms a pair ending here. Looking up before inserting guarantees `i < j` and stops a number from pairing with itself."
+  },
+  {
+   "id": "dsa-ah-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Two words belong together when one is a rearrangement of the other's letters.\nWrite `group_words(words)` returning a list of groups. Sort the words inside each group\nalphabetically, and sort the groups by their first word. Duplicated words stay duplicated.\n\nExample: `[\"listen\", \"cat\", \"silent\", \"act\"]` gives `[[\"act\", \"cat\"], [\"listen\", \"silent\"]]`.",
+   "starter": "def group_words(words):\n    pass\n",
+   "solution": "def group_words(words):\n    groups = {}\n    for w in words:\n        groups.setdefault(\"\".join(sorted(w)), []).append(w)\n    return sorted(sorted(g) for g in groups.values())\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "group_words(['listen', 'cat', 'silent', 'act'])",
+     "expected": [
+      [
+       "act",
+       "cat"
+      ],
+      [
+       "listen",
+       "silent"
+      ]
+     ]
+    },
+    {
+     "expr": "group_words(['listen', 'silent', 'enlist', 'google', 'gogole', 'cat'])",
+     "expected": [
+      [
+       "cat"
+      ],
+      [
+       "enlist",
+       "listen",
+       "silent"
+      ],
+      [
+       "gogole",
+       "google"
+      ]
+     ]
+    },
+    {
+     "expr": "group_words([])",
+     "expected": []
+    },
+    {
+     "expr": "group_words(['a'])",
+     "expected": [
+      [
+       "a"
+      ]
+     ]
+    },
+    {
+     "expr": "group_words(['ab', 'ba', 'ab'])",
+     "expected": [
+      [
+       "ab",
+       "ab",
+       "ba"
+      ]
+     ]
+    },
+    {
+     "expr": "group_words(['', 'b', ''])",
+     "expected": [
+      [
+       "",
+       ""
+      ],
+      [
+       "b"
+      ]
+     ]
+    },
+    {
+     "expr": "group_words(['abc', 'abd', 'aab', 'aba'])",
+     "expected": [
+      [
+       "aab",
+       "aba"
+      ],
+      [
+       "abc"
+      ],
+      [
+       "abd"
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Words that are rearrangements of each other share the same sorted-letter string, so that string works as a dict key for the group. The final sorting is only to make the output order fixed."
+  },
+  {
+   "id": "dsa-ah-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `range_sums(nums, queries)`. Each query is a pair `(l, r)` with `0 <= l <= r < len(nums)`;\nreturn a list with the sum of `nums[l]` through `nums[r]` (both included) for each query.\nThere can be 100 000 numbers and 100 000 queries.",
+   "starter": "def range_sums(nums, queries):\n    pass\n",
+   "solution": "def range_sums(nums, queries):\n    prefix = [0]\n    for x in nums:\n        prefix.append(prefix[-1] + x)\n    return [prefix[r + 1] - prefix[l] for l, r in queries]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "range_sums([2, 4, 6, 8], [(0, 3), (1, 2), (2, 2)])",
+     "expected": [
+      20,
+      10,
+      6
+     ]
+    },
+    {
+     "expr": "range_sums([5], [(0, 0)])",
+     "expected": [
+      5
+     ]
+    },
+    {
+     "expr": "range_sums([1, 2, 3], [])",
+     "expected": []
+    },
+    {
+     "expr": "range_sums([], [])",
+     "expected": []
+    },
+    {
+     "expr": "range_sums([-1, 1, -1, 1], [(0, 1), (0, 2), (3, 3)])",
+     "expected": [
+      0,
+      -1,
+      1
+     ]
+    },
+    {
+     "expr": "range_sums([0, 0, 7], [(0, 1), (0, 2)])",
+     "expected": [
+      0,
+      7
+     ]
+    },
+    {
+     "expr": "sum(range_sums(list(range(100000)), [(0, 99999)] * 100000))",
+     "expected": 499995000000000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`prefix[i]` holds the sum of the first i numbers, with a leading 0 so the formula needs no special case for `l == 0`. A range sum is then `prefix[r + 1] - prefix[l]`: O(n) to build, O(1) per query."
+  },
+  {
+   "id": "dsa-ah-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `count_stretches(nums, k)`: the number of non-empty contiguous stretches of `nums`\nwhose sum is exactly `k`. Numbers may be negative or zero. The list can hold 100 000 numbers.\n\nExample: `count_stretches([1, 1, 1], 2)` is `2`.",
+   "starter": "def count_stretches(nums, k):\n    pass\n",
+   "solution": "def count_stretches(nums, k):\n    seen = {0: 1}\n    prefix = 0\n    total = 0\n    for x in nums:\n        prefix += x\n        total += seen.get(prefix - k, 0)\n        seen[prefix] = seen.get(prefix, 0) + 1\n    return total\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_stretches([1, 1, 1], 2)",
+     "expected": 2
+    },
+    {
+     "expr": "count_stretches([1, -1, 0], 0)",
+     "expected": 3
+    },
+    {
+     "expr": "count_stretches([], 0)",
+     "expected": 0
+    },
+    {
+     "expr": "count_stretches([5], 5)",
+     "expected": 1
+    },
+    {
+     "expr": "count_stretches([5], 3)",
+     "expected": 0
+    },
+    {
+     "expr": "count_stretches([3, 4, 7, 2, -3, 1, 4, 2], 7)",
+     "expected": 4
+    },
+    {
+     "expr": "count_stretches([0] * 100000, 0)",
+     "expected": 5000050000
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A stretch ending at position j sums to k exactly when some earlier prefix sum equals `prefix_j - k`. A dict counts how often each prefix sum has occurred, so each position is handled in O(1). Negative numbers rule out a sliding window, because growing the window does not always grow the sum."
+  },
+  {
+   "id": "dsa-ah-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "In the prefix-sum solution for counting stretches that sum to `k`:\n\n```python\nseen = {0: 1}\nprefix = total = 0\nfor x in nums:\n    prefix += x\n    total += seen.get(prefix - k, 0)\n    seen[prefix] = seen.get(prefix, 0) + 1\n```\n\nExplain why this counts correctly: what the dict holds, why it starts as `{0: 1}`, and why\nthe lookup happens before the insert.",
+   "model_answer": "The sum of the stretch from position i+1 to j is prefix_j - prefix_i. So a stretch ending at j sums to k\nexactly when an earlier prefix sum equals prefix_j - k. The dict maps each prefix-sum value to the number of\nearlier positions where it occurred, so the lookup adds one for every valid start. The entry {0: 1} stands\nfor the empty prefix before the first element; without it, stretches that start at index 0 would be missed.\nThe lookup must come before the insert so that the current prefix is not matched with itself: that would\ncount an empty stretch whenever k is 0.",
+   "rubric": [
+    "Stretch sum = difference of two prefix sums, so we need an earlier prefix equal to prefix - k",
+    "The dict counts how many times each prefix-sum value has occurred so far",
+    "{0: 1} represents the empty prefix, so stretches starting at index 0 are counted",
+    "Lookup before insert keeps the current prefix from pairing with itself (an empty stretch when k = 0)"
+   ],
+   "explain": "This is the same check-then-add order as in the pair-sum problem: the dict must describe only what came strictly before the current position."
+  },
+  {
+   "id": "dsa-ah-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "To find the longest run of consecutive integers (such as 4, 5, 6, 7) in an unsorted list,\na common O(n) method puts all numbers in a set and then, for each number `x`, counts\nupwards `x + 1, x + 2, ...` only if `x - 1` is not in the set. Explain why this is correct and\nwhy it is O(n) even though there is a loop inside a loop.",
+   "model_answer": "Every run of consecutive integers has exactly one smallest member, and that member is the only one whose\npredecessor x - 1 is missing from the set. Counting upwards from each such start therefore measures every\nrun exactly once, and the longest is the answer. For the cost: the outer loop looks at each number once and\ndoes one O(1) set lookup. The inner counting loop only runs from run starts, and it walks each run once, so\nover the whole algorithm it visits each number at most once more. Total work is about 2n set lookups, O(n)\non average. Without the x - 1 check, a run of length m would be re-counted from each of its members: O(m²).",
+   "rubric": [
+    "Each run has exactly one start: the number whose predecessor is not in the set",
+    "Counting only from starts measures every run exactly once, so the maximum is found",
+    "The inner loop's total work over the whole run is bounded by n, because each number belongs to one run",
+    "So the total is O(n) average-time set lookups, not O(n²)",
+    "Without the start check, long runs are re-counted from every member"
+   ],
+   "explain": "The nested loop is not what decides the cost; what matters is how many times each element can be touched in total."
+  }
+ ]
+}

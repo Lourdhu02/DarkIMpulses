@@ -1,0 +1,284 @@
+{
+  "track": "python",
+  "phase": "Phase 0 · Tooling",
+  "order": 1,
+  "title": "Tooling: uv, pytest, ruff, pdb, tracebacks",
+  "est_hours": 7,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-tool-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which line of `app.py` was executing when the exception was raised?\n\n```text\nTraceback (most recent call last):\n  File \"app.py\", line 12, in <module>\n    main()\n  File \"app.py\", line 9, in main\n    total = load(path)\n  File \"app.py\", line 4, in load\n    return int(text)\nValueError: invalid literal for int() with base 10: 'abc'\n```",
+      "options": [
+        "Line 12",
+        "Line 9",
+        "Line 4",
+        "Line 1"
+      ],
+      "answer": 2,
+      "explain": "A traceback lists frames from the outermost call to the innermost (\"most recent call last\"). The last frame, line 4 in `load`, is where the exception came from."
+    },
+    {
+      "id": "py-tool-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A traceback shows two exceptions separated by the sentence \"During handling of the above exception, another exception occurred\". What happened?",
+      "options": [
+        "A second exception was raised while an `except` or `finally` block was dealing with the first",
+        "The code used `raise NewError(...) from original`",
+        "Two threads failed at the same time",
+        "The first exception was retried and failed again"
+      ],
+      "answer": 0,
+      "explain": "That sentence marks implicit chaining through `__context__`: something failed inside the handler. Explicit chaining with `raise ... from ...` prints \"The above exception was the direct cause of the following exception\"."
+    },
+    {
+      "id": "py-tool-03",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "In pdb, which command executes the current line and stops inside a function that the line calls?",
+      "match": "exact",
+      "accept": [
+        "s",
+        "step",
+        "s(tep)"
+      ],
+      "explain": "`s` (step) enters the called function. `n` (next) runs the whole line and stops at the next line of the current function."
+    },
+    {
+      "id": "py-tool-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which value of the environment variable `PYTHONBREAKPOINT` turns every `breakpoint()` call into a no-op?",
+      "match": "exact",
+      "accept": [
+        "0",
+        "PYTHONBREAKPOINT=0",
+        "\"0\"",
+        "'0'"
+      ],
+      "explain": "`breakpoint()` calls `sys.breakpointhook()`, which reads `PYTHONBREAKPOINT`. The value `0` disables it, so a forgotten `breakpoint()` does not hang a run."
+    },
+    {
+      "id": "py-tool-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "With pytest's default settings, which of these is collected and run as a test?",
+      "options": [
+        "Function `test_add` in `test_math.py`",
+        "Function `check_add` in `test_math.py`",
+        "Function `test_add` in `math_tests.py`",
+        "Function `test_add` in `tests.py`"
+      ],
+      "answer": 0,
+      "explain": "By default pytest collects files named `test_*.py` or `*_test.py`, and inside them functions whose names start with `test`. `math_tests.py` and `tests.py` match neither file pattern."
+    },
+    {
+      "id": "py-tool-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which pytest command-line flag reruns only the tests that failed in the previous run?",
+      "match": "exact",
+      "accept": [
+        "--lf",
+        "--last-failed",
+        "pytest --lf",
+        "pytest --last-failed",
+        "-lf"
+      ],
+      "explain": "`--lf` (`--last-failed`) reads the cache from the last run and selects only the failures. `-x` is different: it stops at the first failure."
+    },
+    {
+      "id": "py-tool-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In a uv project, what does `uv run pytest` do before it starts pytest?",
+      "options": [
+        "Checks that the lockfile matches `pyproject.toml` and that the environment matches the lockfile, updating either if needed",
+        "Nothing: it fails unless the virtual environment was activated first",
+        "Deletes `.venv` and reinstalls every dependency",
+        "Runs pytest with the system Python and ignores `.venv`"
+      ],
+      "answer": 0,
+      "explain": "`uv run` locks and syncs automatically, then runs the command inside the project environment. No activation step is needed."
+    },
+    {
+      "id": "py-tool-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does activating a virtual environment change?",
+      "options": [
+        "It puts the environment's `Scripts` (Windows) or `bin` directory first on `PATH` for the current shell",
+        "It copies the environment's packages into the system Python",
+        "It edits `pyvenv.cfg` so that every shell uses the environment",
+        "It reinstalls the dependencies listed in `pyproject.toml`"
+      ],
+      "answer": 0,
+      "explain": "Activation only changes the current shell: `PATH` is prefixed (and `VIRTUAL_ENV` is set), so `python` resolves to the environment's interpreter. Running that interpreter by its full path works without activating."
+    },
+    {
+      "id": "py-tool-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "In the interactive interpreter, which name holds the value of the last expression that was displayed?",
+      "match": "exact",
+      "accept": [
+        "_",
+        "`_`",
+        "underscore",
+        "the underscore"
+      ],
+      "explain": "The REPL binds the last displayed result to `_`, so you can keep working with a value you forgot to assign."
+    },
+    {
+      "id": "py-tool-10",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which ruff command rewrites the layout of your code (indentation, quotes, line wrapping)?",
+      "options": [
+        "`ruff format`",
+        "`ruff check`",
+        "`ruff check --fix`",
+        "`ruff lint`"
+      ],
+      "answer": 0,
+      "explain": "`ruff format` is the formatter. `ruff check` reports lint violations and `ruff check --fix` repairs the fixable ones, such as unused imports."
+    },
+    {
+      "id": "py-tool-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "New in Python 3.14: what does `python -m pdb -p 1234` do?",
+      "options": [
+        "Attaches the debugger to the running Python process whose PID is 1234",
+        "Starts a script and stops at line 1234",
+        "Opens a debugging server on port 1234",
+        "Prints the last 1234 lines of pdb history"
+      ],
+      "answer": 0,
+      "explain": "Python 3.14 added remote attaching to pdb with `-p PID`, so a process that is already running can be inspected."
+    },
+    {
+      "id": "py-tool-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\ndef f():\n    try:\n        return int(\"x\")\n    except ValueError:\n        return {}[\"k\"]\n\ntry:\n    f()\nexcept Exception as e:\n    print(type(e).__name__, type(e.__context__).__name__, e.__cause__)\n```",
+      "options": [
+        "`KeyError ValueError None`",
+        "`ValueError KeyError None`",
+        "`KeyError ValueError ValueError`",
+        "`KeyError NoneType None`"
+      ],
+      "answer": 0,
+      "explain": "The `KeyError` is raised inside the handler for the `ValueError`, so the `ValueError` is stored as its `__context__`. `__cause__` is only set by `raise ... from ...`."
+    },
+    {
+      "id": "py-tool-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You are stopped in pdb three calls deep and want to see the local variables of the function that called the current one. Which command moves you there?",
+      "options": [
+        "`u`",
+        "`n`",
+        "`r`",
+        "`c`"
+      ],
+      "answer": 0,
+      "explain": "`u` (up) moves one frame towards the caller, where `p name` shows that frame's variables; `d` moves back down. `r` runs until the current function returns and `c` continues to the next breakpoint."
+    },
+    {
+      "id": "py-tool-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `failing_frame(tb)` that takes the text of a single (unchained) traceback and returns `[filename, line_number, exception_type]` for the place where the exception was raised: the file and line of the **last** `File \"...\", line N` entry, and the exception class name from the final line. Line number is an `int`.",
+      "starter": "def failing_frame(tb):\n    pass\n",
+      "solution": "import re\n\ndef failing_frame(tb):\n    frames = re.findall(r'File \"([^\"]+)\", line (\\d+)', tb)\n    name, line = frames[-1]\n    last = tb.strip().splitlines()[-1]\n    return [name, int(line), last.split(\":\")[0].strip()]\n",
+      "setup": "TB1 = \"\"\"Traceback (most recent call last):\n  File \"app.py\", line 12, in <module>\n    main()\n  File \"app.py\", line 9, in main\n    total = load(path)\n  File \"app.py\", line 4, in load\n    return int(text)\nValueError: invalid literal for int() with base 10: 'abc'\n\"\"\"\nTB2 = \"\"\"Traceback (most recent call last):\n  File \"m.py\", line 1, in <module>\n    1 / 0\n    ~~^~~\nZeroDivisionError: division by zero\n\"\"\"\nTB3 = \"\"\"Traceback (most recent call last):\n  File \"a.py\", line 2, in <module>\n    go()\n  File \"b.py\", line 30, in go\n    return d[\"k\"]\n           ~^^^^^\nKeyError: 'k'\n\"\"\"\nTB4 = \"\"\"Traceback (most recent call last):\n  File \"x.py\", line 7, in <module>\n    raise RuntimeError\nRuntimeError\n\"\"\"\n",
+      "tests": [
+        {
+          "expr": "failing_frame(TB1)",
+          "expected": [
+            "app.py",
+            4,
+            "ValueError"
+          ]
+        },
+        {
+          "expr": "failing_frame(TB2)",
+          "expected": [
+            "m.py",
+            1,
+            "ZeroDivisionError"
+          ]
+        },
+        {
+          "expr": "failing_frame(TB3)",
+          "expected": [
+            "b.py",
+            30,
+            "KeyError"
+          ]
+        },
+        {
+          "expr": "failing_frame(TB4)",
+          "expected": [
+            "x.py",
+            7,
+            "RuntimeError"
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The last `File` entry is the innermost frame, and the final line starts with the exception class. An exception with no message has no colon on the final line, so splitting on `:` still works."
+    },
+    {
+      "id": "py-tool-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `venv_python(venv_dir, os_name)` that returns the path of the interpreter inside a virtual environment as a string with forward slashes. `os_name` is the value of `os.name`: `\"nt\"` on Windows, `\"posix\"` elsewhere. A trailing slash on `venv_dir` must not produce a double slash.",
+      "starter": "def venv_python(venv_dir, os_name):\n    pass\n",
+      "solution": "def venv_python(venv_dir, os_name):\n    base = venv_dir.rstrip(\"/\")\n    if os_name == \"nt\":\n        return base + \"/Scripts/python.exe\"\n    return base + \"/bin/python\"\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "venv_python('.venv', 'nt')",
+          "expected": ".venv/Scripts/python.exe"
+        },
+        {
+          "expr": "venv_python('.venv', 'posix')",
+          "expected": ".venv/bin/python"
+        },
+        {
+          "expr": "venv_python('/home/me/proj/.venv/', 'posix')",
+          "expected": "/home/me/proj/.venv/bin/python"
+        },
+        {
+          "expr": "venv_python('C:/work/env/', 'nt')",
+          "expected": "C:/work/env/Scripts/python.exe"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A venv keeps its interpreter in `Scripts\\python.exe` on Windows and `bin/python` elsewhere. Activation only puts that directory first on `PATH`."
+    },
+    {
+      "id": "py-tool-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A test fails with a wrong value and the assertion message does not tell you why. Describe how you would find the cause with pdb, without adding `print` calls.",
+      "model_answer": "Run `pytest -x --pdb` (or put `breakpoint()` just before the suspicious line) so the debugger opens at the failure. Read where you are with `w` and `ll`. Inspect values with `p` and `pp`. Move to the caller with `u` to see what was passed in. To watch the value being built, set a breakpoint earlier with `b`, restart, and walk with `n`, stepping into calls with `s`, until the first line where the state differs from what you predicted. Fix that line, remove the `breakpoint()`, and rerun the test.",
+      "rubric": [
+        "Opens the debugger at the failure: `pytest --pdb`, `breakpoint()` or `python -m pdb`",
+        "Inspects state with `p`/`pp` and the location with `l`/`ll`/`w`",
+        "Moves between frames with `u`/`d` to check what the caller passed",
+        "Steps with `n` and `s` to find the first line where reality differs from the prediction",
+        "Reruns the test after the fix and removes the breakpoint"
+      ],
+      "explain": "The skill is narrowing down: stop at the failure, look at state, walk towards the first wrong value."
+    }
+  ]
+}

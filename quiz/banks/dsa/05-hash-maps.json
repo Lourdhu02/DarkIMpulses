@@ -1,0 +1,486 @@
+{
+ "track": "dsa",
+ "phase": "Phase 1 · Build it yourself",
+ "order": 5,
+ "title": "Hash maps and hash set",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-hm-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "`m` is a `ChainingHashMap` with no key `\"z\"`. What do `m.get(\"z\", -1)` and `m[\"z\"]` do?",
+   "options": [
+    "`get` returns `-1`; `m[\"z\"]` raises `KeyError`",
+    "`get` returns `None`; `m[\"z\"]` raises `KeyError`",
+    "`get` returns `-1`; `m[\"z\"]` returns `None`",
+    "Both raise `KeyError`"
+   ],
+   "answer": 0,
+   "explain": "`get` returns the given default for a missing key. `__getitem__`, `__delitem__` and `pop` raise `KeyError`."
+  },
+  {
+   "id": "dsa-hm-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A `ChainingHashMap` has capacity 8 and must keep `len / capacity` at or below 0.75. What is\nthe largest number of keys it can hold without growing?",
+   "match": "number",
+   "accept": [
+    6
+   ],
+   "explain": "6 / 8 = 0.75 is still allowed. A 7th key gives 0.875, which exceeds the limit, so capacity doubles to 16 after that insert."
+  },
+  {
+   "id": "dsa-hm-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A `ChainingHashMap(4)` (load limit 0.75, capacity doubles when the limit is exceeded after\nan insert) receives 11 distinct keys. What is its capacity afterwards?",
+   "options": [
+    "16",
+    "8",
+    "32",
+    "12"
+   ],
+   "answer": 0,
+   "explain": "The 4th key gives 4/4 > 0.75, so capacity becomes 8. The 7th key gives 7/8 > 0.75, so it becomes 16. 11/16 is under the limit; the next growth comes with the 13th key."
+  },
+  {
+   "id": "dsa-hm-04",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A `ProbingHashMap` has capacity 8, 3 live entries and 1 tombstone. Its load limit is\n(live entries + tombstones) / capacity <= 0.5, and growing removes all tombstones. A new\nkey is inserted whose probe sequence does not pass the tombstone. What are `capacity` and\n`tombstones` afterwards?",
+   "options": [
+    "capacity 16, tombstones 0",
+    "capacity 8, tombstones 1",
+    "capacity 16, tombstones 1",
+    "capacity 8, tombstones 0"
+   ],
+   "answer": 0,
+   "explain": "After the insert there are 4 live entries and 1 tombstone: 5/8 exceeds 0.5, so the table doubles. Growing reinserts only the live entries, so no tombstone survives. Counting live entries alone (4/8) would wrongly conclude that nothing happens."
+  },
+  {
+   "id": "dsa-hm-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Keys A, B and C all hash to slot 2 of a linear-probing table and are inserted in that\norder, landing in slots 2, 3 and 4. Then B is deleted by setting slot 3 back to empty.\nWhat happens on a lookup of C?",
+   "options": [
+    "The probe stops at the empty slot 3 and reports C as missing, although it is still in slot 4",
+    "C is found, because the probe always scans the whole table",
+    "C is found in slot 3, because deleting shifts later entries back",
+    "The lookup loops forever"
+   ],
+   "answer": 0,
+   "explain": "A lookup follows the probe sequence until it finds the key or an empty slot. An empty slot in the middle of a run cuts off everything stored after it. A tombstone marks the slot as deleted but tells lookups to keep going."
+  },
+  {
+   "id": "dsa-hm-06",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Find the bug in this linear-probing insert (growth is handled elsewhere).\n\n```python\ndef __setitem__(self, key, value):\n    i = hash(key) % self._cap\n    while True:\n        slot = self._table[i]\n        if slot is None or slot is TOMBSTONE:\n            self._table[i] = (key, value)\n            self._size += 1\n            return\n        if slot[0] == key:\n            self._table[i] = (key, value)\n            return\n        i = (i + 1) % self._cap\n```",
+   "options": [
+    "It writes into the first tombstone without checking whether the key already exists further along the probe sequence, creating a second entry",
+    "It must never reuse a tombstone slot for a new entry",
+    "It should compare `hash(slot[0]) == hash(key)` instead of the keys themselves",
+    "The index must advance by 2 to avoid clustering"
+   ],
+   "answer": 0,
+   "explain": "With A and B colliding, delete A and then set B again: the probe meets A's tombstone first and stores a second B there, so `len` becomes 2. The insert must remember the first tombstone, keep probing until it finds the key or an empty slot, and only then use the remembered slot."
+  },
+  {
+   "id": "dsa-hm-07",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A hash map has `capacity` buckets. Which expression picks the bucket for `key`?",
+   "options": [
+    "`hash(key) % capacity`",
+    "`hash(key) // capacity`",
+    "`len(key) % capacity`",
+    "`hash(key % capacity)`"
+   ],
+   "answer": 0,
+   "explain": "`hash()` turns the key into an integer and the modulo folds it into the range 0 to capacity - 1. In Python the result of `%` with a positive divisor is never negative, so negative hashes are fine."
+  },
+  {
+   "id": "dsa-hm-08",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Every key in a `ChainingHashMap` with n keys happens to hash to the same bucket. What is\nthe time cost of one lookup? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\s*\\(\\s*n\\s*\\)"
+   ],
+   "explain": "All n entries sit in one chain, and a lookup walks that chain. O(1) is the average case with well-spread hashes, not a guarantee."
+  },
+  {
+   "id": "dsa-hm-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "When a hash map doubles its capacity, why can it not simply copy each bucket to the same\nindex in the new table?",
+   "options": [
+    "A key's index is `hash(key) % capacity`, so it changes when the capacity changes; every entry must be placed again",
+    "The hash of a key changes when the table grows",
+    "Buckets in the new table must be sorted by key",
+    "Copying would keep tombstones, which chaining maps do not allow"
+   ],
+   "answer": 0,
+   "explain": "The hash value of a key is fixed, but the bucket index depends on the capacity. A key with hash 13 is in bucket 5 of 8 and bucket 13 of 16. Lookups in the new table would miss entries left at their old index."
+  },
+  {
+   "id": "dsa-hm-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "`s` is a `HashSet` that does not contain 9. What do `s.discard(9)` and `s.remove(9)` do?",
+   "options": [
+    "`discard` does nothing; `remove` raises `KeyError`",
+    "`discard` raises `KeyError`; `remove` does nothing",
+    "Both do nothing",
+    "`discard` does nothing; `remove` raises `ValueError`"
+   ],
+   "answer": 0,
+   "explain": "`remove` insists that the value is present and raises `KeyError` otherwise. `discard` is the forgiving form. This matches Python's own `set`."
+  },
+  {
+   "id": "dsa-hm-11",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "`a` and `b` are `HashSet`s with n and m values. What is the target average time of\n`a.intersection(b)`? Answer in Big-O using n and m.",
+   "match": "regex",
+   "accept": [
+    "O\\s*\\(\\s*min\\s*\\(\\s*(n\\s*,\\s*m|m\\s*,\\s*n)\\s*\\)\\s*\\)"
+   ],
+   "explain": "Iterate over the smaller set and test each value against the larger one in O(1) on average. Iterating over the larger set would cost O(max(n, m))."
+  },
+  {
+   "id": "dsa-hm-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A linear-probing table is a list of slots. A slot is `None` (never used), the marker\n`TOMB` (deleted entry), or a `(key, value)` tuple. Write `probe_find(table, key)`.\n\nStart at `hash(key) % len(table)` and move one slot at a time, wrapping at the end. Return\nthe index of the slot that holds `key`, or `-1` if the key is not in the table. A `None`\nslot ends the search; a tombstone does not. Never probe more than `len(table)` slots.\n\n`TOMB` is predefined; test with `slot is TOMB`.",
+   "starter": "def probe_find(table, key):\n    pass\n",
+   "solution": "def probe_find(table, key):\n    n = len(table)\n    i = hash(key) % n\n    for _ in range(n):\n        slot = table[i]\n        if slot is None:\n            return -1\n        if slot is not TOMB and slot[0] == key:\n            return i\n        i = (i + 1) % n\n    return -1\n",
+   "setup": "class _Tombstone:\n    def __repr__(self):\n        return \"TOMB\"\n\n\nTOMB = _Tombstone()\n",
+   "tests": [
+    {
+     "expr": "probe_find([None, (1, 'a'), (9, 'b'), None, None, None, None, None], 9)",
+     "expected": 2
+    },
+    {
+     "expr": "probe_find([None, (1, 'a'), (9, 'b'), None, None, None, None, None], 1)",
+     "expected": 1
+    },
+    {
+     "expr": "probe_find([None, (1, 'a'), (9, 'b'), None, None, None, None, None], 17)",
+     "expected": -1
+    },
+    {
+     "expr": "probe_find([None, TOMB, (9, 'b'), None, None, None, None, None], 9)",
+     "expected": 2
+    },
+    {
+     "expr": "probe_find([(7, 'x'), None, None, (3, 'y')], 7)",
+     "expected": 0
+    },
+    {
+     "expr": "probe_find([(0, 'a'), (1, 'b'), (2, 'c'), (3, 'd')], 4)",
+     "expected": -1
+    },
+    {
+     "expr": "probe_find([TOMB, TOMB, TOMB, TOMB], 2)",
+     "expected": -1
+    },
+    {
+     "expr": "probe_find([None, None], 5)",
+     "expected": -1
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The search follows the same path the insert took. An empty slot proves the key was never stored further on; a tombstone proves nothing, so the probe continues. Bounding the loop by the table size prevents an endless loop in a table with no empty slot."
+  },
+  {
+   "id": "dsa-hm-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Slots of a linear-probing table are `None`, the marker `TOMB`, or a `(key, value)` tuple.\nWrite `probe_insert(table, key, value)` that changes `table` in place:\n\n- if `key` is already stored, replace its entry with `(key, value)` and return `False`\n- otherwise store `(key, value)` in the first tombstone met on the probe sequence, or in\n  the empty slot that ended the probe if there was no tombstone, and return `True`\n\nProbe from `hash(key) % len(table)`, one slot at a time, wrapping at the end. The table\nalways has a free or tombstone slot on the path. `TOMB` is predefined.",
+   "starter": "def probe_insert(table, key, value):\n    pass\n",
+   "solution": "def probe_insert(table, key, value):\n    n = len(table)\n    i = hash(key) % n\n    target = -1\n    for _ in range(n):\n        slot = table[i]\n        if slot is None:\n            if target == -1:\n                target = i\n            break\n        if slot is TOMB:\n            if target == -1:\n                target = i\n        elif slot[0] == key:\n            table[i] = (key, value)\n            return False\n        i = (i + 1) % n\n    table[target] = (key, value)\n    return True\n",
+   "setup": "class _Tombstone:\n    def __repr__(self):\n        return \"TOMB\"\n\n\nTOMB = _Tombstone()\n",
+   "tests": [
+    {
+     "expr": "(lambda t: [probe_insert(t, 1, 'a'), t])([None, None, None, None])",
+     "expected": [
+      true,
+      [
+       null,
+       [
+        1,
+        "a"
+       ],
+       null,
+       null
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda t: [probe_insert(t, 5, 'b'), t])([None, (1, 'a'), None, None])",
+     "expected": [
+      true,
+      [
+       null,
+       [
+        1,
+        "a"
+       ],
+       [
+        5,
+        "b"
+       ],
+       null
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda t: [probe_insert(t, 1, 'z'), t])([None, (1, 'a'), (5, 'b'), None])",
+     "expected": [
+      false,
+      [
+       null,
+       [
+        1,
+        "z"
+       ],
+       [
+        5,
+        "b"
+       ],
+       null
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda t: [probe_insert(t, 5, 'new'), t])([None, TOMB, (5, 'b'), None])",
+     "expected": [
+      false,
+      [
+       null,
+       "TOMB",
+       [
+        5,
+        "new"
+       ],
+       null
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda t: [probe_insert(t, 9, 'c'), t])([None, TOMB, (5, 'b'), None])",
+     "expected": [
+      true,
+      [
+       null,
+       [
+        9,
+        "c"
+       ],
+       [
+        5,
+        "b"
+       ],
+       null
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda t: [probe_insert(t, 7, 'x'), t])([None, None, None, (3, 'y')])",
+     "expected": [
+      true,
+      [
+       [
+        7,
+        "x"
+       ],
+       null,
+       null,
+       [
+        3,
+        "y"
+       ]
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda t: [probe_insert(t, 6, 'q'), t])([TOMB, (5, 'a'), TOMB, (2, 'b')])",
+     "expected": [
+      true,
+      [
+       "TOMB",
+       [
+        5,
+        "a"
+       ],
+       [
+        6,
+        "q"
+       ],
+       [
+        2,
+        "b"
+       ]
+      ]
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Remember the first tombstone but keep probing: the key may live beyond it. Only when an empty slot ends the search is it certain the key is new, and then the remembered tombstone (or the empty slot) receives the entry."
+  },
+  {
+   "id": "dsa-hm-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "A chaining table is a list of buckets, and each bucket is a list of `(key, value)` pairs.\nWrite `rehash(buckets, new_capacity)` that returns a new table with `new_capacity` buckets\nin which every pair sits in bucket `hash(key) % new_capacity`.\n\nVisit the old buckets from index 0 upwards and each bucket from first pair to last, adding\neach pair at the end of its new bucket. Do not modify `buckets`. Each new bucket must be\nits own list.",
+   "starter": "def rehash(buckets, new_capacity):\n    pass\n",
+   "solution": "def rehash(buckets, new_capacity):\n    table = [[] for _ in range(new_capacity)]\n    for bucket in buckets:\n        for key, value in bucket:\n            table[hash(key) % new_capacity].append((key, value))\n    return table\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "rehash([[(4, 'a'), (8, 'b')], [(1, 'c')], [], []], 8)",
+     "expected": [
+      [
+       [
+        8,
+        "b"
+       ]
+      ],
+      [
+       [
+        1,
+        "c"
+       ]
+      ],
+      [],
+      [],
+      [
+       [
+        4,
+        "a"
+       ]
+      ],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "expr": "rehash([[], []], 4)",
+     "expected": [
+      [],
+      [],
+      [],
+      []
+     ]
+    },
+    {
+     "expr": "rehash([[(0, 'x'), (2, 'y'), (4, 'z')], []], 4)",
+     "expected": [
+      [
+       [
+        0,
+        "x"
+       ],
+       [
+        4,
+        "z"
+       ]
+      ],
+      [],
+      [
+       [
+        2,
+        "y"
+       ]
+      ],
+      []
+     ]
+    },
+    {
+     "expr": "rehash([[(-3, 'n')]], 4)",
+     "expected": [
+      [],
+      [
+       [
+        -3,
+        "n"
+       ]
+      ],
+      [],
+      []
+     ]
+    },
+    {
+     "expr": "rehash([[(2, 'a')], [(1, 'b')]], 1)",
+     "expected": [
+      [
+       [
+        2,
+        "a"
+       ],
+       [
+        1,
+        "b"
+       ]
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda t: [rehash(t, 2), t][1])([[(3, 'k')]])",
+     "expected": [
+      [
+       [
+        3,
+        "k"
+       ]
+      ]
+     ]
+    },
+    {
+     "expr": "(lambda t: t[0] is not t[1])(rehash([[]], 2))",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The bucket index depends on the capacity, so every pair is placed again with the new modulus. `[[]] * n` would make every bucket the same list; a comprehension creates separate ones."
+  },
+  {
+   "id": "dsa-hm-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain why deleting from an open-addressing (linear probing) hash map leaves a tombstone\ninstead of an empty slot, how lookups and inserts treat a tombstone, and why tombstones\ncount towards the load limit.",
+   "model_answer": "A lookup follows the probe sequence from the key's home slot and stops at the first empty\nslot, because the key would have been placed there if it were new. If a delete emptied a\nslot in the middle of a run, keys that were stored further along would become unreachable.\nA tombstone marks the slot as deleted: lookups skip it and keep probing. An insert may reuse\nthe first tombstone it meets, but only after probing on to an empty slot to be sure the key\nis not already stored further along. Tombstones still lengthen probe runs just like live\nentries, so they are counted in the load limit; without that, a table full of tombstones\nwould make every search long or leave no empty slot to stop at. Growing rebuilds the table\nfrom the live entries and clears all tombstones.",
+   "rubric": [
+    "Lookups stop at an empty slot, so emptying a slot hides keys stored after it",
+    "A tombstone is skipped by lookups: the probe continues",
+    "An insert may reuse a tombstone, but only after confirming the key is not further along",
+    "Tombstones lengthen probe sequences, so they count towards the load limit",
+    "Growing (rehashing) removes all tombstones"
+   ],
+   "explain": "The empty slot is the stop signal for every search. Tombstones keep that signal truthful after deletions."
+  },
+  {
+   "id": "dsa-hm-17",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain why hash map operations are O(1) on average and insert is O(1) amortized, why the\nworst case is O(n), and why the probing map uses a lower load limit (0.5) than the chaining\nmap (0.75).",
+   "model_answer": "With hashes spread evenly, the n entries are distributed over the capacity so that a chain\nor probe run has about load-factor many entries. Keeping the load factor below a constant\nbounds that length by a constant, so get, set and delete take O(1) on average. When the\nlimit is exceeded, capacity doubles and every entry is placed again, which is O(n) for that\ninsert; because of doubling, the total rehash work over n inserts is O(n), so insert is O(1)\namortized. The worst case is O(n) when many keys collide into one chain or one long run. In\nopen addressing every collision occupies another slot of the same table, and runs of\noccupied slots merge into clusters, so probe lengths rise sharply as the table fills;\nchaining degrades gently because a collision only lengthens one chain. A lower limit keeps\nprobing fast.",
+   "rubric": [
+    "A bounded load factor keeps the expected chain or probe length constant",
+    "Doubling and rehashing costs O(n) once but O(1) amortized per insert",
+    "Worst case O(n) when keys collide into one chain or run",
+    "Linear probing clusters: collisions fill neighbouring slots and runs merge",
+    "Probe length grows sharply as the table fills, so probing needs a lower limit than chaining"
+   ],
+   "explain": "Average O(1) is a statement about the load factor and the spread of hashes, not about any single operation."
+  }
+ ]
+}

@@ -1,0 +1,227 @@
+{
+ "track": "git",
+ "phase": "Phase 3 · Working with others",
+ "order": 6,
+ "title": "Merge vs rebase vs squash, conflicts, rerere",
+ "est_hours": 5.5,
+ "plan_ref": "git/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 25,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "git-mr-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "When can `git merge feature` be a fast-forward?",
+   "options": [
+    "When `feature` has fewer commits than the current branch",
+    "When the current branch tip is an ancestor of `feature`, so the branch pointer can simply move forward",
+    "When both branches changed different files",
+    "Only when `feature` has exactly one commit"
+   ],
+   "answer": 1,
+   "explain": "If the current branch has no commits of its own since the branches split, there is nothing to combine: git just moves the branch pointer to `feature`'s tip and creates no merge commit."
+  },
+  {
+   "id": "git-mr-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\ngit init -q -b main\necho a > f; git add f; git commit -qm A\ngit switch -q -c feature\necho b >> f; git commit -qam B\necho c >> f; git commit -qam C\ngit switch -q main\ngit merge -q feature\ngit log --oneline --graph\n```\n\nWhat does the graph show (hashes omitted)?",
+   "options": [
+    "```text\n* C\n* B\n* A\n```",
+    "```text\n*   Merge branch 'feature'\n|\\\n| * C\n| * B\n|/\n* A\n```",
+    "```text\n* A\n```",
+    "```text\n* Merge branch 'feature'\n* A\n```"
+   ],
+   "answer": 0,
+   "explain": "`main` had no new commits, so the merge is a fast-forward: `main` now points at C and the history is a straight line with no merge commit."
+  },
+  {
+   "id": "git-mr-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Same repository as before, but the merge is run as:\n\n```bash\ngit merge --no-ff -m \"Merge feature\" feature\n```\n\nHow many parents does the new tip of `main` have, and how many commits does `git log --oneline` list?",
+   "options": [
+    "1 parent, 3 commits",
+    "2 parents, 3 commits",
+    "2 parents, 4 commits",
+    "1 parent, 4 commits"
+   ],
+   "answer": 2,
+   "explain": "`--no-ff` forces a real merge commit even when a fast-forward is possible. It has two parents (A and C), and the log lists A, B, C and the merge."
+  },
+  {
+   "id": "git-mr-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```text\n      C---D   feature (HEAD)\n     /\nA---B---E     main\n```\n\nYou run `git rebase main`. Which statement is true afterwards?",
+   "options": [
+    "`main` now points at the rebased tip of `feature`",
+    "`feature` contains a merge commit joining D and E",
+    "`feature` is `A-B-E-C-D` with C and D keeping their original hashes",
+    "`feature` is `A-B-E-C'-D'`: new commits with new hashes; `main` still points at E"
+   ],
+   "answer": 3,
+   "explain": "Rebase replays C and D on top of E as new commits. Their parents changed, so their hashes change. Only the branch being rebased moves; `main` stays at E."
+  },
+  {
+   "id": "git-mr-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "On `main`, with `feature` holding three commits that `main` does not have:\n\n```bash\ngit merge --squash feature\ngit commit -m \"add parser\"\ngit branch -d feature\n```\n\nWhat happens?",
+   "options": [
+    "`main` gets one new commit with two parents, and the branch is deleted",
+    "`main` gets one new single-parent commit with all of `feature`'s changes, and `git branch -d` refuses because `feature` is not recorded as merged",
+    "`main` gets the three commits of `feature` replayed one by one, and the branch is deleted",
+    "The merge fails because `--squash` needs an interactive editor"
+   ],
+   "answer": 1,
+   "explain": "A squash merge stages the combined changes and you commit them as an ordinary commit. It has no parent link to `feature`, so git does not consider the branch merged; deleting it needs `-D`."
+  },
+  {
+   "id": "git-mr-06",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A merge stops with a conflict and the file contains:\n\n```text\n<<<<<<< HEAD\nhello, everyone\n=======\nhello, world\n>>>>>>> en\n```\n\nWhich line came from the branch you were on when you ran `git merge en`?",
+   "options": [
+    "`hello, world`",
+    "`hello, everyone`",
+    "Neither: both lines come from the common ancestor",
+    "It cannot be known from the markers"
+   ],
+   "answer": 1,
+   "explain": "In a merge, the part between `<<<<<<< HEAD` and `=======` is the current branch (ours); the part between `=======` and `>>>>>>> en` is the branch being merged in (theirs)."
+  },
+  {
+   "id": "git-mr-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "During an unresolved merge conflict in `greeting.txt`, `git ls-files -u` lists the file three times, with stage numbers 1, 2 and 3. What are they?",
+   "options": [
+    "1 = ours, 2 = theirs, 3 = the merged result",
+    "1 = working tree, 2 = index, 3 = HEAD",
+    "1 = common ancestor (base), 2 = ours (HEAD), 3 = theirs (the branch being merged)",
+    "1 = theirs, 2 = base, 3 = ours"
+   ],
+   "answer": 2,
+   "explain": "A conflicted path has up to three index entries: stage 1 is the merge base, stage 2 the current branch, stage 3 the other branch. `git add` replaces them with a single stage-0 entry, which is how a file is marked resolved."
+  },
+  {
+   "id": "git-mr-08",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "```bash\ngit switch feature\ngit rebase main        # stops with a conflict in app.txt\ngit checkout --ours app.txt\n```\n\nWhich version of `app.txt` is now in the working tree?",
+   "options": [
+    "The version from `main` (plus any commits already replayed), because during a rebase \"ours\" is the branch being rebased onto",
+    "The version from your `feature` commit, because \"ours\" always means the branch you had checked out",
+    "The version from the common ancestor",
+    "The file with conflict markers, unchanged"
+   ],
+   "answer": 0,
+   "explain": "Rebase checks out the target and replays your commits onto it one at a time. So \"ours\" is the new base (`main` side) and \"theirs\" is your own commit being replayed: the reverse of a merge."
+  },
+  {
+   "id": "git-mr-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "With `rerere.enabled true`, you resolved a conflict in `greeting.txt` and committed the merge. Then:\n\n```bash\ngit reset --hard HEAD~1\ngit merge en\n```\n\nWhat happens this time (default settings otherwise)?",
+   "options": [
+    "The merge completes and commits by itself, with no conflict reported",
+    "The merge stops as a conflict again, but `greeting.txt` already holds your earlier resolution; you still `git add` it and commit",
+    "The merge stops and the file contains the conflict markers exactly as the first time",
+    "The merge is refused because that resolution was already used once"
+   ],
+   "answer": 1,
+   "explain": "rerere stores the conflict (preimage) and your fix (postimage). When the same conflict reappears it rewrites the file with the recorded resolution, but it does not stage it or finish the merge for you."
+  },
+  {
+   "id": "git-mr-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A teammate has pulled your branch `shared`. You then rebase `shared` onto the latest `main` and force-push. Why does this hurt them?",
+   "options": [
+    "Their clone is deleted by the server on the next fetch",
+    "Rebase removes their user name from the commits",
+    "The rebased commits have new hashes; their local branch still builds on the old ones, so the histories have diverged and their next pull tries to combine both copies of the same changes",
+    "Nothing happens: git recognises rebased commits as identical and fast-forwards"
+   ],
+   "answer": 2,
+   "explain": "A commit's hash covers its parent, so every rebased commit is a new object. Anyone holding the old commits now has a branch that diverged from the remote, leading to duplicate commits or conflicts. On shared branches, merge instead."
+  },
+  {
+   "id": "git-mr-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A merge stopped with conflicts and you want to give up and return to the state before the merge. Write the command.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?merge\\s+--abort"
+   ],
+   "explain": "`git merge --abort` restores the index and working tree to the pre-merge state."
+  },
+  {
+   "id": "git-mr-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A rebase stopped on a conflict. You fixed the file and ran `git add` on it. Write the command that carries on with the remaining commits.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?rebase\\s+--continue"
+   ],
+   "explain": "`git rebase --continue` records the resolved commit and replays the rest."
+  },
+  {
+   "id": "git-mr-13",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Write the command that turns on recorded conflict resolutions (rerere) for the current repository only.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?config\\s+(--local\\s+)?rerere\\.enabled\\s+(true|1|yes|on)"
+   ],
+   "explain": "`git config rerere.enabled true` writes the setting to this repository's `.git/config`."
+  },
+  {
+   "id": "git-mr-14",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Your branch is pushed. Write the GitHub CLI command that opens a pull request from the current branch, taking title and body from the commit messages.",
+   "match": "regex",
+   "accept": [
+    "gh\\s+pr\\s+create\\s+(--fill|-f)"
+   ],
+   "explain": "`gh pr create --fill` creates the pull request without prompting, using the commits for title and description."
+  },
+  {
+   "id": "git-mr-15",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "A `git merge` stops with a conflict in one file. Describe, step by step, how you finish the merge and how git knows the file is resolved.",
+   "model_answer": "Run `git status` to see the unmerged paths. Open the file: the conflicting region is wrapped in markers, `<<<<<<< HEAD` up to `=======` is the current branch's version and `=======` up to `>>>>>>> other` is the incoming one. Edit the file to the final intended content and delete all three kinds of marker lines. Then `git add <file>`: this replaces the three conflict stages in the index (base, ours, theirs) with one normal entry, which is what marks the path resolved. When no unmerged paths remain, `git commit` (or `git merge --continue`) creates the merge commit with two parents. At any point before that, `git merge --abort` returns to the pre-merge state.",
+   "rubric": [
+    "use git status to find the unmerged paths",
+    "edit the file to the final content and remove the <<<<<<<, ======= and >>>>>>> markers",
+    "git add marks the file resolved by collapsing index stages 1/2/3 into one entry",
+    "git commit (or git merge --continue) creates the merge commit with two parents",
+    "git merge --abort is the way out before committing"
+   ],
+   "explain": "Resolution is a statement made through the index: staging the file is what tells git the conflict is settled."
+  },
+  {
+   "id": "git-mr-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Compare merge, rebase and squash-merge as ways to bring a feature branch into `main`: what does the history look like after each, and when would you choose each one?",
+   "model_answer": "Merge keeps both lines of history and joins them with a merge commit that has two parents (or just fast-forwards when `main` has not moved). Nothing is rewritten, so it is safe for branches other people share, at the cost of a non-linear graph. Rebase replays the feature commits on top of `main` as new commits with new hashes, giving a linear history with each commit preserved; because it rewrites commits it should only be used on commits that nobody else has based work on, and a pushed branch then needs `--force-with-lease`. Squash-merge puts the combined change into one new single-parent commit on `main`; the individual commits and the link to the branch are not part of `main`'s history, which keeps `main` tidy for small or messy branches but loses the step-by-step record and leaves the branch looking unmerged.",
+   "rubric": [
+    "merge: merge commit with two parents (or fast-forward), original commits untouched",
+    "rebase: commits are recreated on top of main with new hashes, linear history",
+    "squash: one new single-parent commit, individual commits and branch link not in main's history",
+    "rebase and other rewriting only on commits not shared with others; merge is the safe choice for shared branches",
+    "names a sensible use for each (e.g. merge for shared or long-lived branches, rebase to tidy local work, squash for small noisy branches)"
+   ],
+   "explain": "All three end with the same file content; they differ in which commit objects exist and how they are linked."
+  }
+ ]
+}

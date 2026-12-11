@@ -1,0 +1,297 @@
+{
+  "track": "python",
+  "phase": "Phase 4 · Typing and quality",
+  "order": 11,
+  "title": "Type hints and generics",
+  "est_hours": 3,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-typ-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\ndef double(x: int) -> int:\n    return x * 2\n\nprint(double(\"ab\"))\n```",
+      "match": "exact",
+      "accept": [
+        "abab"
+      ],
+      "explain": "Type hints are metadata. Python never checks them at run time; only a type checker such as mypy or pyright would flag this call."
+    },
+    {
+      "id": "py-typ-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef f(x: Undefined) -> None:\n    pass\n\nprint(\"defined\", end=\" \")\ntry:\n    f.__annotations__\nexcept NameError:\n    print(\"NameError\")\n```",
+      "options": [
+        "`defined NameError`",
+        "`NameError` when `def` runs, before anything is printed",
+        "`defined`",
+        "`defined {'x': 'Undefined', 'return': 'None'}`"
+      ],
+      "answer": 0,
+      "explain": "In 3.14 annotations are evaluated lazily (PEP 649): `def` succeeds, and the names are only resolved when someone asks for `__annotations__`. `annotationlib.get_annotations` with `Format.FORWARDREF` or `Format.STRING` can read them without failing."
+    },
+    {
+      "id": "py-typ-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ntype Pair[T] = tuple[T, T]\n\nprint(type(Pair).__name__, Pair.__value__)\n```",
+      "options": [
+        "`TypeAliasType tuple[T, T]`",
+        "`type tuple[T, T]`",
+        "`GenericAlias tuple[T, T]`",
+        "`TypeAliasType Pair`"
+      ],
+      "answer": 0,
+      "explain": "The `type` statement (3.12+) creates a lazily evaluated `TypeAliasType`; `__value__` holds the aliased type."
+    },
+    {
+      "id": "py-typ-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ntry:\n    print(isinstance([1], list[int]))\nexcept TypeError:\n    print(\"TypeError\")\n```",
+      "options": [
+        "`TypeError`",
+        "`True`",
+        "`False`",
+        "`[1]`"
+      ],
+      "answer": 0,
+      "explain": "Parameterised generics are not run-time classes: `isinstance` refuses them. Check `isinstance(x, list)` and, if needed, the items yourself."
+    },
+    {
+      "id": "py-typ-05",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does the annotation `def find(name: str) -> User | None` tell the caller?",
+      "options": [
+        "The function may return `None`, so the result must be checked before use",
+        "The `name` argument may be omitted",
+        "The function raises when no user is found",
+        "Python converts a missing user into `None` at run time"
+      ],
+      "answer": 0,
+      "explain": "`X | None` (the same as `Optional[X]`) is about the **value**, not about the parameter being optional. A type checker forces a `None` check before attribute access."
+    },
+    {
+      "id": "py-typ-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "With `def mean(xs: list[float]) -> float`, mypy rejects `mean(ints)` where `ints: list[int]`. Why, and what is the usual fix?",
+      "options": [
+        "`list` is invariant because it is mutable; annotate the parameter as `Sequence[float]`, which is covariant",
+        "`int` is not compatible with `float`; convert the items first",
+        "mypy cannot infer `list[int]`; add `cast`",
+        "`float` must be written `float | int` in every annotation"
+      ],
+      "answer": 0,
+      "explain": "If `list[int]` were a `list[float]`, the function could append `1.5` to the caller's list of ints. Read-only `Sequence` (or `Iterable`) is covariant and accepts it. Plain `int` arguments are accepted where `float` is expected."
+    },
+    {
+      "id": "py-typ-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which annotation best describes a parameter that must be a function taking an `int` and a `str` and returning `bool`?",
+      "options": [
+        "`Callable[[int, str], bool]`",
+        "`Callable[int, str, bool]`",
+        "`Callable[bool, [int, str]]`",
+        "`Function[(int, str), bool]`"
+      ],
+      "answer": 0,
+      "explain": "`Callable` takes a list of argument types and then the return type. `collections.abc.Callable` is the preferred import."
+    },
+    {
+      "id": "py-typ-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A method `def set_name(self, n: str) -> ???: ...; return self` is used for chaining, including on subclasses. What should replace `???`?",
+      "options": [
+        "`Self`",
+        "The base class name",
+        "`object`",
+        "`type[Self]`"
+      ],
+      "answer": 0,
+      "explain": "`typing.Self` means \"the type of the instance the method was called on\", so `Child().set_name(...)` is typed as `Child`, not as the base class."
+    },
+    {
+      "id": "py-typ-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In `def biggest[T: (int, str)](a: T, b: T) -> T`, what does `(int, str)` mean?",
+      "options": [
+        "`T` is constrained: it must be exactly `int` or exactly `str`, and both arguments use the same one",
+        "`T` must be a tuple of an `int` and a `str`",
+        "`T` has an upper bound of `int | str`, so `biggest(1, 'a')` is allowed",
+        "It is a default type used when nothing can be inferred"
+      ],
+      "answer": 0,
+      "explain": "A tuple after the colon lists **constraints**. A single type after the colon (`T: Hashable`) is an upper **bound**: any subtype is allowed."
+    },
+    {
+      "id": "py-typ-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Inside `def f(x: int | str):`, which check lets a type checker narrow `x` to `str` in the `if` branch?",
+      "options": [
+        "`if isinstance(x, str):`",
+        "`if type(x).__name__ == \"str\":`",
+        "`if hasattr(x, \"upper\"):`",
+        "`if x:`"
+      ],
+      "answer": 0,
+      "explain": "Checkers understand `isinstance`, `is None`, `==` with literals and user-defined `TypeIs`/`TypeGuard` functions. String comparisons of type names and `hasattr` do not narrow a union."
+    },
+    {
+      "id": "py-typ-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which `typing` construct restricts a parameter to the exact values `\"asc\"` or `\"desc\"`? Give its name.",
+      "match": "exact",
+      "accept": [
+        "Literal",
+        "typing.Literal"
+      ],
+      "explain": "`Literal[\"asc\", \"desc\"]` lets the checker reject any other string."
+    },
+    {
+      "id": "py-typ-12",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Using the 3.12+ generic syntax (no `TypeVar`), write `first[T](xs: list[T], default: T) -> T` that returns the first item of `xs`, or `default` if `xs` is empty.",
+      "starter": "def first(xs, default):\n    return xs[0]\n",
+      "solution": "def first[T](xs: list[T], default: T) -> T:\n    return xs[0] if xs else default\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "first([3, 4], 0)",
+          "expected": 3
+        },
+        {
+          "expr": "first([], 'x')",
+          "expected": "x"
+        },
+        {
+          "expr": "first([None], 1) is None",
+          "expected": true
+        },
+        {
+          "expr": "[p.__name__ for p in first.__type_params__]",
+          "expected": [
+            "T"
+          ]
+        },
+        {
+          "expr": "first.__annotations__['default'] is first.__type_params__[0]",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`def f[T](...)` declares the type parameter in place; it is stored in `__type_params__`. `xs[0] if xs else default` keeps a falsy first item such as `None` or `0`."
+    },
+    {
+      "id": "py-typ-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a generic class `Stack[T]` (3.12+ syntax) with `push(item: T) -> None`, `pop() -> T` (raises `IndexError` when empty), `peek() -> T | None` and `__len__`.",
+      "starter": "class Stack:\n    def __init__(self):\n        self.items = []\n",
+      "solution": "class Stack[T]:\n    def __init__(self) -> None:\n        self._items: list[T] = []\n\n    def push(self, item: T) -> None:\n        self._items.append(item)\n\n    def pop(self) -> T:\n        if not self._items:\n            raise IndexError(\"pop from empty stack\")\n        return self._items.pop()\n\n    def peek(self) -> T | None:\n        return self._items[-1] if self._items else None\n\n    def __len__(self) -> int:\n        return len(self._items)\n",
+      "setup": "def _use():\n    s = Stack()\n    s.push(1)\n    s.push(2)\n    return [s.pop(), s.peek(), len(s)]\n\ndef _empty():\n    try:\n        Stack().pop()\n    except IndexError:\n        return \"IndexError\"\n    return \"no error\"\n",
+      "tests": [
+        {
+          "expr": "_use()",
+          "expected": [
+            2,
+            1,
+            1
+          ]
+        },
+        {
+          "expr": "Stack().peek()",
+          "expected": null
+        },
+        {
+          "expr": "_empty()",
+          "expected": "IndexError"
+        },
+        {
+          "expr": "[p.__name__ for p in Stack.__type_params__]",
+          "expected": [
+            "T"
+          ]
+        },
+        {
+          "expr": "len(Stack[int]())",
+          "expected": 0
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`class Stack[T]` makes the class generic, so `Stack[int]()` works and checkers track the item type. The hints change nothing at run time."
+    },
+    {
+      "id": "py-typ-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Define a `TypedDict` called `Movie` with required keys `title: str` and `year: int` and an optional key `rating: float` (use `NotRequired`). Then write `is_movie(d: object) -> TypeIs[Movie]` that returns `True` only for a dict whose required keys have the right types and whose `rating`, if present, is a float.",
+      "starter": "from typing import TypedDict\n\nclass Movie(TypedDict):\n    pass\n\ndef is_movie(d):\n    return isinstance(d, dict)\n",
+      "solution": "from typing import NotRequired, TypedDict, TypeIs\n\nclass Movie(TypedDict):\n    title: str\n    year: int\n    rating: NotRequired[float]\n\ndef is_movie(d: object) -> TypeIs[Movie]:\n    if not isinstance(d, dict):\n        return False\n    if not isinstance(d.get(\"title\"), str) or type(d.get(\"year\")) is not int:\n        return False\n    return \"rating\" not in d or isinstance(d[\"rating\"], float)\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "sorted(Movie.__required_keys__)",
+          "expected": [
+            "title",
+            "year"
+          ]
+        },
+        {
+          "expr": "sorted(Movie.__optional_keys__)",
+          "expected": [
+            "rating"
+          ]
+        },
+        {
+          "expr": "is_movie({'title': 'Up', 'year': 2009})",
+          "expected": true
+        },
+        {
+          "expr": "is_movie({'title': 'Up', 'year': '2009'})",
+          "expected": false
+        },
+        {
+          "expr": "is_movie({'title': 'Up', 'year': 2009, 'rating': 8.3})",
+          "expected": true
+        },
+        {
+          "expr": "is_movie(['Up', 2009])",
+          "expected": false
+        },
+        {
+          "expr": "repr(is_movie.__annotations__['return'])",
+          "expected": "typing.TypeIs[submission.Movie]"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A `TypedDict` is a plain `dict` at run time, so validating untrusted data needs explicit checks. Returning `TypeIs[Movie]` tells the checker that `d` is a `Movie` in the `True` branch."
+    },
+    {
+      "id": "py-typ-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Type hints are never enforced at run time. What do they buy a project, and where do you still need run-time validation?",
+      "model_answer": "Hints let a static checker (mypy, pyright) find whole classes of bugs before the code runs: wrong argument types, a missing `None` check on `X | None`, misspelled attributes, wrong return types, unhandled union members. They document the interface for readers and power editor navigation and refactoring. They are free at run time (and in 3.14 annotations are evaluated lazily), but Python does not check them, so any data that crosses a trust boundary (JSON from a request, a config file, CLI arguments, `TypedDict` values) still needs explicit validation, with `isinstance` checks or a validation library. `TypeIs` functions connect the two: run-time checks that also narrow the static type.",
+      "rubric": [
+        "A static checker catches type errors before running the code",
+        "Specific example: `None` handling, wrong argument or return types, typos",
+        "Hints document the interface and help tools and refactoring",
+        "Hints are not checked at run time",
+        "External data at trust boundaries still needs run-time validation"
+      ],
+      "explain": "Static checks for your code, run-time checks for input."
+    }
+  ]
+}

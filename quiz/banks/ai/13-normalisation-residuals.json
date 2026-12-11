@@ -1,0 +1,432 @@
+{
+  "track": "ai",
+  "phase": "Phase 2 · Deep learning core",
+  "order": 13,
+  "title": "Normalisation and residual connections",
+  "est_hours": 8,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p2-norm-01",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `layer_norm(X, gamma=None, beta=None, eps=1e-5)`. `X` is a list of rows; normalise each row over its own entries with the population (biased) variance: `(x - mean) / sqrt(var + eps)`, then multiply by `gamma` and add `beta` elementwise when given. Return a new list of rows.",
+      "starter": "def layer_norm(X, gamma=None, beta=None, eps=1e-5):\n    pass\n",
+      "solution": "import math\n\ndef layer_norm(X, gamma=None, beta=None, eps=1e-5):\n    out = []\n    for row in X:\n        d = len(row)\n        mu = sum(row) / d\n        var = sum((v - mu) ** 2 for v in row) / d\n        inv = 1.0 / math.sqrt(var + eps)\n        y = [(v - mu) * inv for v in row]\n        if gamma is not None:\n            y = [g * v for g, v in zip(gamma, y)]\n        if beta is not None:\n            y = [v + b for v, b in zip(y, beta)]\n        out.append(y)\n    return out\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "layer_norm([[1.0, 2.0, 3.0, 4.0]])",
+          "expected": [
+            [
+              -1.3416354199689269,
+              -0.447211806656309,
+              0.447211806656309,
+              1.3416354199689269
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "layer_norm([[1.0, 2.0, 3.0, 4.0], [10.0, 0.0, -10.0, 5.0]], [1.0, 2.0, 0.5, -1.0], [0.0, 0.1, 0.2, 0.3])",
+          "expected": [
+            [
+              -1.3416354199689269,
+              -0.794423613312618,
+              0.4236059033281545,
+              -1.0416354199689268
+            ],
+            [
+              1.1832158484401933,
+              -0.2380616709829124,
+              -0.560638759711553,
+              -0.20709250647436866
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "layer_norm([[5.0, 5.0, 5.0]], None, [0.5, -0.5, 1.0])",
+          "expected": [
+            [
+              0.5,
+              -0.5,
+              1.0
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "layer_norm([[10000.0, 10000.01, 9999.99]])",
+          "expected": [
+            [
+              0.0,
+              1.1420804814435732,
+              -1.1420804814435732
+            ]
+          ],
+          "tol": 1e-06
+        },
+        {
+          "expr": "layer_norm([[3.0]])",
+          "expected": [
+            [
+              0.0
+            ]
+          ],
+          "tol": 1e-09
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Statistics come from each row alone, so the result does not depend on the other rows, and the same code works at batch size 1 and in training and inference alike. A constant row has variance 0; eps keeps the division finite and the output is just beta. These match `torch.nn.functional.layer_norm`."
+    },
+    {
+      "id": "ai-p2-norm-02",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `rms_norm(x, weight=None, eps=1e-6)` for one vector `x` (a list): divide every entry by `sqrt(mean(x²) + eps)`, then multiply elementwise by `weight` if given. No mean subtraction and no bias.",
+      "starter": "def rms_norm(x, weight=None, eps=1e-6):\n    pass\n",
+      "solution": "import math\n\ndef rms_norm(x, weight=None, eps=1e-6):\n    ms = sum(v * v for v in x) / len(x)\n    inv = 1.0 / math.sqrt(ms + eps)\n    y = [v * inv for v in x]\n    if weight is not None:\n        y = [w * v for w, v in zip(weight, y)]\n    return y\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "rms_norm([3.0, 4.0])",
+          "expected": [
+            0.8485281034827337,
+            1.1313708046436448
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "rms_norm([1.0, 2.0, 3.0, 4.0], [1.0, 0.5, 2.0, -1.0])",
+          "expected": [
+            0.3651483473268884,
+            0.3651483473268884,
+            2.1908900839613303,
+            -1.4605933893075536
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "rms_norm([0.0, 0.0, 0.0])",
+          "expected": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "rms_norm([101.0, 102.0, 103.0])",
+          "expected": [
+            0.9901643550564255,
+            0.9999679625322317,
+            1.0097715700080379
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "rms_norm([-2.0], eps=0.0)",
+          "expected": [
+            -1.0
+          ],
+          "tol": 1e-12
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "RMSNorm rescales by the root mean square only. Compared with LayerNorm it keeps invariance to rescaling the input but not to shifting it: the test with values near 100 gives outputs near 1, not centred ones. An all-zero vector gives zeros because eps keeps the denominator positive. These match `torch.nn.functional.rms_norm` with `eps` passed explicitly."
+    },
+    {
+      "id": "ai-p2-norm-03",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `batchnorm_train(X, running_mean, running_var, momentum=0.1, eps=1e-5)` for one training-mode step of BatchNorm without affine parameters, following `torch.nn.BatchNorm1d`. `X` is N rows by C channels. Normalise each channel with the batch mean and the **biased** batch variance. Update the running statistics as `(1 - momentum) * running + momentum * batch_stat`, using the **unbiased** batch variance for `running_var`. Return `(out, new_running_mean, new_running_var)`. Raise `ValueError` when N < 2.",
+      "starter": "def batchnorm_train(X, running_mean, running_var, momentum=0.1, eps=1e-5):\n    pass\n",
+      "solution": "import math\n\ndef batchnorm_train(X, running_mean, running_var, momentum=0.1, eps=1e-5):\n    n = len(X)\n    if n < 2:\n        raise ValueError(\"need more than one value per channel\")\n    c = len(X[0])\n    mean = [sum(row[j] for row in X) / n for j in range(c)]\n    var = [sum((row[j] - mean[j]) ** 2 for row in X) / n for j in range(c)]\n    out = [[(row[j] - mean[j]) / math.sqrt(var[j] + eps) for j in range(c)] for row in X]\n    rm = [(1 - momentum) * r + momentum * m for r, m in zip(running_mean, mean)]\n    rv = [(1 - momentum) * r + momentum * v * n / (n - 1) for r, v in zip(running_var, var)]\n    return out, rm, rv\n",
+      "setup": "def _raises():\n    try:\n        batchnorm_train([[1.0, 2.0]], [0.0, 0.0], [1.0, 1.0])\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "batchnorm_train([[1.0, 2.0], [3.0, 6.0]], [0.0, 0.0], [1.0, 1.0])",
+          "expected": [
+            [
+              [
+                -0.9999950000374997,
+                -0.9999987500023437
+              ],
+              [
+                0.9999950000374997,
+                0.9999987500023437
+              ]
+            ],
+            [
+              0.2,
+              0.4
+            ],
+            [
+              1.1,
+              1.7000000000000002
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "batchnorm_train([[1.0, -1.0, 0.0], [2.0, 0.0, 0.0], [6.0, 4.0, 0.0], [3.0, 1.0, 0.0]], [0.5, 0.5, 0.5], [2.0, 2.0, 2.0], momentum=0.2)",
+          "expected": [
+            [
+              [
+                -1.0690434404458735,
+                -1.0690434404458735,
+                0.0
+              ],
+              [
+                -0.5345217202229368,
+                -0.5345217202229368,
+                0.0
+              ],
+              [
+                1.6035651606688102,
+                1.6035651606688102,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                0.0
+              ]
+            ],
+            [
+              1.0,
+              0.6000000000000001,
+              0.4
+            ],
+            [
+              2.5333333333333337,
+              2.5333333333333337,
+              1.6
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "batchnorm_train([[1.0], [3.0]], [0.0], [1.0], momentum=1.0)",
+          "expected": [
+            [
+              [
+                -0.9999950000374997
+              ],
+              [
+                0.9999950000374997
+              ]
+            ],
+            [
+              2.0
+            ],
+            [
+              2.0
+            ]
+          ],
+          "tol": 1e-09
+        },
+        {
+          "expr": "_raises()",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Training mode normalises with the batch's own statistics, which is why the output for one example depends on the rest of the batch. The running averages are only bookkeeping for evaluation. PyTorch's `momentum` is the weight of the new value (0.1 by default), not the decay of the old one, and the running variance uses n/(n − 1). With N = 1 the batch variance is 0 and every output would be 0, so PyTorch refuses it."
+    },
+    {
+      "id": "ai-p2-norm-04",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "A `BatchNorm1d` in training mode has `running_var = 1.0` for a channel, default momentum 0.1. A batch arrives whose values in that channel are `[1.0, 3.0]`. What is `running_var` afterwards?",
+      "match": "number",
+      "accept": [
+        1.1
+      ],
+      "tol": 1e-09,
+      "explain": "The batch variance used for normalisation is the biased one, 1. The running estimate is updated with the unbiased one, 2 (n/(n − 1) = 2). New value 0.9 · 1 + 0.1 · 2 = 1.1. Using the biased variance gives 1.0, and treating momentum as the weight on the old value gives 1.9."
+    },
+    {
+      "id": "ai-p2-norm-05",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Activations in a transformer have shape (B, T, D). Over which entries does LayerNorm compute each mean and variance?",
+      "options": [
+        "The D features of a single token: one mean and variance per (b, t) position",
+        "The B examples at each (t, d): one statistic per feature and position",
+        "All B·T tokens for each feature d",
+        "The T positions of one sequence for each feature d"
+      ],
+      "answer": 0,
+      "explain": "LayerNorm normalises each token vector by itself, so it needs no batch, behaves the same in training and inference, and is unaffected by padding or batch composition. BatchNorm would instead average each feature over the batch (and positions)."
+    },
+    {
+      "id": "ai-p2-norm-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`nn.BatchNorm2d(C)` receives a tensor of shape (N, C, H, W) in training mode. Over which axes is each statistic computed?",
+      "options": [
+        "Over N, H and W: one mean and variance per channel",
+        "Over C, H and W: one mean and variance per example",
+        "Over N only: one statistic per (c, h, w) location",
+        "Over H and W only: one statistic per (n, c) pair"
+      ],
+      "answer": 0,
+      "explain": "Convolutional BatchNorm shares statistics across spatial positions because the same filter produced them, so each channel's statistic is averaged over N·H·W values. Per-example, per-channel statistics over H and W is instance norm; over C, H and W per example is layer norm (or group norm with one group)."
+    },
+    {
+      "id": "ai-p2-norm-07",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many learnable parameters does `torch.nn.LayerNorm(768)` have with its default arguments?",
+      "match": "number",
+      "accept": [
+        1536
+      ],
+      "tol": 0,
+      "explain": "A gain (weight) and a bias of size 768 each: 1536. `torch.nn.RMSNorm(768)` has only the 768 gains, and `BatchNorm2d(768)` also has 1536 learnable parameters plus running-mean and running-variance buffers that are not learnable."
+    },
+    {
+      "id": "ai-p2-norm-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What happens?\n\n```python\nbn = torch.nn.BatchNorm1d(4)\nbn.train()\nbn(torch.randn(1, 4))\n```",
+      "options": [
+        "ValueError: expected more than 1 value per channel when training",
+        "It returns zeros, because each channel's batch variance is 0",
+        "It silently uses the running statistics instead",
+        "It returns the input unchanged"
+      ],
+      "answer": 0,
+      "explain": "In training mode the statistics come from the batch, and a single value per channel has variance 0, so every output would be 0 (or β). PyTorch raises instead. In `eval()` mode the same call works, using the running statistics. This bites when the last batch of an epoch has size 1; `drop_last=True` avoids it."
+    },
+    {
+      "id": "ai-p2-norm-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A CNN with BatchNorm gives different predictions for the same image depending on which other images are in the batch, at inference time. What is the most likely cause?",
+      "options": [
+        "The model is still in training mode, so BatchNorm normalises with each batch's statistics; `model.eval()` makes it use the running statistics",
+        "The running statistics were not saved in the checkpoint",
+        "Dropout is active, so outputs are random",
+        "BatchNorm always depends on the batch; this is expected at inference"
+      ],
+      "answer": 0,
+      "explain": "Batch dependence at inference is the signature of training-mode BatchNorm. Dropout would make repeated runs on the same batch differ, not depend on the batch's composition. Running statistics are buffers and are included in `state_dict()`."
+    },
+    {
+      "id": "ai-p2-norm-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How does RMSNorm differ from LayerNorm?",
+      "options": [
+        "It skips mean subtraction and the bias, dividing by the root mean square only; it keeps invariance to rescaling the input but loses invariance to shifting it, and is cheaper",
+        "It normalises over the batch instead of the features",
+        "It uses the unbiased variance instead of the biased one",
+        "It is LayerNorm without the learnable gain"
+      ],
+      "answer": 0,
+      "explain": "Zhang and Sennrich argued that LayerNorm's benefit comes mostly from re-scaling, not re-centring. Dropping the mean saves a reduction and the bias; RMSNorm is used in many recent LLMs. It keeps the learnable gain."
+    },
+    {
+      "id": "ai-p2-norm-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Compare post-LN `x = LN(x + F(x))` (original transformer) with pre-LN `x = x + F(LN(x))`. Which statement is right?",
+      "options": [
+        "Pre-LN keeps an identity path from the input to the output of the whole stack, so gradients reach early layers undiminished and training is stable without a long warmup; post-LN puts a normalisation on the main path after every block and typically needs warmup",
+        "Post-LN has an identity path; pre-LN does not",
+        "They are mathematically equivalent up to a reparameterisation",
+        "Pre-LN cannot be trained with Adam"
+      ],
+      "answer": 0,
+      "explain": "In pre-LN the residual stream is a sum x₀ + Σ Fᵢ, so ∂x_L/∂x₀ contains the identity. In post-LN every block's output is renormalised on the main path. Xiong et al. (2020) showed post-LN has large gradients near the output at initialisation and depends on warmup. Pre-LN stacks usually add a final LayerNorm before the output head."
+    },
+    {
+      "id": "ai-p2-norm-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "LayerNorm with no affine parameters and `eps = 1e-5` is applied to `[1, 2, 3, 4]`. What is the first output? Give 4 decimals.",
+      "match": "number",
+      "accept": [
+        -1.3416354199689269
+      ],
+      "tol": 0.0002,
+      "explain": "Mean 2.5, biased variance (2.25 + 0.25 + 0.25 + 2.25) / 4 = 1.25. (1 − 2.5) / sqrt(1.25) ≈ −1.3416. Using the unbiased variance 5/3 gives −1.1619, a common slip."
+    },
+    {
+      "id": "ai-p2-norm-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A block computes `y = x + F(x)`. What does the residual connection do to the gradient?",
+      "options": [
+        "∂y/∂x = I + ∂F/∂x, so the upstream gradient reaches x directly through the identity term even when ∂F/∂x is small",
+        "It doubles the gradient, which is why residual networks need smaller learning rates",
+        "It stops gradients from flowing through F",
+        "It makes ∂y/∂x orthogonal, so its norm is exactly 1"
+      ],
+      "answer": 0,
+      "explain": "Without the skip, the gradient through L layers is a product of L Jacobians and can shrink or grow geometrically. With it, the product expands into a sum of paths including the pure identity, so very deep networks (ResNets, transformers) remain trainable."
+    },
+    {
+      "id": "ai-p2-norm-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A `Linear` layer is followed directly by BatchNorm (with its own learnable shift). Why is the linear layer's bias usually turned off?",
+      "options": [
+        "BatchNorm subtracts the per-channel batch mean, which removes any constant added before it, so that bias has zero gradient and no effect; BatchNorm's own shift takes its role",
+        "The bias would make the running variance wrong",
+        "Biases cannot be trained when BatchNorm is present",
+        "It is kept off only to save memory; the outputs would differ slightly"
+      ],
+      "answer": 0,
+      "explain": "(Wx + b) − mean(Wx + b) = Wx − mean(Wx): b cancels exactly in training mode, and its gradient is exactly zero. ResNet-style code writes `Conv2d(..., bias=False)` before BatchNorm for this reason."
+    },
+    {
+      "id": "ai-p2-norm-15",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A pre-LN residual stream starts with variance 1. Each of 24 residual branches adds an output that is independent of the stream and has variance 1. What is the standard deviation of the stream at the end?",
+      "match": "number",
+      "accept": [
+        5.0
+      ],
+      "tol": 1e-09,
+      "explain": "Variances of independent terms add: 1 + 24 = 25, standard deviation 5. The stream keeps growing with depth, which is why GPT-2 scales the initialisation of the projection at the end of each residual branch by 1/sqrt(N) for N residual layers, keeping the final variance near that of the input."
+    },
+    {
+      "id": "ai-p2-norm-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain how BatchNorm behaves differently in training and evaluation mode and what the running statistics are for, then explain why transformers use LayerNorm or RMSNorm instead.",
+      "model_answer": "In training mode BatchNorm normalises each channel with the mean and biased variance of the current batch (over N, or over N, H and W for images), then applies a learnable scale and shift. The output for one example therefore depends on the others in the batch, and the batch statistics are part of the computation graph, so gradients flow through them. At the same time it updates running estimates: running ← (1 − momentum)·running + momentum·batch_stat, using the unbiased variance. In evaluation mode it uses these running estimates instead, so the layer becomes a fixed affine map per channel and predictions no longer depend on the batch. Problems follow from the mismatch: small or unrepresentative batches give noisy statistics; a final batch of one example fails in training mode; forgetting model.eval() makes inference batch-dependent; and the running estimates can be stale after the weights change a lot. Transformers process variable-length sequences with padding, are trained with batches that are split across devices, and generate one token at a time at inference, where batch statistics are meaningless. LayerNorm computes statistics per token over its features, so it is identical in training and inference, needs no running buffers and is independent of batch size and sequence length. RMSNorm keeps only the re-scaling and drops the mean and bias, which is cheaper and works as well in practice.",
+      "rubric": [
+        "Training mode uses per-channel batch mean and biased variance, so outputs depend on the batch",
+        "Running mean and unbiased running variance are updated with PyTorch's momentum convention",
+        "Evaluation mode uses the running statistics, giving a fixed per-channel affine map",
+        "Names a failure mode: batch size 1, small batches, or forgetting model.eval()",
+        "LayerNorm/RMSNorm normalise per token over features: same in train and inference, no batch dependence",
+        "Connects this to transformer needs: padding, variable length, token-by-token generation, distributed batches"
+      ],
+      "explain": "BatchNorm's statistics belong to the batch, LayerNorm's to the example; that one difference explains both the train/eval split and why sequence models avoid BatchNorm."
+    },
+    {
+      "id": "ai-p2-norm-17",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which variance does `torch.nn.LayerNorm` use when normalising?",
+      "options": [
+        "The biased (population) variance, dividing by D",
+        "The unbiased variance, dividing by D − 1",
+        "The running variance accumulated during training",
+        "The variance over the batch dimension"
+      ],
+      "answer": 0,
+      "explain": "The docs state that the variance is computed with the biased estimator, equivalent to `torch.var(input, unbiased=False)`. Only BatchNorm's running variance uses the unbiased estimate."
+    }
+  ]
+}

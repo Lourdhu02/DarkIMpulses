@@ -1,0 +1,306 @@
+{
+  "track": "python",
+  "phase": "Phase 4 · Typing and quality",
+  "order": 12,
+  "title": "pytest and hypothesis",
+  "est_hours": 4,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-test-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "In which order do the parts of this fixture run for one test?\n\n```python\n@pytest.fixture\ndef db():\n    conn = connect()\n    yield conn\n    conn.close()\n```",
+      "options": [
+        "`connect()`, the test, `conn.close()`, even if the test fails",
+        "`connect()`, `conn.close()`, then the test",
+        "The test, then `connect()` and `conn.close()`",
+        "`connect()`, the test, and `conn.close()` only if the test passes"
+      ],
+      "answer": 0,
+      "explain": "Code before `yield` is setup, the yielded value is injected into the test, and code after `yield` is teardown, which runs whether the test passed or failed."
+    },
+    {
+      "id": "py-test-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A fixture is declared with `@pytest.fixture(scope=\"module\")`. How often does its setup run?",
+      "options": [
+        "Once per test module (file), shared by every test in it that requests it",
+        "Once per test function",
+        "Once per test session",
+        "Once per class in the module"
+      ],
+      "answer": 0,
+      "explain": "The default scope is `function`. Wider scopes (`class`, `module`, `package`, `session`) share one instance, so the tests must not mutate it."
+    },
+    {
+      "id": "py-test-03",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Where must a fixture live so tests in `tests/` and `tests/api/` can use it **without importing it**?",
+      "options": [
+        "In `tests/conftest.py`",
+        "In `tests/__init__.py`",
+        "In any file whose name starts with `fixture_`",
+        "In `pyproject.toml` under `[tool.pytest.ini_options]`"
+      ],
+      "answer": 0,
+      "explain": "pytest discovers `conftest.py` files and makes their fixtures available to tests in that directory and below."
+    },
+    {
+      "id": "py-test-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "How many test cases does pytest collect from this function?\n\n```python\n@pytest.mark.parametrize(\"a\", [1, 2, 3])\n@pytest.mark.parametrize(\"b\", [0, 1])\ndef test_add(a, b):\n    assert a + b >= a\n```",
+      "match": "number",
+      "accept": [
+        6
+      ],
+      "explain": "Stacked `parametrize` decorators combine as a Cartesian product: 3 × 2 = 6."
+    },
+    {
+      "id": "py-test-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which test passes?",
+      "options": [
+        "`assert 0.1 + 0.2 == pytest.approx(0.3)`",
+        "`assert 0.1 + 0.2 == 0.3`",
+        "`assert round(0.1 + 0.2, 20) == 0.3`",
+        "`assert pytest.approx(0.1 + 0.2) > 0.29`"
+      ],
+      "answer": 0,
+      "explain": "Binary floats make `0.1 + 0.2` equal `0.30000000000000004`. `approx` compares with a relative tolerance (1e-6 by default). It supports `==` but not ordering comparisons."
+    },
+    {
+      "id": "py-test-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`with pytest.raises(ValueError, match=\"must be positive\"):` passes when the block raises `ValueError(\"amount must be positive: -3\")`. Why?",
+      "options": [
+        "`match` is a regular expression applied with `re.search` to the exception's string",
+        "`match` compares the whole message for equality",
+        "`match` is ignored when the type matches",
+        "`match` checks only the start of the message"
+      ],
+      "answer": 0,
+      "explain": "Because it is `re.search`, the pattern can match anywhere; characters like `.` or `(` in the expected text need escaping (`re.escape`)."
+    },
+    {
+      "id": "py-test-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A test needs a temporary directory, an environment variable set only during the test, and the printed output of the code under test. Which built-in fixtures?",
+      "options": [
+        "`tmp_path`, `monkeypatch`, `capsys`",
+        "`tmpdir_factory`, `os.environ`, `caplog`",
+        "`tmp_path`, `setenv`, `stdout`",
+        "`tempfile`, `monkeypatch`, `capfd_session`"
+      ],
+      "answer": 0,
+      "explain": "`tmp_path` is a fresh `pathlib.Path` per test; `monkeypatch.setenv` is undone after the test; `capsys.readouterr()` returns the captured `out` and `err`."
+    },
+    {
+      "id": "py-test-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does pytest's assertion rewriting give you when `assert result == expected` fails?",
+      "options": [
+        "A report showing both values and, for containers, the differing items",
+        "Nothing extra; you must pass a message",
+        "It retries the assertion once",
+        "It turns the failure into a warning"
+      ],
+      "answer": 0,
+      "explain": "pytest rewrites `assert` statements in test modules to explain the failure, which is why plain `assert` is preferred over `self.assertEqual`."
+    },
+    {
+      "id": "py-test-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A Hypothesis test fails on the list `[-7, 0, 13, 2, -1]`. What does Hypothesis report?",
+      "options": [
+        "A shrunk, simpler input that still fails, such as `[0, -1]`",
+        "The original random list exactly as generated",
+        "Every failing input it saw",
+        "Only the random seed"
+      ],
+      "answer": 0,
+      "explain": "Shrinking repeatedly simplifies a failing example while it still fails, so the report shows a minimal case. Failures are also saved in the example database and replayed first next run."
+    },
+    {
+      "id": "py-test-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Which property is the strongest test for `encode`/`decode` functions?",
+      "options": [
+        "`decode(encode(x)) == x` for any generated `x` (round trip)",
+        "`encode(x) != x` for any `x`",
+        "`len(encode(x)) > 0` for any `x`",
+        "`encode` does not raise for one hand-picked example"
+      ],
+      "answer": 0,
+      "explain": "A round-trip property checks both functions against each other over many inputs. Other common properties: invariants (sorting keeps length and items) and comparison against a simple oracle."
+    },
+    {
+      "id": "py-test-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which pytest option reruns only the tests that failed in the previous run? Give the short option.",
+      "match": "exact",
+      "accept": [
+        "--lf",
+        "--last-failed"
+      ],
+      "explain": "`--lf` (`--last-failed`) uses the cache in `.pytest_cache`. `--ff` runs the failures first, then the rest."
+    },
+    {
+      "id": "py-test-12",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `approx_eq(a, b, rel=1e-6, abs_tol=1e-12)` that returns `True` when `|a - b|` is at most the larger of `rel * |b|` and `abs_tol`, like `pytest.approx` does with its defaults.",
+      "starter": "def approx_eq(a, b, rel=1e-6, abs_tol=1e-12):\n    return a == b\n",
+      "solution": "def approx_eq(a, b, rel=1e-6, abs_tol=1e-12):\n    return abs(a - b) <= max(rel * abs(b), abs_tol)\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "approx_eq(0.1 + 0.2, 0.3)",
+          "expected": true
+        },
+        {
+          "expr": "approx_eq(1.0, 1.01)",
+          "expected": false
+        },
+        {
+          "expr": "approx_eq(1e-13, 0.0)",
+          "expected": true
+        },
+        {
+          "expr": "approx_eq(1000000.5, 1000000.0)",
+          "expected": true
+        },
+        {
+          "expr": "approx_eq(1.0, 1.01, rel=0.05)",
+          "expected": true
+        },
+        {
+          "expr": "approx_eq(-2.0, 2.0)",
+          "expected": false
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A relative tolerance scales with the expected value; the absolute tolerance rescues comparisons against zero, where any relative tolerance is zero."
+    },
+    {
+      "id": "py-test-13",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write a context manager `raises(exc_type, match=None)` that behaves like `pytest.raises`: if the block raises `exc_type` (and, when `match` is given, `re.search(match, str(e))` succeeds) the exception is swallowed; if the block raises nothing, raise `AssertionError`; if the message does not match, raise `AssertionError`; any other exception type propagates unchanged.",
+      "starter": "from contextlib import contextmanager\n\n@contextmanager\ndef raises(exc_type, match=None):\n    yield\n",
+      "solution": "import re\nfrom contextlib import contextmanager\n\n@contextmanager\ndef raises(exc_type, match=None):\n    try:\n        yield\n    except exc_type as e:\n        if match is not None and not re.search(match, str(e)):\n            raise AssertionError(f\"{str(e)!r} does not match {match!r}\") from e\n    else:\n        raise AssertionError(f\"did not raise {exc_type.__name__}\")\n",
+      "setup": "def _t(fn, exc, match=None):\n    try:\n        with raises(exc, match=match):\n            fn()\n    except AssertionError:\n        return \"AssertionError\"\n    except Exception as e:\n        return type(e).__name__\n    return \"passed\"\n",
+      "tests": [
+        {
+          "expr": "_t(lambda: int('x'), ValueError)",
+          "expected": "passed"
+        },
+        {
+          "expr": "_t(lambda: 1, ValueError)",
+          "expected": "AssertionError"
+        },
+        {
+          "expr": "_t(lambda: int('x'), ValueError, 'invalid literal')",
+          "expected": "passed"
+        },
+        {
+          "expr": "_t(lambda: int('x'), ValueError, '^nope')",
+          "expected": "AssertionError"
+        },
+        {
+          "expr": "_t(lambda: {}['k'], ValueError)",
+          "expected": "KeyError"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`try/except/else` around the `yield` covers all three outcomes: the expected exception is caught, `else` means nothing was raised, and other exceptions are not caught so they propagate."
+    },
+    {
+      "id": "py-test-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `run_with_fixture(fixture, test)`, which mimics a pytest yield fixture. `fixture` is a generator function: run it up to its `yield`, call `test(value)` with the yielded value, then always run the code after the `yield` (teardown), even if the test raised. Return the test's result, or re-raise the test's exception after teardown.",
+      "starter": "def run_with_fixture(fixture, test):\n    return test(next(fixture()))\n",
+      "solution": "def run_with_fixture(fixture, test):\n    gen = fixture()\n    value = next(gen)\n    try:\n        return test(value)\n    finally:\n        try:\n            next(gen)\n        except StopIteration:\n            pass\n",
+      "setup": "def _ok():\n    log = []\n    def fx():\n        log.append(\"setup\")\n        yield 5\n        log.append(\"teardown\")\n    return [run_with_fixture(fx, lambda v: v * 2), log]\n\ndef _fail():\n    log = []\n    def fx():\n        log.append(\"setup\")\n        yield 5\n        log.append(\"teardown\")\n    def bad(v):\n        raise ValueError\n    try:\n        run_with_fixture(fx, bad)\n    except ValueError:\n        return [\"ValueError\", log]\n    return [\"no error\", log]\n\ndef _value():\n    def fx():\n        yield [\"a\", \"b\"]\n    return run_with_fixture(fx, lambda v: v)\n",
+      "tests": [
+        {
+          "expr": "_ok()",
+          "expected": [
+            10,
+            [
+              "setup",
+              "teardown"
+            ]
+          ]
+        },
+        {
+          "expr": "_fail()",
+          "expected": [
+            "ValueError",
+            [
+              "setup",
+              "teardown"
+            ]
+          ]
+        },
+        {
+          "expr": "run_with_fixture(lambda: iter([5]), lambda v: v * 2)",
+          "expected": 10
+        },
+        {
+          "expr": "_value()",
+          "expected": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Resuming the generator after the test runs the teardown code; `StopIteration` marks its normal end. `finally` makes teardown happen on failure too, and the test's exception still propagates."
+    },
+    {
+      "id": "py-test-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Compare example-based tests with property-based tests (Hypothesis). Name two kinds of property and say what shrinking is for.",
+      "model_answer": "Example-based tests check specific inputs you thought of, so they only find bugs you already suspected. Property-based tests state a rule that must hold for every input, and Hypothesis generates many inputs from strategies (for example `st.lists(st.integers())`), including edge cases like empty lists, zero, huge numbers and odd strings. Common properties: round trip (`decode(encode(x)) == x`), invariants (sorting keeps the same items and gives an ordered result), and an oracle (compare against a slow but obviously correct implementation). When a property fails, Hypothesis shrinks the input to a minimal failing example, which makes the bug easy to understand, and stores it so it is replayed on the next run. The two styles complement each other: examples document intent, properties find the cases you missed.",
+      "rubric": [
+        "Example tests only cover inputs you thought of",
+        "Property tests state a rule and check it on many generated inputs",
+        "Names round trip as one property",
+        "Names another property: invariant or oracle",
+        "Shrinking reduces a failure to a minimal example",
+        "The two styles complement each other"
+      ],
+      "explain": "Properties find the inputs you would not have written."
+    },
+    {
+      "id": "py-test-16",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which command runs only the tests whose names contain `parse` but not `slow`?",
+      "options": [
+        "`pytest -k \"parse and not slow\"`",
+        "`pytest -m parse --skip slow`",
+        "`pytest --only parse -x slow`",
+        "`pytest -k parse -k !slow`"
+      ],
+      "answer": 0,
+      "explain": "`-k` takes an expression over test names (and marks via keywords) with `and`, `or`, `not`. `-m` selects by marker."
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+{
+ "track": "ai",
+ "phase": "Phase 3 · Transformers and LLMs from scratch",
+ "order": 37,
+ "title": "Data pipelines and evaluation",
+ "est_hours": 9,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p3-data-01",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `jaccard(a, b, n=3)`: the Jaccard similarity of the sets of word n-grams (split on whitespace) of two strings. If both sets are empty return 1.0.",
+   "starter": "def jaccard(a, b, n=3):\n    pass\n",
+   "solution": "def shingles(text, n):\n    w = text.split()\n    return {tuple(w[i:i + n]) for i in range(len(w) - n + 1)}\n\n\ndef jaccard(a, b, n=3):\n    sa, sb = shingles(a, n), shingles(b, n)\n    if not sa and not sb:\n        return 1.0\n    return len(sa & sb) / len(sa | sb)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "jaccard('the cat sat on the mat', 'the cat sat on the mat')",
+     "expected": 1.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "jaccard('the cat sat on the mat', 'the cat sat on a mat')",
+     "expected": 0.3333333333333333,
+     "tol": 1e-09
+    },
+    {
+     "expr": "jaccard('a b c d', 'w x y z')",
+     "expected": 0.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "jaccard('a b', 'c d')",
+     "expected": 1.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "jaccard('a b c d e', 'a b c', 2)",
+     "expected": 0.5,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Shingling turns a document into a set, and Jaccard is intersection over union. One changed word removes up to n shingles, so near-duplicates still score high. Two texts too short for any n-gram compare as identical by the stated convention."
+  },
+  {
+   "id": "ai-p3-data-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "MinHash estimates Jaccard similarity. What is the probability that two sets get the same minimum under one random hash permutation?",
+   "options": [
+    "Their Jaccard similarity",
+    "The size of the intersection",
+    "0.5 regardless of the sets",
+    "The cosine similarity of their count vectors"
+   ],
+   "answer": 0,
+   "explain": "The minimum over the union is equally likely to be any element of it; the two minima agree exactly when that element is in the intersection. Averaging many hashes gives an unbiased estimate."
+  },
+  {
+   "id": "ai-p3-data-03",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "MinHash LSH with b = 20 bands of r = 5 rows. Two documents have Jaccard similarity 0.8. What is the probability they become a candidate pair? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    0.9996439421
+   ],
+   "tol": 0.0001,
+   "explain": "A band matches with probability s^r; the pair is a candidate if any band matches: 1 - (1 - 0.8^5)^20 = 0.9996. At s = 0.3 the same scheme gives about 0.047, which is the S-curve LSH relies on."
+  },
+  {
+   "id": "ai-p3-data-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Same scheme (b = 20, r = 5). Probability that a pair with Jaccard 0.3 becomes a candidate? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.0474942591
+   ],
+   "tol": 0.001,
+   "explain": "1 - (1 - 0.3^5)^20 = 1 - (1 - 0.00243)^20 = 0.047. Raising r sharpens the threshold; raising b lowers it."
+  },
+  {
+   "id": "ai-p3-data-05",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Exact deduplication hashes each document. What does it miss?",
+   "options": [
+    "Byte-identical copies",
+    "Near-duplicates: the same text with a changed header, date or whitespace",
+    "Nothing",
+    "Documents shorter than 50 words"
+   ],
+   "answer": 1,
+   "explain": "Any one-byte change gives a different hash. Web crawls are full of templated near-copies, which is why fuzzy deduplication with MinHash or suffix arrays is used as well."
+  },
+  {
+   "id": "ai-p3-data-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does deduplicating the training set help a language model, beyond saving compute?",
+   "options": [
+    "It increases the vocabulary size",
+    "Repeated text is memorised and over-weighted; removing it reduces verbatim regurgitation and makes the validation split a fairer test",
+    "It removes the need for a validation set",
+    "It lowers the learning rate automatically"
+   ],
+   "answer": 1,
+   "explain": "Lee et al. 2021 (*Deduplicating Training Data Makes Language Models Better*) found many near-duplicates in common corpora, that models emit memorised text less after deduplication, and that train/test overlap inflated evaluation."
+  },
+  {
+   "id": "ai-p3-data-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The GPT-3 paper (Brown et al. 2020) filtered Common Crawl for quality. How?",
+   "options": [
+    "By hand-labelling every document",
+    "With a classifier trained to tell curated high-quality reference corpora from raw crawl, keeping documents it scored as similar to the references",
+    "By keeping only documents with more than 1,000 words",
+    "By keeping only English Wikipedia links"
+   ],
+   "answer": 1,
+   "explain": "They trained a classifier with high-quality corpora (WebText, Wikipedia, books) as positives and raw Common Crawl as negatives, sampled documents by its score, and fuzzily deduplicated. Classifier filtering inherits the reference corpora's biases."
+  },
+  {
+   "id": "ai-p3-data-08",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `contaminated(test, train, n)`: return `True` if any word n-gram (split on whitespace) of the test text also appears in the training text.",
+   "starter": "def contaminated(test, train, n):\n    pass\n",
+   "solution": "def contaminated(test, train, n):\n    t = test.split()\n    grams = {tuple(t[i:i + n]) for i in range(len(t) - n + 1)}\n    w = train.split()\n    for i in range(len(w) - n + 1):\n        if tuple(w[i:i + n]) in grams:\n            return True\n    return False\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "contaminated('what is two plus two', 'we know what is two plus two equals', 3)",
+     "expected": true
+    },
+    {
+     "expr": "contaminated('what is two plus two', 'two plus three', 3)",
+     "expected": false
+    },
+    {
+     "expr": "contaminated('a b c', 'a b c', 3)",
+     "expected": true
+    },
+    {
+     "expr": "contaminated('a b', 'a b c d', 3)",
+     "expected": false
+    },
+    {
+     "expr": "contaminated('x y z w', 'y z w q', 3)",
+     "expected": true
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "This is the shape of n-gram overlap checks used in contamination reports; GPT-3 used 13-grams. A test shorter than n has no n-grams and cannot be flagged, which is one of the method's blind spots."
+  },
+  {
+   "id": "ai-p3-data-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A benchmark question appears in the training data in paraphrased form. What does a 13-gram overlap check do?",
+   "options": [
+    "Detects it reliably",
+    "Likely misses it, because paraphrases share few long exact n-grams",
+    "Flags every test question",
+    "Removes it from training automatically"
+   ],
+   "answer": 1,
+   "explain": "Exact n-gram matching catches verbatim leaks. Paraphrased, translated or reformatted copies need embedding similarity or model-based checks, and even then contamination can only be bounded, not ruled out."
+  },
+  {
+   "id": "ai-p3-data-10",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A model scores 70.0 percent on a benchmark of 1,000 independent questions. What is the half-width of a 95 percent normal-approximation confidence interval, in percentage points? Give 2 decimals.",
+   "match": "number",
+   "accept": [
+    2.8403098423
+   ],
+   "tol": 0.02,
+   "explain": "Standard error sqrt(0.7 x 0.3 / 1000) = 1.45 points; times 1.96 gives 2.84. Two models 1 point apart on this benchmark are not distinguishable from one run."
+  },
+  {
+   "id": "ai-p3-data-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Model A (32k vocabulary) has validation perplexity 12; model B (100k vocabulary) has 15 on the same text. What can you conclude?",
+   "options": [
+    "A is better",
+    "B is better",
+    "Nothing directly; per-token perplexities depend on the tokenizer. Compare bits per byte (or loss per character) instead",
+    "They are equal after dividing by vocabulary size"
+   ],
+   "answer": 2,
+   "explain": "B's tokens cover more text each, so each token is harder to predict. Normalising total loss by bytes of text gives a tokenizer-independent number."
+  },
+  {
+   "id": "ai-p3-data-12",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "On a 4-way multiple-choice benchmark, what accuracy does random guessing give?",
+   "options": [
+    "0 percent",
+    "25 percent",
+    "50 percent",
+    "It depends on model size"
+   ],
+   "answer": 1,
+   "explain": "One in four. Report scores against this floor: 30 percent on a 4-way benchmark is barely above chance."
+  },
+  {
+   "id": "ai-p3-data-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The same model scores differently on a multiple-choice benchmark when you change only the prompt format (letter answers versus scoring each option's log-likelihood). What does that tell you?",
+   "options": [
+    "The model is broken",
+    "Benchmark numbers depend on the evaluation protocol; compare models only under the same harness, prompt and scoring",
+    "Log-likelihood scoring is always wrong",
+    "Letter answers are always more accurate"
+   ],
+   "answer": 1,
+   "explain": "Formatting, few-shot examples, normalisation of option likelihoods by length and answer extraction all move scores by points. Published numbers are comparable only when the protocol is stated and shared."
+  },
+  {
+   "id": "ai-p3-data-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why should deduplication be run across the train and validation split boundary, not only within each split?",
+   "options": [
+    "To make the splits the same size",
+    "A validation document with a near-copy in training measures memorisation, so validation loss becomes optimistic",
+    "Because validation data must be shuffled",
+    "It is not needed"
+   ],
+   "answer": 1,
+   "explain": "Splitting after deduplication (or removing validation items that have near-duplicates in training) keeps the validation loss an estimate of generalisation."
+  },
+  {
+   "id": "ai-p3-data-15",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In a data mixture, upweighting a small high-quality source (for example code) means what in practice?",
+   "options": [
+    "Deleting the other sources",
+    "Sampling it more often than its share of tokens, which means repeating it for several epochs while larger sources are seen once or less",
+    "Training on it last only",
+    "Doubling its learning rate"
+   ],
+   "answer": 1,
+   "explain": "Mixture weights set how often each source is sampled. Upweighting a small source repeats it; too many repeats lead to memorisation, so mixtures balance quality against repetition."
+  },
+  {
+   "id": "ai-p3-data-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Design a pipeline that turns a raw web crawl into pretraining data for a small LM. Order the stages and say what each one removes and what it can get wrong.",
+   "model_answer": "1. Text extraction from HTML (boilerplate removal): drops navigation and markup; can drop content or keep menus. 2. Language identification: keeps the target languages; misfires on short or code-mixed text. 3. Heuristic quality filters (length, symbol-to-word ratio, repeated lines, stop-word presence, as in the Gopher rules): removes spam and gibberish; can remove legitimate tables, code or dialects. 4. Model-based quality filter (a classifier against a reference corpus, or perplexity under a small LM): keeps text that looks like the reference; imports the reference's biases. 5. Safety and PII filtering: removes toxic content and personal data; false positives remove discussions of those topics. 6. Deduplication: exact (hash) and near-duplicate (MinHash LSH on n-gram shingles), across the whole corpus and across splits; too aggressive a threshold removes templates that are legitimately similar. 7. Decontamination against evaluation sets with n-gram overlap. 8. Tokenisation and mixing with set weights. Each filter should be checked by reading samples of what was removed and by small-model ablations.",
+   "rubric": [
+    "Extraction and language ID first",
+    "Heuristic filters and a model-based quality filter, with their biases",
+    "Deduplication: exact and near-duplicate, across splits",
+    "Decontamination against evaluation sets",
+    "PII and safety filtering",
+    "Validation by inspecting removed samples and small-model ablations"
+   ],
+   "explain": "Every stage trades recall for precision; the only way to know the trade is to look at what was removed and train small models on the variants."
+  }
+ ]
+}

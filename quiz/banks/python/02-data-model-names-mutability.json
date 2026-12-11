@@ -1,0 +1,351 @@
+{
+  "track": "python",
+  "phase": "Phase 1 · Core language from memory",
+  "order": 2,
+  "title": "Data model, names and mutability",
+  "est_hours": 5,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-dm-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\na = [1, 2]\nb = a\nb.append(3)\nprint(a)\n```",
+      "options": [
+        "`[1, 2, 3]`",
+        "`[1, 2]`",
+        "`[3]`",
+        "`[1, 2] [1, 2, 3]`"
+      ],
+      "answer": 0,
+      "explain": "`b = a` copies the reference, not the list. Both names point at the same object, so a change made through `b` is visible through `a`."
+    },
+    {
+      "id": "py-dm-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\na = [1, 2]\nb = a\na += [3]\nc = a\na = a + [4]\nprint(b, c, a)\n```",
+      "options": [
+        "`[1, 2, 3] [1, 2, 3] [1, 2, 3, 4]`",
+        "`[1, 2] [1, 2, 3] [1, 2, 3, 4]`",
+        "`[1, 2, 3, 4] [1, 2, 3, 4] [1, 2, 3, 4]`",
+        "`[1, 2, 3] [1, 2, 3, 4] [1, 2, 3, 4]`"
+      ],
+      "answer": 0,
+      "explain": "`a += [3]` mutates the list in place, so `b` sees it. `a = a + [4]` builds a new list and rebinds only the name `a`; `b` and `c` still point at the old one."
+    },
+    {
+      "id": "py-dm-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef add(x, acc=[]):\n    acc.append(x)\n    return acc\n\nadd(1)\nprint(add(2), add(3, []))\n```",
+      "options": [
+        "`[1, 2] [3]`",
+        "`[2] [3]`",
+        "`[1, 2] [1, 2, 3]`",
+        "`[2] [1, 2, 3]`"
+      ],
+      "answer": 0,
+      "explain": "The default list is created once, when `def` runs, and is shared by every call that omits `acc`. The call that passes its own list is not affected."
+    },
+    {
+      "id": "py-dm-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ng = [[0] * 2] * 2\ng[0][0] = 1\nprint(g)\n```",
+      "options": [
+        "`[[1, 0], [1, 0]]`",
+        "`[[1, 0], [0, 0]]`",
+        "`[[1, 1], [1, 1]]`",
+        "`[[1, 0]]`"
+      ],
+      "answer": 0,
+      "explain": "`[row] * 2` repeats the reference to one inner list. Both rows are the same object. Build independent rows with `[[0] * 2 for _ in range(2)]`."
+    },
+    {
+      "id": "py-dm-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport copy\n\na = [[1], [2]]\nb = copy.copy(a)\nb.append([3])\nb[0].append(9)\nprint(a)\n```",
+      "match": "regex",
+      "accept": [
+        "\\[\\[1, ?9\\], ?\\[2\\]\\]"
+      ],
+      "explain": "`copy.copy` makes a new outer list whose items are the same inner lists. Appending to `b` does not touch `a`, but mutating the shared inner list `b[0]` does. `copy.deepcopy` would separate them fully."
+    },
+    {
+      "id": "py-dm-06",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\na = [1]\nb = [1]\nprint(a == b, a is b)\n```",
+      "options": [
+        "`True False`",
+        "`True True`",
+        "`False False`",
+        "`False True`"
+      ],
+      "answer": 0,
+      "explain": "`==` compares values; `is` compares identity. Two separately built lists are equal but are different objects."
+    },
+    {
+      "id": "py-dm-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nt = ([1], 2)\ntry:\n    t[0] += [5]\nexcept TypeError:\n    print(\"error\", t)\n```",
+      "options": [
+        "`error ([1, 5], 2)`",
+        "`error ([1], 2)`",
+        "`([1, 5], 2)` with no error",
+        "Nothing: the `TypeError` is not caught"
+      ],
+      "answer": 0,
+      "explain": "`t[0] += [5]` first extends the list in place (that works), then tries to assign the result back to `t[0]`, which a tuple forbids. The exception is raised after the mutation has already happened."
+    },
+    {
+      "id": "py-dm-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which of these values can be used as a dictionary key?",
+      "options": [
+        "`frozenset({1, 2})`",
+        "`(1, [2])`",
+        "`[1, 2]`",
+        "`{1, 2}`"
+      ],
+      "answer": 0,
+      "explain": "Keys must be hashable. Lists and sets are mutable and unhashable. A tuple is hashable only if everything inside it is, so `(1, [2])` fails. `frozenset` is immutable and hashable."
+    },
+    {
+      "id": "py-dm-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nx = 1\n\ndef f():\n    print(x)\n    x = 2\n\ntry:\n    f()\nexcept Exception as e:\n    print(type(e).__name__)\n```",
+      "options": [
+        "`UnboundLocalError`",
+        "`1`",
+        "`2`",
+        "`NameError`"
+      ],
+      "answer": 0,
+      "explain": "An assignment anywhere in a function makes that name local for the whole function. `print(x)` therefore reads the local `x` before it has a value. Reading the global would need `global x`, or no assignment in the function."
+    },
+    {
+      "id": "py-dm-10",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many of these eight values are truthy?\n\n```python\n[0, \"0\", [], [0], None, \"\", 0.0, \" \"]\n```",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "Falsy values are `0`, `0.0`, `None` and empty containers and strings. `\"0\"`, `[0]` and `\" \"` are non-empty, so they are truthy."
+    },
+    {
+      "id": "py-dm-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\ns = \"ab\"\nt = s\ns += \"c\"\nprint(t)\n```",
+      "options": [
+        "`ab`",
+        "`abc`",
+        "`c`",
+        "`ab abc`"
+      ],
+      "answer": 0,
+      "explain": "Strings are immutable. `s += \"c\"` builds a new string and rebinds `s`; `t` still refers to the original."
+    },
+    {
+      "id": "py-dm-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nd = {1: \"a\", True: \"b\", 1.0: \"c\"}\nprint(d)\n```",
+      "options": [
+        "`{1: 'c'}`",
+        "`{1: 'a', True: 'b', 1.0: 'c'}`",
+        "`{1.0: 'c'}`",
+        "`{1: 'a'}`"
+      ],
+      "answer": 0,
+      "explain": "`1`, `True` and `1.0` are equal and have the same hash, so they are one key. The first key object is kept and each later assignment replaces only the value."
+    },
+    {
+      "id": "py-dm-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "This function has the mutable-default bug. Fix it so that each call without `acc` starts from a new empty list, while a list that the caller passes is still appended to in place and returned.",
+      "starter": "def append_item(x, acc=[]):\n    acc.append(x)\n    return acc\n",
+      "solution": "def append_item(x, acc=None):\n    if acc is None:\n        acc = []\n    acc.append(x)\n    return acc\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "append_item(1)",
+          "expected": [
+            1
+          ]
+        },
+        {
+          "expr": "append_item(2)",
+          "expected": [
+            2
+          ]
+        },
+        {
+          "expr": "append_item(3, [1, 2])",
+          "expected": [
+            1,
+            2,
+            3
+          ]
+        },
+        {
+          "expr": "(lambda a: append_item(1, a) is a)([])",
+          "expected": true
+        },
+        {
+          "expr": "append_item(None)",
+          "expected": [
+            null
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Use `None` as the sentinel and create the list inside the body, so a new list is made on every call. Test with `is None`, not truthiness, or an empty list passed by the caller would be replaced."
+    },
+    {
+      "id": "py-dm-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "This function should return a grid of `rows` independent rows, each holding `cols` copies of `fill`. Changing one cell must not change any other row. Fix it.",
+      "starter": "def make_grid(rows, cols, fill=0):\n    return [[fill] * cols] * rows\n",
+      "solution": "def make_grid(rows, cols, fill=0):\n    return [[fill] * cols for _ in range(rows)]\n",
+      "setup": "def _poke(g):\n    g[0][0] = 9\n    return g\n",
+      "tests": [
+        {
+          "expr": "make_grid(2, 3)",
+          "expected": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "expr": "_poke(make_grid(2, 2))",
+          "expected": [
+            [
+              9,
+              0
+            ],
+            [
+              0,
+              0
+            ]
+          ]
+        },
+        {
+          "expr": "_poke(make_grid(3, 1, 'x'))",
+          "expected": [
+            [
+              9
+            ],
+            [
+              "x"
+            ],
+            [
+              "x"
+            ]
+          ]
+        },
+        {
+          "expr": "make_grid(0, 3)",
+          "expected": []
+        },
+        {
+          "expr": "make_grid(2, 0)",
+          "expected": [
+            [],
+            []
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`[row] * rows` repeats one reference. A comprehension evaluates `[fill] * cols` once per row, giving separate lists."
+    },
+    {
+      "id": "py-dm-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `deep_copy(obj)` without importing `copy`. It handles `list`, `tuple`, `dict` and `set` nested to any depth, and returns other values (numbers, strings, `None`) unchanged. The result must be equal to the input and share no mutable container with it. Container types are preserved.",
+      "starter": "def deep_copy(obj):\n    pass\n",
+      "solution": "def deep_copy(obj):\n    if isinstance(obj, list):\n        return [deep_copy(x) for x in obj]\n    if isinstance(obj, tuple):\n        return tuple(deep_copy(x) for x in obj)\n    if isinstance(obj, dict):\n        return {k: deep_copy(v) for k, v in obj.items()}\n    if isinstance(obj, set):\n        return set(obj)\n    return obj\n",
+      "setup": "def _independent(orig):\n    import json\n    before = json.dumps(orig, sort_keys=True)\n    c = deep_copy(orig)\n\n    def wreck(o):\n        if isinstance(o, list):\n            for x in o:\n                wreck(x)\n            o.append(\"X\")\n        elif isinstance(o, dict):\n            for v in o.values():\n                wreck(v)\n            o[\"X\"] = 1\n\n    wreck(c)\n    return json.dumps(orig, sort_keys=True) == before and c != orig\n",
+      "tests": [
+        {
+          "expr": "deep_copy([1, [2, 3], {'a': [4]}])",
+          "expected": [
+            1,
+            [
+              2,
+              3
+            ],
+            {
+              "a": [
+                4
+              ]
+            }
+          ]
+        },
+        {
+          "expr": "_independent([[1], {'k': [2]}])",
+          "expected": true
+        },
+        {
+          "expr": "type(deep_copy((1, [2]))).__name__",
+          "expected": "tuple"
+        },
+        {
+          "expr": "_independent({'a': {'b': [1]}})",
+          "expected": true
+        },
+        {
+          "expr": "deep_copy({1, 2}) == {1, 2}",
+          "expected": true
+        },
+        {
+          "expr": "deep_copy('text')",
+          "expected": "text"
+        },
+        {
+          "expr": "deep_copy([])",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Recurse into every container and rebuild it; immutable leaves can be shared safely. A set can only hold hashable (immutable) items, so a shallow copy of it is already independent."
+    },
+    {
+      "id": "py-dm-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "After `a = b = []` and `a.append(1)`, `b` is `[1]`. After `a = b = 0` and `a += 1`, `b` is still `0`. Explain the difference in terms of names, objects and mutability.",
+      "model_answer": "A name is a reference to an object; assignment binds a name and never copies. `a = b = []` binds both names to one list object. `append` mutates that object in place, so the change is visible through either name. Integers are immutable: `a += 1` cannot change the object `0`, so it creates a new object `1` and rebinds only `a`; `b` still refers to `0`. So the difference is mutation of a shared object against rebinding of one name. For mutable types `+=` mutates in place, for immutable types it rebinds. To get independent lists, create two (`a, b = [], []`) or copy.",
+      "rubric": [
+        "Names are references; assignment binds and does not copy",
+        "Both names refer to the same list object",
+        "`append` mutates the shared object, so both names see it",
+        "Integers are immutable, so `+=` creates a new object and rebinds only `a`",
+        "States the general rule: mutation is visible through every alias, rebinding is not"
+      ],
+      "explain": "The whole topic reduces to one distinction: changing an object against pointing a name at a different object."
+    }
+  ]
+}

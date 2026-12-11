@@ -1,0 +1,307 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 5: Design + mock interviews",
+  "order": 14,
+  "title": "Data modelling and constraints",
+  "est_hours": 6,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-model-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A `customers` table has a column `phones` holding `'555-1234, 555-9876'`. Which normal form does this break, and what is the fix?",
+      "options": [
+        "First normal form: values must be atomic; put phones in a separate table with one row per number",
+        "Third normal form: move `phones` to `orders`",
+        "Second normal form: add `phones` to the primary key",
+        "None: text columns can hold lists"
+      ],
+      "answer": 0,
+      "explain": "A list in one column cannot be indexed, constrained or joined properly. PostgreSQL arrays exist, but a child table is the normalised design."
+    },
+    {
+      "id": "pg-model-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`order_items(order_id, product_id, quantity, product_name)` has the key `(order_id, product_id)`. Which normal form does `product_name` violate?",
+      "options": [
+        "Second normal form: it depends on only part of the composite key (`product_id`)",
+        "First normal form",
+        "Third normal form only",
+        "None"
+      ],
+      "answer": 0,
+      "explain": "2NF forbids partial dependencies on a composite key. `product_name` belongs in `products`."
+    },
+    {
+      "id": "pg-model-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`employees(id, dept_id, dept_name)`: `dept_name` depends on `dept_id`, which depends on `id`. Which normal form is broken?",
+      "options": [
+        "Third normal form: a transitive dependency through a non-key column",
+        "Second normal form",
+        "First normal form",
+        "Boyce-Codd form only, never 3NF"
+      ],
+      "answer": 0,
+      "explain": "Renaming a department would mean updating many employee rows (an update anomaly). Move `dept_name` to `departments`."
+    },
+    {
+      "id": "pg-model-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "When is denormalising (storing a derived or duplicated value) a reasonable choice?",
+      "options": [
+        "When a measured read path is too slow and you have a reliable way to keep the copy correct (trigger, transaction, or a materialized view refreshed on schedule)",
+        "Always, because joins are slow",
+        "Never: normalised schemas are always faster",
+        "When the table has no primary key"
+      ],
+      "answer": 0,
+      "explain": "Denormalisation trades write complexity and consistency risk for read speed. Measure first and choose how the copy is kept in sync."
+    },
+    {
+      "id": "pg-model-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`orders.customer_id REFERENCES customers(id) ON DELETE CASCADE`. What happens when a customer is deleted?",
+      "options": [
+        "All of that customer's orders are deleted too",
+        "The delete fails while orders exist",
+        "The orders' `customer_id` becomes `NULL`",
+        "Nothing happens to orders"
+      ],
+      "answer": 0,
+      "explain": "`RESTRICT`/`NO ACTION` (the default) reject the delete; `SET NULL` clears the reference. Cascading deletes of business records such as orders is usually the wrong choice."
+    },
+    {
+      "id": "pg-model-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "You add `orders.customer_id REFERENCES customers(id)`. Which index does PostgreSQL create automatically?",
+      "options": [
+        "None on `orders.customer_id`; only the referenced side (`customers.id`) must already have a unique index",
+        "An index on `orders.customer_id`",
+        "Both sides get a new index",
+        "A hash index on `customer_id`"
+      ],
+      "answer": 0,
+      "explain": "Without an index on the referencing column, deleting or updating a customer scans `orders`, and joins from customers to orders can be slow. Add it yourself."
+    },
+    {
+      "id": "pg-model-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`price numeric CHECK (price > 0)`. Can a row be inserted with `price` `NULL`?",
+      "options": [
+        "Yes: a check passes when the expression is `NULL`; add `NOT NULL` to forbid it",
+        "No: `NULL > 0` fails the check",
+        "Only if there is a default",
+        "Only for the first row"
+      ],
+      "answer": 0,
+      "explain": "A `CHECK` constraint rejects only rows where it evaluates to false. Unknown counts as satisfied."
+    },
+    {
+      "id": "pg-model-08",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the modern PostgreSQL way to declare an auto-incrementing primary key?",
+      "options": [
+        "`id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY`",
+        "`id serial PRIMARY KEY` is the only way",
+        "`id int AUTO_INCREMENT PRIMARY KEY`",
+        "`id uuid DEFAULT next()`"
+      ],
+      "answer": 0,
+      "explain": "Identity columns are SQL-standard and their sequence belongs to the column. `serial` still works but is a shorthand for a separate sequence and default."
+    },
+    {
+      "id": "pg-model-09",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "How do you model a many-to-many relation between `students` and `courses`?",
+      "options": [
+        "A junction table `enrollments(student_id, course_id)` with foreign keys to both and the pair as primary key",
+        "An array of course ids in `students`",
+        "A `course_id` column in `students` and a `student_id` column in `courses`",
+        "One table with all columns of both"
+      ],
+      "answer": 0,
+      "explain": "The junction table can also carry attributes of the relationship, such as the enrolment date or grade."
+    },
+    {
+      "id": "pg-model-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which type should store money amounts such as invoice totals?",
+      "options": [
+        "`numeric(12, 2)` (or an integer number of cents)",
+        "`double precision`",
+        "`real`",
+        "`text`"
+      ],
+      "answer": 0,
+      "explain": "Binary floating point cannot represent most decimal fractions exactly, so sums drift. `numeric` is exact."
+    },
+    {
+      "id": "pg-model-11",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A room may not have two bookings whose time ranges overlap. Which PostgreSQL feature enforces this in the database?",
+      "options": [
+        "An exclusion constraint: `EXCLUDE USING gist (room_id WITH =, during WITH &&)` on a `tstzrange` column (with the `btree_gist` extension for the `=` part)",
+        "A `UNIQUE (room_id, starts_at)` constraint",
+        "A `CHECK (starts_at < ends_at)`",
+        "A foreign key to `rooms`"
+      ],
+      "answer": 0,
+      "explain": "Exclusion constraints generalise uniqueness to any operator; `&&` means \"overlaps\". Application-only checks race under concurrency."
+    },
+    {
+      "id": "pg-model-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Users are soft-deleted with `deleted_at`. A deleted user's email must be reusable by a new account. How do you enforce unique emails among active users?",
+      "options": [
+        "`CREATE UNIQUE INDEX ON users (email) WHERE deleted_at IS NULL`",
+        "`UNIQUE (email, deleted_at)`",
+        "`UNIQUE (email)`",
+        "A `CHECK (deleted_at IS NULL)`"
+      ],
+      "answer": 0,
+      "explain": "A partial unique index applies only to active rows. `UNIQUE (email, deleted_at)` does not work, since `NULL`s are distinct, so two active rows with the same email would both be allowed."
+    },
+    {
+      "id": "pg-model-13",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many tables does a normalised design need for students, courses and the many-to-many relation between them?",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "Two entity tables plus one junction table."
+    },
+    {
+      "id": "pg-model-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Relational division: return the `name` of every student enrolled in **every** course in `courses`. Order by `name`.\n\n```sql\nCREATE TABLE students (id int PRIMARY KEY, name text);\nCREATE TABLE courses (id int PRIMARY KEY, title text);\nCREATE TABLE enrollments (student_id int, course_id int, PRIMARY KEY (student_id, course_id));\nINSERT INTO students VALUES (1, 'Ana'), (2, 'Bo'), (3, 'Cy'), (4, 'Di');\nINSERT INTO courses VALUES (10, 'sql'), (11, 'python'), (12, 'dsa');\nINSERT INTO enrollments VALUES (1, 10), (1, 11), (1, 12), (2, 10), (2, 12), (3, 10), (3, 11), (3, 12), (4, 11);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT s.name FROM students s\n        WHERE NOT EXISTS (\n            SELECT 1 FROM courses c\n            WHERE NOT EXISTS (\n                SELECT 1 FROM enrollments e WHERE e.student_id = s.id AND e.course_id = c.id\n            )\n        )\n        ORDER BY s.name\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE students (id int PRIMARY KEY, name text);\\nCREATE TABLE courses (id int PRIMARY KEY, title text);\\nCREATE TABLE enrollments (student_id int, course_id int, PRIMARY KEY (student_id, course_id));\\nINSERT INTO students VALUES (1, 'Ana'), (2, 'Bo'), (3, 'Cy'), (4, 'Di');\\nINSERT INTO courses VALUES (10, 'sql'), (11, 'python'), (12, 'dsa');\\nINSERT INTO enrollments VALUES (1, 10), (1, 11), (1, 12), (2, 10), (2, 12), (3, 10), (3, 11), (3, 12), (4, 11);\\n\", 'nobody': \"CREATE TABLE students (id int PRIMARY KEY, name text);\\nCREATE TABLE courses (id int PRIMARY KEY, title text);\\nCREATE TABLE enrollments (student_id int, course_id int, PRIMARY KEY (student_id, course_id));\\nINSERT INTO students VALUES (1, 'A'), (2, 'B');\\nINSERT INTO courses VALUES (1, 'x'), (2, 'y');\\nINSERT INTO enrollments VALUES (1, 1), (2, 2);\\n\", 'one': \"CREATE TABLE students (id int PRIMARY KEY, name text);\\nCREATE TABLE courses (id int PRIMARY KEY, title text);\\nCREATE TABLE enrollments (student_id int, course_id int, PRIMARY KEY (student_id, course_id));\\nINSERT INTO students VALUES (5, 'Zed'), (6, 'Amy');\\nINSERT INTO courses VALUES (1, 'only');\\nINSERT INTO enrollments VALUES (5, 1), (6, 1);\\n\", 'stale': \"CREATE TABLE students (id int PRIMARY KEY, name text);\\nCREATE TABLE courses (id int PRIMARY KEY, title text);\\nCREATE TABLE enrollments (student_id int, course_id int, PRIMARY KEY (student_id, course_id));\\nINSERT INTO students VALUES (1, 'A');\\nINSERT INTO courses VALUES (1, 'x'), (2, 'y');\\nINSERT INTO enrollments VALUES (1, 1), (1, 99);\\n\"}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "Ana"
+            ],
+            [
+              "Cy"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'nobody')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'one')",
+          "expected": [
+            [
+              "Amy"
+            ],
+            [
+              "Zed"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'stale')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "\"Every course\" becomes \"no course without an enrolment\": a double `NOT EXISTS`. Counting (`HAVING count(DISTINCT course_id) = (SELECT count(*) FROM courses)`) also works if only valid course ids are counted; an enrolment pointing at a missing course must not count."
+    },
+    {
+      "id": "pg-model-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Chat app: for every conversation return `conversation_id` and the `body` of its latest message (highest `sent_at`; if two messages share it, the higher `id` wins). Order by `conversation_id`.\n\n```sql\nCREATE TABLE messages (id int PRIMARY KEY, conversation_id int, sent_at int, body text);\nINSERT INTO messages VALUES\n  (1, 100, 5, 'hi'), (2, 100, 9, 'how are you'), (3, 200, 2, 'ping'), (4, 100, 7, 'fine'), (5, 300, 1, 'yo'), (6, 200, 2, 'pong');\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT conversation_id, body FROM (\n            SELECT conversation_id, body,\n                   row_number() OVER (PARTITION BY conversation_id ORDER BY sent_at DESC, id DESC) AS rn\n            FROM messages\n        ) t\n        WHERE rn = 1\n        ORDER BY conversation_id\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE messages (id int PRIMARY KEY, conversation_id int, sent_at int, body text);\\nINSERT INTO messages VALUES\\n  (1, 100, 5, 'hi'), (2, 100, 9, 'how are you'), (3, 200, 2, 'ping'), (4, 100, 7, 'fine'), (5, 300, 1, 'yo'), (6, 200, 2, 'pong');\\n\", 'single': \"CREATE TABLE messages (id int PRIMARY KEY, conversation_id int, sent_at int, body text);\\nINSERT INTO messages VALUES (1, 1, 1, 'only');\\n\", 'ties': \"CREATE TABLE messages (id int PRIMARY KEY, conversation_id int, sent_at int, body text);\\nINSERT INTO messages VALUES (9, 5, 3, 'late id'), (4, 5, 3, 'early id'), (2, 6, 8, 'b'), (1, 6, 9, 'a');\\n\", 'empty': 'CREATE TABLE messages (id int PRIMARY KEY, conversation_id int, sent_at int, body text);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              100,
+              "how are you"
+            ],
+            [
+              200,
+              "pong"
+            ],
+            [
+              300,
+              "yo"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'single')",
+          "expected": [
+            [
+              1,
+              "only"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'ties')",
+          "expected": [
+            [
+              5,
+              "late id"
+            ],
+            [
+              6,
+              "a"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Latest row per key with an explicit tie-breaker. In PostgreSQL `DISTINCT ON (conversation_id) ... ORDER BY conversation_id, sent_at DESC, id DESC` does the same; an index on `(conversation_id, sent_at DESC, id DESC)` serves both."
+    },
+    {
+      "id": "pg-model-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Sketch a schema for a ride-booking app (riders, drivers, rides, payments). Name the key tables, keys and constraints that protect the data.",
+      "model_answer": "`riders(id identity PK, email unique not null, ...)`, `drivers(id PK, licence_no unique, status CHECK IN (...))`, `vehicles(id PK, driver_id FK, plate unique)`. `rides(id PK, rider_id FK not null, driver_id FK nullable until assigned, vehicle_id FK, status with a CHECK or enum (requested, accepted, in_progress, completed, cancelled), requested_at timestamptz not null, pickup/dropoff locations, fare numeric(10,2) CHECK (fare >= 0))`, with a CHECK that completed rides have a driver and an end time after the start. `payments(id PK, ride_id FK, amount numeric CHECK > 0, status, created_at timestamptz)`, with a unique idempotency key so a retried charge is not recorded twice. Indexes on every foreign key and on `(driver_id, status)` for dispatch queries; a partial unique index so a driver has at most one active ride (`WHERE status IN ('accepted', 'in_progress')`). Money is numeric, times are timestamptz, and state changes are done in transactions with row locks (`SELECT ... FOR UPDATE`) to avoid double assignment.",
+      "rubric": [
+        "Separate tables for riders, drivers (and vehicles), rides, payments with identity primary keys",
+        "Foreign keys with indexes on the referencing columns",
+        "CHECK constraints or enums for statuses and amounts; `numeric` for money, `timestamptz` for times",
+        "A partial unique index (or exclusion constraint) to stop a driver having two active rides",
+        "Idempotency or uniqueness for payments",
+        "Concurrency: transactions and row locks for assignment"
+      ],
+      "explain": "Let the database enforce the rules that must never break."
+    }
+  ]
+}

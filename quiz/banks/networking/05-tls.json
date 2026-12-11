@@ -1,0 +1,271 @@
+{
+  "track": "networking",
+  "phase": "Phase 3 · TLS and security",
+  "order": 5,
+  "title": "TLS 1.3, certificates and the chain of trust",
+  "est_hours": 10,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-tls-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Why does TLS use both asymmetric and symmetric cryptography?",
+      "options": [
+        "Symmetric ciphers are too weak for modern use, so asymmetric encryption is applied on top of every record",
+        "Asymmetric keys encrypt the request, symmetric keys encrypt the response",
+        "Asymmetric operations let two strangers agree on a key and prove identity but are slow; the fast symmetric cipher then protects the bulk data",
+        "Symmetric crypto authenticates the server, asymmetric crypto compresses the data"
+      ],
+      "answer": 2,
+      "explain": "Key exchange (ECDHE) and signatures are asymmetric and expensive, so they are used once per handshake. The shared secret they produce keys an AEAD cipher such as AES-GCM or ChaCha20-Poly1305 for everything after."
+    },
+    {
+      "id": "net-tls-02",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "How many round trips does a full TLS 1.3 handshake need before the client can send application data (TCP handshake not counted)?",
+      "match": "number",
+      "accept": [
+        1
+      ],
+      "tol": 0,
+      "explain": "ClientHello carries the key share, so the server's first flight completes the key exchange: 1 RTT. TLS 1.2 needed 2."
+    },
+    {
+      "id": "net-tls-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "An attacker copies a site's certificate (it is public) and presents it from their own server. Which handshake message can the attacker not produce?",
+      "options": [
+        "CertificateVerify: a signature over the handshake transcript made with the certificate's private key",
+        "Certificate: it is encrypted with the CA's private key",
+        "ServerHello: it contains the CA's signature",
+        "EncryptedExtensions: it needs the client's private key"
+      ],
+      "answer": 0,
+      "explain": "The certificate only binds a public key to a name. Possession of the matching private key is proven live by CertificateVerify, which signs this handshake's transcript, so it cannot be replayed from another session either."
+    },
+    {
+      "id": "net-tls-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which statement about what a domain-validated certificate for `shop.example` proves is correct?",
+      "options": [
+        "The company behind the site is legally registered and trustworthy",
+        "The server has not been compromised",
+        "The site's pages contain no malware",
+        "Whoever requested it controlled the domain `shop.example`, and the CA bound that name to this public key"
+      ],
+      "answer": 3,
+      "explain": "A DV certificate says one thing: name to key, vouched for by a CA after a domain-control check. It says nothing about the operator's honesty or the server's security."
+    },
+    {
+      "id": "net-tls-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A certificate has `Subject: CN=www.example.com` and `X509v3 Subject Alternative Name: DNS:example.com`. A browser opens `https://www.example.com`. What happens?",
+      "options": [
+        "It accepts, because the Common Name matches",
+        "It accepts, because `example.com` covers all its subdomains",
+        "It reports a name mismatch, because only the SAN entries are checked",
+        "It accepts but shows the connection as HTTP/1.1 only"
+      ],
+      "answer": 2,
+      "explain": "Clients match the hostname against the SAN extension and ignore the Common Name. A SAN of `example.com` covers exactly that name; subdomains need their own entry or a wildcard."
+    },
+    {
+      "id": "net-tls-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "HTTPS to your server works in Chrome, but `curl` and a Python client fail with 'unable to get local issuer certificate'. What is the most likely cause?",
+      "options": [
+        "The server's certificate has expired",
+        "The server sends only its leaf certificate and not the intermediate",
+        "curl and Python do not support TLS 1.3",
+        "The server does not send its root certificate"
+      ],
+      "answer": 1,
+      "explain": "The server must send leaf plus intermediates; the root comes from the client's trust store. Browsers often paper over a missing intermediate from cache or by fetching it, while curl and Python do not. `openssl s_client -showcerts` shows how many certificates are sent."
+    },
+    {
+      "id": "net-tls-07",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is SNI, and why is it needed?",
+      "options": [
+        "The hostname in the ClientHello, so a server with many sites on one IP can choose the right certificate",
+        "A serial number in the certificate, so clients can check revocation",
+        "A signature over the handshake, so the server proves key possession",
+        "A header in the HTTP request, so the proxy can route by host"
+      ],
+      "answer": 0,
+      "explain": "The certificate has to be chosen before any HTTP is exchanged, so the `Host` header is too late. Server Name Indication puts the wanted name in the first handshake message."
+    },
+    {
+      "id": "net-tls-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You capture a TLS 1.3 connection without the session keys. Which of these can you still read in Wireshark?",
+      "options": [
+        "The server's certificate",
+        "The HTTP request path",
+        "The HTTP response status code",
+        "The SNI hostname and ALPN list in the ClientHello"
+      ],
+      "answer": 3,
+      "explain": "ClientHello and ServerHello are in clear text. From the ServerHello on, everything is encrypted in TLS 1.3, including the certificate (it was visible in TLS 1.2). Encrypted Client Hello is the extension that hides SNI."
+    },
+    {
+      "id": "net-tls-09",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "An attacker records a TLS 1.3 session today and steals the server's certificate private key next year. Can they decrypt the recording?",
+      "options": [
+        "Yes: the certificate key decrypts the session key sent by the client",
+        "Yes, but only the server-to-client direction",
+        "No: the session keys came from an ephemeral (EC)DHE exchange, and the certificate key only signed the handshake",
+        "No: the certificate will have expired, which invalidates the key"
+      ],
+      "answer": 2,
+      "explain": "This is forward secrecy. TLS 1.3 removed static RSA key exchange; every full handshake uses fresh Diffie-Hellman values that are thrown away, so a later key theft allows impersonation going forward but not decryption of the past."
+    },
+    {
+      "id": "net-tls-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does mutual TLS add to a normal TLS handshake?",
+      "options": [
+        "The client and server each encrypt with the other's public key instead of a shared key",
+        "The server requests a certificate, and the client proves possession of its own private key",
+        "Two CAs must sign the server certificate",
+        "The handshake is done twice, once in each direction"
+      ],
+      "answer": 1,
+      "explain": "In mTLS the server sends CertificateRequest; the client answers with Certificate and CertificateVerify. Identity then rests on a private key instead of a password or bearer token, which is why service meshes use it."
+    },
+    {
+      "id": "net-tls-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which attack does the `Strict-Transport-Security` header defend against?",
+      "options": [
+        "An on-path attacker keeping the victim on plain HTTP by stripping the redirect to HTTPS",
+        "An attacker replaying 0-RTT data",
+        "A CA issuing a certificate for the wrong owner",
+        "Cross-site request forgery through cookies"
+      ],
+      "answer": 0,
+      "explain": "After seeing HSTS, the browser itself rewrites `http://` to `https://` for that host until `max-age` runs out and refuses to click through certificate errors. Only the very first visit is exposed, which the preload list covers."
+    },
+    {
+      "id": "net-tls-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "```text\n$ openssl s_client -connect localhost:8443 -servername lab.test </dev/null\nCONNECTED(00000003)\ndepth=0 CN=lab.test\nverify error:num=18:self-signed certificate\nverify return:1\n---\nCertificate chain\n 0 s:CN=lab.test\n   i:CN=lab.test\n---\nNew, TLSv1.3, Cipher is TLS_AES_256_GCM_SHA384\nVerify return code: 18 (self-signed certificate)\n```\n\nWhat does this output tell you?",
+      "options": [
+        "The handshake failed, so no cipher was negotiated",
+        "The server offered no certificate at all",
+        "The certificate is for a different hostname than `lab.test`",
+        "The TLS 1.3 handshake completed, but the certificate is its own issuer and chains to no trusted CA"
+      ],
+      "answer": 3,
+      "explain": "Subject (`s:`) and issuer (`i:`) are the same name: self-signed. `s_client` reports the verification error and carries on, so a protocol and cipher are still shown. curl would stop unless given the certificate with `--cacert`."
+    },
+    {
+      "id": "net-tls-13",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A site's chain is leaf, one intermediate CA, root CA. How many certificates should the server send in its Certificate message?",
+      "match": "number",
+      "accept": [
+        2
+      ],
+      "tol": 0,
+      "explain": "Leaf and intermediate. The root is already in the client's trust store; sending it adds bytes and no trust."
+    },
+    {
+      "id": "net-tls-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `name_matches(hostname, san)` that says whether `hostname` matches one SAN DNS entry, as a TLS client checks it:\n\n- comparison is case-insensitive\n- a wildcard is only valid as the whole leftmost label (`*.example.com`) and matches exactly one label\n- `*.example.com` matches neither `example.com` nor `a.b.example.com`\n- any other use of `*` (for example `w*.example.com` or `www.*.com`) never matches\n\nReturn `True` or `False`.",
+      "starter": "def name_matches(hostname, san):\n    pass\n",
+      "solution": "def name_matches(hostname, san):\n    host = hostname.lower().split(\".\")\n    pattern = san.lower().split(\".\")\n    if \"*\" in \"\".join(pattern[1:]):\n        return False\n    if pattern[0] == \"*\":\n        return len(host) == len(pattern) and len(pattern) > 1 and host[0] != \"\" and host[1:] == pattern[1:]\n    if \"*\" in pattern[0]:\n        return False\n    return host == pattern\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "name_matches('www.example.com', 'www.example.com')",
+          "expected": true
+        },
+        {
+          "expr": "name_matches('WWW.Example.COM', 'www.example.com')",
+          "expected": true
+        },
+        {
+          "expr": "name_matches('api.example.com', '*.example.com')",
+          "expected": true
+        },
+        {
+          "expr": "name_matches('example.com', '*.example.com')",
+          "expected": false
+        },
+        {
+          "expr": "name_matches('a.b.example.com', '*.example.com')",
+          "expected": false
+        },
+        {
+          "expr": "name_matches('www.example.com', 'example.com')",
+          "expected": false
+        },
+        {
+          "expr": "name_matches('www.example.com', 'w*.example.com')",
+          "expected": false
+        },
+        {
+          "expr": "name_matches('www.example.com', 'www.*.com')",
+          "expected": false
+        },
+        {
+          "expr": "name_matches('api.example.org', '*.example.com')",
+          "expected": false
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "These are the rules of RFC 9525 as browsers apply them. A wildcard standing for exactly one label is why `*.example.com` does not cover the bare domain: certificates list both names."
+    },
+    {
+      "id": "net-tls-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "How does HTTPS keep data secret, and how does the browser know it is talking to the real server? Answer with the TLS 1.3 handshake.",
+      "model_answer": "The client sends a ClientHello with the hostname (SNI), its supported cipher suites and an ephemeral ECDHE public value. The server answers with a ServerHello carrying its own ephemeral value. Each side combines its private value with the other's public one and gets the same shared secret, which an eavesdropper who saw only the public values cannot compute; traffic keys for a symmetric AEAD cipher are derived from it, and everything after the ServerHello is encrypted. That gives secrecy. For identity, the server sends its certificate chain and a CertificateVerify: a signature over the whole handshake so far, made with the private key that matches the certificate. The browser checks the chain up to a root in its trust store, the validity dates, and that the hostname appears in the SAN, then verifies the signature. Finished messages on both sides confirm that nobody altered the handshake. After 1 round trip the client sends HTTP inside the encrypted channel. Because the key exchange is ephemeral, stealing the certificate key later does not expose old sessions.",
+      "rubric": [
+        "Ephemeral (EC)DHE key shares in ClientHello and ServerHello produce a shared secret an observer cannot derive",
+        "Symmetric AEAD keys derived from it encrypt everything after the ServerHello",
+        "Server proves key possession with CertificateVerify, a signature over the transcript",
+        "Browser validates the chain to a trusted root, the dates, and the hostname against the SAN",
+        "Finished messages protect the handshake's integrity; 1 RTT in total",
+        "Forward secrecy: a later theft of the certificate key does not decrypt past sessions"
+      ],
+      "explain": "Two separate jobs: the key exchange gives secrecy, the certificate plus signature gives authentication. Either alone is not enough."
+    },
+    {
+      "id": "net-tls-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "How does TLS 1.3 session resumption work, and why should a server be careful with 0-RTT early data?",
+      "model_answer": "After a full handshake the server sends a NewSessionTicket. The client stores it with a pre-shared key (PSK) derived from that session. On the next connection it offers the PSK in its ClientHello, normally together with a fresh ECDHE share, and the server can skip sending and verifying certificates. With 0-RTT the client goes further and sends application data in that first flight, encrypted under a key derived only from the PSK, before hearing anything from the server. Two costs follow. The early data has no forward secrecy, since its key depends only on the stored PSK. And it can be replayed: an attacker who copies the first flight can send it again and the server may process the request twice. So servers accept early data only for requests that are safe to repeat, such as idempotent GETs, or reject it.",
+      "rubric": [
+        "NewSessionTicket gives the client a PSK for later connections",
+        "Resumption offers the PSK (usually plus fresh ECDHE) and skips the certificate exchange",
+        "0-RTT sends application data in the client's first flight",
+        "Early data can be replayed and is not forward secret",
+        "Restrict 0-RTT to idempotent, replay-safe requests or disable it"
+      ],
+      "explain": "RFC 8446 section 8 spells out the replay problem; many deployments allow 0-RTT only for GET."
+    }
+  ]
+}

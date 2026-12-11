@@ -1,0 +1,236 @@
+{
+  "track": "bash",
+  "phase": "Week 7 · GPU and Python environments",
+  "order": 14,
+  "title": "Python environments",
+  "est_hours": 3,
+  "plan_ref": "bash/14-python-envs.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-14-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "On Ubuntu 26.04, `python3 -m pip install requests` outside any venv fails with `error: externally-managed-environment`. What is the right response?",
+      "options": [
+        "Retry with `sudo pip install requests`",
+        "Add `--break-system-packages`",
+        "Create and use a venv (or pipx for a CLI tool, or `apt install python3-<name>` system-wide)",
+        "Delete `/usr/lib/python3.14/EXTERNALLY-MANAGED`"
+      ],
+      "answer": 2,
+      "explain": "The PEP 668 error is a guard rail: the system Python belongs to apt. Installing into it can break apt tools."
+    },
+    {
+      "id": "bash-14-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `source .venv/bin/activate` actually change?",
+      "options": [
+        "It copies packages into the system Python",
+        "It puts `.venv/bin` first on `PATH` (and changes the prompt); calling `.venv/bin/python` directly works without it",
+        "It starts a new shell running inside a container",
+        "It edits `~/.bashrc` permanently"
+      ],
+      "answer": 1,
+      "explain": "Activation is only a PATH change. Cron jobs and systemd units should call `.venv/bin/python` directly."
+    },
+    {
+      "id": "bash-14-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\npython3 -m venv --without-pip v1\nmv v1 v2\nprintf '#!/tmp/w/v1/bin/python\\nprint(1)\\n' > v2/bin/tool\nchmod +x v2/bin/tool\nv2/bin/tool; echo \"rc=$?\"\n```\n\n(run inside `/tmp/w`)",
+      "options": [
+        "`1` then `rc=0`",
+        "A `bad interpreter: No such file or directory` error, then `rc=126`",
+        "`rc=0` only",
+        "A Python `ModuleNotFoundError`, then `rc=1`"
+      ],
+      "answer": 1,
+      "explain": "Scripts in a venv's `bin`, such as `pip`, carry the venv's absolute path in their shebang. After a move that path is gone. Delete and recreate a venv instead of moving it."
+    },
+    {
+      "id": "bash-14-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`pip install numpy` succeeds but `python -c 'import numpy'` fails with ModuleNotFoundError. What is the likely cause and the habit that prevents it?",
+      "options": [
+        "numpy needs a reboot; always reboot after installing",
+        "`pip` and `python` point at different environments; use `python -m pip` and check `which python`",
+        "The wheel cache is corrupt; run `pip cache purge`",
+        "numpy must be installed with apt"
+      ],
+      "answer": 1,
+      "explain": "`python -m pip` installs into exactly the interpreter you will run."
+    },
+    {
+      "id": "bash-14-05",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which files belong in git for a uv project?",
+      "options": [
+        "`.venv/` and `uv.lock`",
+        "`pyproject.toml` and `uv.lock`; `.venv` goes in `.gitignore`",
+        "Only `pyproject.toml`",
+        "Only `.venv/`"
+      ],
+      "answer": 1,
+      "explain": "`pyproject.toml` lists what you asked for, `uv.lock` pins everything. A venv holds absolute paths and is rebuilt with `uv sync`."
+    },
+    {
+      "id": "bash-14-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You need a library that ships non-Python binaries (for example CUDA libraries or GDAL) that pip wheels do not cover. Which tool fits?",
+      "options": [
+        "pipx",
+        "conda, via Miniforge and the conda-forge channel",
+        "`python3 -m venv`",
+        "`sudo pip install`"
+      ],
+      "answer": 1,
+      "explain": "conda installs non-Python binaries too. pipx is for CLI tools; venv only isolates Python packages."
+    },
+    {
+      "id": "bash-14-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A server's 30 GB root disk fills up while downloading models, though `/data` has 2 TB free. Which fix lasts?",
+      "options": [
+        "Run `pip cache purge` before each download",
+        "Export `HF_HOME`, `PIP_CACHE_DIR`, `UV_CACHE_DIR` and `TORCH_HOME` pointing at `/data` in `~/.bashrc`",
+        "Download with `sudo` so files go to `/root`",
+        "Symlink `/usr` to `/data`"
+      ],
+      "answer": 1,
+      "explain": "pip, uv, Hugging Face and PyTorch all cache gigabytes under `~/.cache`. Point them at the big disk once per machine."
+    },
+    {
+      "id": "bash-14-08",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that creates a virtual environment in the folder `.venv` using the system Python.",
+      "match": "regex",
+      "accept": [
+        "python3?(\\.\\d+)?\\s+-m\\s+venv\\s+(\\./)?\\.venv/?"
+      ],
+      "explain": "`python3 -m venv .venv`. It needs the `python3-venv` package; without it you get \"ensurepip is not available\"."
+    },
+    {
+      "id": "bash-14-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "In a uv project, type the command that makes `.venv` match `uv.lock` exactly, for example after a `git pull`.",
+      "match": "regex",
+      "accept": [
+        "uv\\s+sync(\\s+--frozen|\\s+--locked)?"
+      ],
+      "explain": "`uv sync` installs, upgrades and removes packages until `.venv` matches the lock."
+    },
+    {
+      "id": "bash-14-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that makes the venv at `.venv` selectable in Jupyter as a kernel named `proj` (run with the venv's Python).",
+      "match": "regex",
+      "accept": [
+        "(\\.venv/bin/)?python3?\\s+-m\\s+ipykernel\\s+install\\s+(--user\\s+--name[= ]proj|--name[= ]proj\\s+--user)"
+      ],
+      "explain": "`python -m ipykernel install --user --name proj`, with `ipykernel` installed in that venv."
+    },
+    {
+      "id": "bash-14-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `hf` command that downloads only `config.json` from the repo `gpt2`.",
+      "match": "regex",
+      "accept": [
+        "(uvx\\s+)?hf\\s+download\\s+gpt2\\s+config\\.json"
+      ],
+      "explain": "`hf download REPO FILE`. The old `huggingface-cli` is gone in huggingface_hub 1.0."
+    },
+    {
+      "id": "bash-14-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A large `hf download` stops halfway when the connection drops. What should you do?",
+      "options": [
+        "Delete the cache and start over",
+        "Run the same command again: finished files are skipped",
+        "Switch to `wget` for each file",
+        "Add `--force-download`"
+      ],
+      "answer": 1,
+      "explain": "Re-running resumes. With `--local-dir`, the small `.cache/huggingface` folder inside the target is what lets later runs skip finished files."
+    },
+    {
+      "id": "bash-14-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `parse_req(line)` for one line of `pip freeze` output. Return `(name, version)` with the name lower-cased for a pinned line such as `Requests==2.32.3`. Return `None` for blank lines, comments (`#`) and anything without `==`. Strip surrounding whitespace.",
+      "starter": "def parse_req(line):\n    pass\n",
+      "solution": "def parse_req(line):\n    line = line.strip()\n    if not line or line.startswith('#') or '==' not in line:\n        return None\n    name, version = line.split('==', 1)\n    return (name.strip().lower(), version.strip())\n",
+      "setup": "",
+      "tests": [
+        {"expr": "parse_req('Requests==2.32.3')", "expected": ["requests", "2.32.3"]},
+        {"expr": "parse_req('  numpy==2.3.1\\n')", "expected": ["numpy", "2.3.1"]},
+        {"expr": "parse_req('# comment')", "expected": null},
+        {"expr": "parse_req('')", "expected": null},
+        {"expr": "parse_req('-e git+https://example.com/x.git#egg=x')", "expected": null},
+        {"expr": "parse_req('torch==2.9.0+cu128')", "expected": ["torch", "2.9.0+cu128"]}
+      ],
+      "time_limit_s": 5,
+      "explain": "Split once on `==` so local version tags such as `+cu128` stay intact. Package names are case-insensitive, so normalise them."
+    },
+    {
+      "id": "bash-14-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `freeze_diff(old, new)`. Both are `pip freeze` texts (lines `name==version`; ignore blanks and comments; names are case-insensitive). Return a sorted list of strings: `+name version` for packages only in `new`, `-name version` for packages only in `old`, and `~name old->new` for changed versions. Names in the output are lower-case.",
+      "starter": "def freeze_diff(old, new):\n    return []\n",
+      "solution": "def freeze_diff(old, new):\n    def parse(text):\n        out = {}\n        for line in text.splitlines():\n            line = line.strip()\n            if not line or line.startswith('#') or '==' not in line:\n                continue\n            n, v = line.split('==', 1)\n            out[n.strip().lower()] = v.strip()\n        return out\n    a, b = parse(old), parse(new)\n    res = []\n    for n in b.keys() - a.keys():\n        res.append(f'+{n} {b[n]}')\n    for n in a.keys() - b.keys():\n        res.append(f'-{n} {a[n]}')\n    for n in a.keys() & b.keys():\n        if a[n] != b[n]:\n            res.append(f'~{n} {a[n]}->{b[n]}')\n    return sorted(res)\n",
+      "setup": "",
+      "tests": [
+        {"expr": "freeze_diff('a==1\\nb==2\\n', 'a==1\\nb==3\\n')", "expected": ["~b 2->3"]},
+        {"expr": "freeze_diff('a==1\\n', 'a==1\\nC==0.5\\n')", "expected": ["+c 0.5"]},
+        {"expr": "freeze_diff('a==1\\nz==9\\n', 'a==1\\n')", "expected": ["-z 9"]},
+        {"expr": "freeze_diff('', '')", "expected": []},
+        {"expr": "freeze_diff('# old\\nNumPy==2.0\\n\\n', 'numpy==2.0\\n')", "expected": []},
+        {"expr": "freeze_diff('x==1\\ny==1\\n', 'y==2\\nw==3\\n')", "expected": ["+w 3", "-x 1", "~y 1->2"]}
+      ],
+      "time_limit_s": 5,
+      "explain": "Parse each side into a dict, then use set operations on the keys: new minus old, old minus new, and the shared names whose versions differ."
+    },
+    {
+      "id": "bash-14-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A colleague clones your project on a new machine. Explain how each of venv/pip, uv and conda reproduces the exact environment, and why a lock or freeze file matters.",
+      "model_answer": "With venv/pip: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, where `requirements.txt` came from `pip freeze` and pins every installed version. With uv: `uv sync` reads `uv.lock`, which pins the full dependency tree, and builds `.venv` to match; `pyproject.toml` only lists the direct dependencies. With conda: `conda env create -f environment.yml`, exported with `conda env export`. Without pinned versions, installing on another day picks newer releases and results drift. The `.venv` folder itself is never committed: it holds absolute paths and breaks when moved.",
+      "rubric": [
+        "venv: `pip install -r requirements.txt` from `pip freeze`",
+        "uv: `uv sync` from `uv.lock`; `pyproject.toml` lists direct deps",
+        "conda: `conda env create -f environment.yml`",
+        "Pinned versions stop drift between machines and days",
+        "Do not commit `.venv`; it records absolute paths"
+      ],
+      "explain": "The lock file plus one command gives the same versions everywhere."
+    },
+    {
+      "id": "bash-14-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Explain what a venv is on disk and why moving or renaming its folder breaks it.",
+      "model_answer": "A venv is a folder with `bin/` (an `activate` script, a `python` symlink to the base interpreter such as `/usr/bin/python3.14`, and scripts like `pip`), `lib/pythonX.Y/site-packages/` holding its packages, and `pyvenv.cfg` recording `home` and the version. The `activate` script sets `VIRTUAL_ENV` to the absolute folder path, and scripts such as `pip` have that absolute path in their shebang. After a move those paths point nowhere, giving \"bad interpreter\" errors. Delete and recreate it from the requirements or lock file.",
+      "rubric": [
+        "`bin/` with `activate`, a `python` link and scripts like `pip`",
+        "`site-packages` holds the packages",
+        "`pyvenv.cfg` records the base interpreter and version",
+        "Absolute paths in shebangs and `activate` break after a move; recreate instead"
+      ],
+      "explain": "A venv is cheap to rebuild and fragile to move."
+    }
+  ]
+}

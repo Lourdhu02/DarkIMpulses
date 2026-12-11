@@ -1,0 +1,228 @@
+{
+ "track": "git",
+ "phase": "Phase 2 · Changing history",
+ "order": 4,
+ "title": "Reflog and recovery, stash, bisect",
+ "est_hours": 5.5,
+ "plan_ref": "git/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 25,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "git-rf-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does the reflog record?",
+   "options": [
+    "Every position HEAD (and each branch tip) has had in this local repository",
+    "Every commit made by anyone on the remote",
+    "Every command typed in the terminal inside the repository",
+    "Every file change, including edits that were never staged"
+   ],
+   "answer": 0,
+   "explain": "The reflog is a local diary of where refs pointed, updated by commits, switches, resets, rebases and so on. It is not shared by push or clone, and it knows nothing about work that never became an object."
+  },
+  {
+   "id": "git-rf-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\ngit switch -q -c feature\n# three commits: feature 1, feature 2, feature 3\ngit switch -q main\ngit branch -D feature\n```\n\nNothing else has been run. Which command brings the branch back with all three commits?",
+   "options": [
+    "`git branch feature HEAD@{1}`",
+    "`git branch feature HEAD@{0}`",
+    "`git branch feature HEAD~1`",
+    "`git branch feature feature@{1}`"
+   ],
+   "answer": 0,
+   "explain": "`HEAD@{0}` is the latest entry, the move from `feature` to `main`. The entry before it, `HEAD@{1}`, is the last commit made on `feature`. `HEAD~1` is the parent of `main`'s tip, and the branch's own reflog was deleted with the branch."
+  },
+  {
+   "id": "git-rf-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```bash\ngit reset --hard HEAD~3      # a mistake\n```\n\nNothing else has been run since. What does `HEAD@{1}` refer to?",
+   "options": [
+    "The commit HEAD pointed at just before the reset",
+    "The commit one parent before the current HEAD",
+    "The commit HEAD pointed at one day ago",
+    "The first commit of the repository"
+   ],
+   "answer": 0,
+   "explain": "`HEAD@{n}` counts moves of HEAD in the reflog, not parents. The reset is entry 0, so entry 1 is where HEAD was before it, and `git reset --hard HEAD@{1}` undoes the mistake. `HEAD~1` would follow the parent link instead."
+  },
+  {
+   "id": "git-rf-04",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "```bash\necho \"draft: do not lose me\" > draft.txt\ngit add draft.txt\ngit reset --hard HEAD~1\n```\n\n`draft.txt` was never committed and is now gone from disk. Can its content be recovered?",
+   "options": [
+    "Yes: `git add` already stored it as a blob, which `git fsck --lost-found` can find as a dangling object",
+    "Yes: `git reset --hard HEAD@{1}` brings it back, because the reflog tracks the index",
+    "Yes: `git stash pop` restores it, because reset stashes uncommitted work first",
+    "No: only committed content is ever written to the object database"
+   ],
+   "answer": 0,
+   "explain": "`git add` writes the file's content into the object database immediately. The reset removed the index entry and the file, not the blob. The reflog cannot help because no commit ever referred to it; `fsck` lists unreachable objects until garbage collection prunes them."
+  },
+  {
+   "id": "git-rf-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You edited a tracked file for an hour, never ran `git add` or `git stash`, then ran `git reset --hard`. Where can git recover the edits from?",
+   "options": [
+    "Nowhere: content that was never added, stashed or committed was never stored by git",
+    "The reflog, using `HEAD@{1}`",
+    "`git fsck --lost-found`, as a dangling blob",
+    "`git restore`, which keeps a backup of overwritten files"
+   ],
+   "answer": 0,
+   "explain": "The reflog records ref movements and `fsck` finds objects. Edits that never reached the index never became an object, so there is nothing for either to find."
+  },
+  {
+   "id": "git-rf-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`app.txt` is tracked and modified. `module.txt` is new and untracked.\n\n```bash\ngit stash\ngit status --short\n```\n\nWhat does `git status --short` print?",
+   "options": [
+    "`?? module.txt`",
+    "Nothing: the working tree is clean",
+    "` M app.txt` and `?? module.txt`",
+    "` M app.txt`"
+   ],
+   "answer": 0,
+   "explain": "A plain `git stash` saves changes to tracked files only. Untracked files stay in the working tree, where a later `git add .` could sweep them into an unrelated commit. `git stash -u` includes them."
+  },
+  {
+   "id": "git-rf-07",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What is the difference between `git stash pop` and `git stash apply`?",
+   "options": [
+    "Both restore the stashed changes; `pop` also removes the entry from the stash list when it applies cleanly, `apply` keeps it",
+    "`pop` restores the oldest stash, `apply` restores the newest",
+    "`pop` restores the changes as a new commit, `apply` restores them as uncommitted changes",
+    "`pop` restores staged changes only, `apply` restores unstaged changes only"
+   ],
+   "answer": 0,
+   "explain": "`pop` is `apply` followed by `drop`. If applying hits a conflict, `pop` keeps the entry so nothing is lost."
+  },
+  {
+   "id": "git-rf-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A linear history has 12 commits. The oldest is known good and the newest is known bad. About how many commits does `git bisect` need you to test before it names the first bad one?",
+   "options": [
+    "About 4",
+    "About 6",
+    "11",
+    "12"
+   ],
+   "answer": 0,
+   "explain": "Bisect halves the range of suspects with every answer, so the number of tests grows with the logarithm of the range: 11 candidates need 3 or 4 tests."
+  },
+  {
+   "id": "git-rf-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "During `git bisect run sh test.sh`, the script exits with status 125 on one commit. How does bisect treat that commit?",
+   "options": [
+    "As untestable: it is skipped, like `git bisect skip`",
+    "As good",
+    "As bad",
+    "As a fatal error: the whole bisect session is aborted"
+   ],
+   "answer": 0,
+   "explain": "Exit 0 means good and other codes from 1 to 127 mean bad, except 125, which is reserved for 'this commit cannot be tested' (for example it does not build). Codes above 127 abort the run."
+  },
+  {
+   "id": "git-rf-10",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "`config.py` history, oldest first:\n\n1. `add cache layer` adds the line `legacy_mode = True`\n2. `adjust defaults` changes that line to `legacy_mode = False`\n3. `cleanup` deletes the line\n\nWhich commits does `git log -S legacy_mode` list?",
+   "options": [
+    "`add cache layer` and `cleanup` only",
+    "All three",
+    "`add cache layer` only",
+    "`adjust defaults` only"
+   ],
+   "answer": 0,
+   "explain": "`-S` lists commits that change the number of times the string occurs in a file. Commit 2 keeps the count at one, so it is not listed. `git log -G legacy_mode` matches any added or removed line that contains the pattern, so it lists all three."
+  },
+  {
+   "id": "git-rf-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Write the command that lists where HEAD has pointed recently, newest first.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?reflog(\\s+show)?(\\s+HEAD)?",
+    "(git\\s+)?log\\s+(-g|--walk-reflogs)(\\s+--oneline)?"
+   ],
+   "explain": "`git reflog` prints one line per move of HEAD, with names like `HEAD@{2}` you can use anywhere a commit is expected."
+  },
+  {
+   "id": "git-rf-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Write the command that stashes your work in progress **including untracked files**.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?stash(\\s+push)?(\\s+(-m|--message)\\s+\\S.*?)?\\s+(-u|--include-untracked)(\\s+(-m|--message)\\s+\\S.*)?"
+   ],
+   "explain": "`git stash -u` (long form `git stash push --include-untracked`) also saves untracked files and removes them from the working tree until the stash is restored."
+  },
+  {
+   "id": "git-rf-13",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "You made two commits on a detached HEAD and then ran `git switch main`. Nothing else has been run. Write the command that creates a branch named `experiment` at the last of those commits, without switching to it.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?branch\\s+experiment\\s+[\\\"']?HEAD@\\{1\\}[\\\"']?"
+   ],
+   "explain": "`git branch experiment HEAD@{1}`. The switch to `main` is reflog entry 0, so entry 1 is the last detached commit. A branch is only a pointer, so pointing one at the commit makes it reachable again."
+  },
+  {
+   "id": "git-rf-14",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Bisect has named the first bad commit. Write the command that ends the session and puts you back where you were before it started.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?bisect\\s+reset"
+   ],
+   "explain": "`git bisect reset` removes the bisect refs and checks out the branch you started from."
+  },
+  {
+   "id": "git-rf-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "\"Almost nothing is truly lost once committed.\" Explain why that is true after a bad `git reset --hard` or a deleted branch, how you get the commits back, and name the limits of this safety net.",
+   "model_answer": "Reset, rebase, amend and branch deletion only move or remove pointers; the commit objects stay in the object database. Every time HEAD moves, git appends an entry to the reflog, so the hash of the commit you were on before the mistake is still listed there. You recover by pointing something at it again: `git reset --hard HEAD@{1}` after a bad reset, or `git branch name HEAD@{n}` for a deleted branch. The limits: the reflog is local to one clone and is not pushed or cloned; its entries expire after a while (about 90 days by default) and garbage collection then prunes objects nothing refers to; and it only knows commits. Work that was never committed is not in it: staged content may still be found as a dangling blob with `git fsck`, and edits that were never even added are gone.",
+   "rubric": [
+    "History-changing commands move pointers; the commit objects are not deleted",
+    "The reflog records each position of HEAD, so the old hash can still be found",
+    "Recovery means pointing a branch (or reset) at that hash, e.g. `HEAD@{1}`",
+    "The reflog is local only and entries expire, after which gc can prune the objects",
+    "Uncommitted work is not covered: never-staged edits are gone, staged content only via `git fsck`"
+   ],
+   "explain": "Commit early and often: a commit, even a messy one, is recoverable for weeks. Uncommitted work is not."
+  },
+  {
+   "id": "git-rf-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "Explain how `git bisect` finds the commit that introduced a bug: what you have to give it, what it does at each step, why it is fast, and how `git bisect run` automates it.",
+   "model_answer": "You give bisect one commit known to be bad (usually HEAD) and one known to be good (an older commit). It checks out a commit about halfway between them and you test it and answer `git bisect good` or `git bisect bad`. Either answer rules out half of the remaining commits, so bisect repeats on the half that must contain the change. After about log2(n) tests for n commits it prints the first bad commit. With `git bisect run <command>` git runs the command at each step itself and reads the exit status: 0 means good, non-zero means bad (125 means skip). When finished, `git bisect reset` returns to the original branch.",
+   "rubric": [
+    "Needs one known-good and one known-bad commit",
+    "Checks out a midpoint commit and asks whether it is good or bad",
+    "Each answer halves the range, so about log2(n) tests are needed",
+    "`git bisect run` uses a script's exit status: 0 good, non-zero bad",
+    "`git bisect reset` ends the session and returns to the starting branch"
+   ],
+   "explain": "Bisect is binary search over history. It works best when commits are small and each one builds, which is one more reason to keep them that way."
+  }
+ ]
+}

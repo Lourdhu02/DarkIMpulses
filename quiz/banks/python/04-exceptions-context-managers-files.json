@@ -1,0 +1,313 @@
+{
+  "track": "python",
+  "phase": "Phase 1 · Core language from memory",
+  "order": 4,
+  "title": "Exceptions, context managers, files",
+  "est_hours": 4,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-exc-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\ndef f():\n    try:\n        print(\"t\", end=\" \")\n        return 1\n    finally:\n        print(\"f\", end=\" \")\n\nprint(f())\n```",
+      "options": [
+        "`t f 1`",
+        "`t 1 f`",
+        "`t 1`",
+        "`f t 1`"
+      ],
+      "answer": 0,
+      "explain": "`finally` runs on the way out of the function, after the return value is computed but before the caller gets it, so `f` is printed before `print(f())` prints `1`."
+    },
+    {
+      "id": "py-exc-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfor x in (1, 0):\n    try:\n        r = 10 // x\n    except ZeroDivisionError:\n        print(\"zero\", end=\" \")\n    else:\n        print(r, end=\" \")\n    finally:\n        print(\"done\", end=\" \")\n```",
+      "options": [
+        "`10 done zero done`",
+        "`10 zero done`",
+        "`10 done zero`",
+        "`done 10 done zero`"
+      ],
+      "answer": 0,
+      "explain": "`else` runs only when the `try` body raised nothing; `finally` runs every time."
+    },
+    {
+      "id": "py-exc-03",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\ntry:\n    int(\"x\")\nexcept Exception:\n    print(\"exception\")\nexcept ValueError:\n    print(\"value\")\n```",
+      "options": [
+        "`exception`",
+        "`value`",
+        "`exception value`",
+        "It raises `SyntaxError`: the second clause is unreachable"
+      ],
+      "answer": 0,
+      "explain": "Clauses are tried top to bottom and the first match wins. `ValueError` is a subclass of `Exception`, so the specific clause must come first or it never runs."
+    },
+    {
+      "id": "py-exc-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ntry:\n    try:\n        {}[\"k\"]\n    except KeyError as e:\n        raise ValueError(\"bad\") from e\nexcept ValueError as e:\n    print(type(e.__cause__).__name__, e.__suppress_context__)\n```",
+      "options": [
+        "`KeyError True`",
+        "`KeyError False`",
+        "`NoneType True`",
+        "`NoneType False`"
+      ],
+      "answer": 0,
+      "explain": "`raise X from e` sets `__cause__` to `e` and `__suppress_context__` to `True`, so the traceback reads \"The above exception was the direct cause of the following exception\"."
+    },
+    {
+      "id": "py-exc-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ntry:\n    raise ExceptionGroup(\"g\", [ValueError(1), TypeError(2), ValueError(3)])\nexcept* ValueError as eg:\n    print(len(eg.exceptions), end=\" \")\nexcept* TypeError as eg:\n    print(len(eg.exceptions))\n```",
+      "options": [
+        "`2 1`",
+        "`2`",
+        "`1 1`",
+        "`3`"
+      ],
+      "answer": 0,
+      "explain": "Each `except*` clause takes the matching part of the group as a new `ExceptionGroup`. Unlike plain `except`, several `except*` clauses can run for one raise."
+    },
+    {
+      "id": "py-exc-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nclass Quiet:\n    def __enter__(self):\n        return \"res\"\n    def __exit__(self, et, ev, tb):\n        print(\"exit\", et.__name__, end=\" \")\n        return True\n\nwith Quiet() as r:\n    print(r, end=\" \")\n    1 / 0\nprint(\"after\")\n```",
+      "options": [
+        "`res exit ZeroDivisionError after`",
+        "`res exit ZeroDivisionError`",
+        "`res after`",
+        "It ends with a `ZeroDivisionError` traceback after `res exit ZeroDivisionError`"
+      ],
+      "answer": 0,
+      "explain": "`as r` binds what `__enter__` returns. A true return value from `__exit__` swallows the exception, so execution continues after the `with` block."
+    },
+    {
+      "id": "py-exc-07",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nfrom contextlib import contextmanager\n\n@contextmanager\ndef tag():\n    print(\"open\", end=\" \")\n    yield\n    print(\"close\", end=\" \")\n\ntry:\n    with tag():\n        raise RuntimeError\nexcept RuntimeError:\n    print(\"caught\")\n```",
+      "options": [
+        "`open caught`",
+        "`open close caught`",
+        "`open close`",
+        "`caught`"
+      ],
+      "answer": 0,
+      "explain": "The exception is re-raised inside the generator at the `yield`. With no `try/finally` around the `yield`, the cleanup line never runs. Always wrap the `yield` in `try/finally` when cleanup must happen."
+    },
+    {
+      "id": "py-exc-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In Python 3.14, which `except` line is a `SyntaxError`?",
+      "options": [
+        "`except ValueError, TypeError as e:`",
+        "`except ValueError, TypeError:`",
+        "`except (ValueError, TypeError) as e:`",
+        "`except* (ValueError, TypeError):`"
+      ],
+      "answer": 0,
+      "explain": "PEP 758 lets you drop the parentheses around several exception types only when there is no `as` clause. With `as`, the types must still be parenthesised."
+    },
+    {
+      "id": "py-exc-09",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What happens in Python 3.14 with this function?\n\n```python\ndef f():\n    try:\n        return 1\n    finally:\n        return 2\n\nprint(f())\n```",
+      "options": [
+        "The compiler emits a `SyntaxWarning` and the call prints `2`",
+        "It prints `1`: the first `return` wins",
+        "It is a `SyntaxError` and nothing runs",
+        "It prints `2` with no warning"
+      ],
+      "answer": 0,
+      "explain": "A `return` in `finally` overrides the pending return value and would also swallow any exception. PEP 765 makes the compiler warn about `return`, `break` or `continue` that leaves a `finally` block; the code still runs."
+    },
+    {
+      "id": "py-exc-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why should text files be opened with `encoding=\"utf-8\"` in code that runs on Windows with Python 3.14?",
+      "options": [
+        "Without it `open` uses the locale encoding, which on Windows is often not UTF-8",
+        "Without it `open` reads the file as bytes",
+        "Without it `open` raises `UnicodeError` on every non-ASCII character",
+        "It makes reading faster because no decoding happens"
+      ],
+      "answer": 0,
+      "explain": "In text mode the default encoding comes from the locale unless UTF-8 mode is on. On Windows that is usually a legacy code page, so the same file can decode differently on different machines."
+    },
+    {
+      "id": "py-exc-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "A file `notes.txt` already exists. Which exception does `open(\"notes.txt\", \"x\")` raise? Give the class name.",
+      "match": "exact",
+      "accept": [
+        "FileExistsError"
+      ],
+      "explain": "Mode `x` means exclusive creation: it creates the file and fails with `FileExistsError` if it is already there, which avoids overwriting by accident."
+    },
+    {
+      "id": "py-exc-12",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nfrom pathlib import Path\n\np = Path(\"data/report.final.csv\")\nprint(p.stem, p.suffix, p.parent.name)\n```",
+      "match": "exact",
+      "accept": [
+        "report.final .csv data"
+      ],
+      "explain": "`suffix` is only the last extension; `stem` is the name without that last suffix; `parent` is the containing path."
+    },
+    {
+      "id": "py-exc-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `read_ints(path)` that returns the integers in a UTF-8 text file, one per line. Ignore blank lines and lines that `int()` cannot parse. A missing file returns `[]`. The file must be closed when the function returns.",
+      "starter": "def read_ints(path):\n    pass\n",
+      "solution": "def read_ints(path):\n    out = []\n    try:\n        with open(path, encoding=\"utf-8\") as f:\n            for line in f:\n                try:\n                    out.append(int(line))\n                except ValueError:\n                    pass\n    except FileNotFoundError:\n        return []\n    return out\n",
+      "setup": "from pathlib import Path\nPath('a.txt').write_text('1\\n\\n x\\n 2 \\n-3\\n', encoding='utf-8')\nPath('empty.txt').write_text('', encoding='utf-8')\nPath('words.txt').write_text('seven\\n7\\n7.5\\n', encoding='utf-8')\nPath('b.txt').write_text('10', encoding='utf-8')\n",
+      "tests": [
+        {
+          "expr": "read_ints('a.txt')",
+          "expected": [
+            1,
+            2,
+            -3
+          ]
+        },
+        {
+          "expr": "read_ints('empty.txt')",
+          "expected": []
+        },
+        {
+          "expr": "read_ints('missing.txt')",
+          "expected": []
+        },
+        {
+          "expr": "read_ints('words.txt')",
+          "expected": [
+            7
+          ]
+        },
+        {
+          "expr": "read_ints('b.txt')",
+          "expected": [
+            10
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`int()` already strips surrounding whitespace and the newline, and raises `ValueError` on anything else, including empty lines. `with` closes the file even when an exception escapes."
+    },
+    {
+      "id": "py-exc-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write a context manager `changed(d, key, value)` with `contextlib.contextmanager`. Inside the `with` block `d[key]` is `value`. On exit the old state comes back, even if the block raised: the old value is restored, or the key is deleted if it did not exist before. Exceptions are not swallowed.",
+      "starter": "from contextlib import contextmanager\n\n@contextmanager\ndef changed(d, key, value):\n    yield\n",
+      "solution": "from contextlib import contextmanager\n\n_MISSING = object()\n\n@contextmanager\ndef changed(d, key, value):\n    old = d.get(key, _MISSING)\n    d[key] = value\n    try:\n        yield d\n    finally:\n        if old is _MISSING:\n            del d[key]\n        else:\n            d[key] = old\n",
+      "setup": "def _t1():\n    d = {\"a\": 1}\n    with changed(d, \"a\", 2):\n        inside = d[\"a\"]\n    return [inside, d]\n\ndef _t2():\n    d = {}\n    with changed(d, \"k\", 5):\n        inside = dict(d)\n    return [inside, d]\n\ndef _t3():\n    d = {\"a\": 1}\n    try:\n        with changed(d, \"a\", 9):\n            raise KeyError\n    except KeyError:\n        pass\n    return d\n\ndef _t4():\n    d = {}\n    try:\n        with changed(d, \"z\", 1):\n            raise ValueError\n    except ValueError:\n        return d\n\ndef _t5():\n    try:\n        with changed({}, \"x\", 1):\n            raise ValueError(\"boom\")\n    except ValueError:\n        return \"propagated\"\n    return \"swallowed\"\n",
+      "tests": [
+        {
+          "expr": "_t1()",
+          "expected": [
+            2,
+            {
+              "a": 1
+            }
+          ]
+        },
+        {
+          "expr": "_t2()",
+          "expected": [
+            {
+              "k": 5
+            },
+            {}
+          ]
+        },
+        {
+          "expr": "_t3()",
+          "expected": {
+            "a": 1
+          }
+        },
+        {
+          "expr": "_t4()",
+          "expected": {}
+        },
+        {
+          "expr": "_t5()",
+          "expected": "propagated"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The `try/finally` around `yield` is what makes the restore run when the block raises. A sentinel object tells a missing key apart from a key whose value is `None`."
+    },
+    {
+      "id": "py-exc-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Define `ConfigError(Exception)` and its subclass `MissingKey` whose instances carry the missing key in a `.key` attribute. Then write `get(cfg, key)` that returns `cfg[key]`, or raises `MissingKey(key)` chained from the original `KeyError` with `raise ... from`.",
+      "starter": "class ConfigError(Exception):\n    pass\n\n\ndef get(cfg, key):\n    pass\n",
+      "solution": "class ConfigError(Exception):\n    pass\n\n\nclass MissingKey(ConfigError):\n    def __init__(self, key):\n        super().__init__(f\"missing key: {key}\")\n        self.key = key\n\n\ndef get(cfg, key):\n    try:\n        return cfg[key]\n    except KeyError as e:\n        raise MissingKey(key) from e\n",
+      "setup": "def _g():\n    try:\n        get({}, \"port\")\n    except ConfigError as e:\n        return [type(e).__name__, e.key, type(e.__cause__).__name__]\n\ndef _h():\n    try:\n        get({}, \"x\")\n    except LookupError:\n        return \"lookup\"\n    except ConfigError:\n        return \"config\"\n",
+      "tests": [
+        {
+          "expr": "get({'a': 1}, 'a')",
+          "expected": 1
+        },
+        {
+          "expr": "_g()",
+          "expected": [
+            "MissingKey",
+            "port",
+            "KeyError"
+          ]
+        },
+        {
+          "expr": "issubclass(MissingKey, ConfigError)",
+          "expected": true
+        },
+        {
+          "expr": "_h()",
+          "expected": "config"
+        },
+        {
+          "expr": "get({'n': None}, 'n') is None",
+          "expected": true
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A small hierarchy lets callers catch one base class. `from e` keeps the original `KeyError` as `__cause__` for debugging, while callers only need to know about `ConfigError`."
+    },
+    {
+      "id": "py-exc-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Why does idiomatic code put the follow-up work in an `else` block instead of at the end of the `try` block? Explain what `else` and `finally` each guarantee.",
+      "model_answer": "Code in the `try` block is covered by the `except` clauses, so anything placed there can raise an exception that the handler was never meant to catch, hiding a real bug. Keeping the `try` body to the one risky call and moving the follow-up into `else` means the handler only catches errors from that call. `else` runs only when the `try` body finished without an exception. `finally` runs on every exit path: normal completion, an exception (handled or not), `return`, `break` or `continue`, so it is the place for cleanup; a `with` statement is usually the better tool for that.",
+      "rubric": [
+        "The `try` body should contain only the operation whose error you expect",
+        "Code inside `try` can raise errors the `except` was not meant to catch, hiding bugs",
+        "`else` runs only if the `try` body raised nothing",
+        "`finally` runs on every way out, including `return` and unhandled exceptions",
+        "Cleanup belongs in `finally` or, better, a context manager"
+      ],
+      "explain": "Narrow `try` blocks make handlers precise."
+    }
+  ]
+}

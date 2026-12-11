@@ -1,0 +1,228 @@
+{
+ "track": "git",
+ "phase": "Phase 5 · Professional setup",
+ "order": 8,
+ "title": "Professional setup: ignore, attributes, LFS, hooks, worktrees, signing, secrets",
+ "est_hours": 7,
+ "plan_ref": "git/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 25,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "git-ps-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "`.env` was committed last week. Today you run:\n\n```bash\necho \".env\" >> .gitignore\necho \"TOKEN=abc\" >> .env\ngit status --short\n```\n\nWhat does status show for `.env`?",
+   "options": [
+    "Nothing: it is ignored now",
+    "` M .env`: ignore rules only affect untracked files, and `.env` is still tracked",
+    "`?? .env`",
+    "` D .env`: adding it to `.gitignore` removes it from the index"
+   ],
+   "answer": 1,
+   "explain": "`.gitignore` only stops untracked files from being added. A file already in the index stays tracked until you remove it with `git rm --cached`."
+  },
+  {
+   "id": "git-ps-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which `.gitignore` pattern (in the repository root) ignores the directory `build` at the top level but **not** `src/build`?",
+   "options": [
+    "`build/`",
+    "`build`",
+    "`/build/`",
+    "`**/build/`"
+   ],
+   "answer": 2,
+   "explain": "A leading slash anchors the pattern to the directory of the `.gitignore` file; a trailing slash makes it match directories only. `build/` and `**/build/` match a `build` directory at any depth, and `build` matches files too."
+  },
+  {
+   "id": "git-ps-03",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "```text\n# .gitignore\nlogs/\n!logs/keep.log\n```\n\nIs `logs/keep.log` (untracked) ignored?",
+   "options": [
+    "No, the `!` line re-includes it",
+    "No, because later lines always override earlier ones",
+    "Yes: a file cannot be re-included when its parent directory is excluded; ignore `logs/*` instead and then negate the file",
+    "Yes, because `!` patterns only work for file extensions"
+   ],
+   "answer": 2,
+   "explain": "Git does not look inside an excluded directory, so patterns for files in it have no effect. `logs/*` followed by `!logs/keep.log` ignores the contents rather than the directory, and then the negation works."
+  },
+  {
+   "id": "git-ps-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A repository holds `run.sh` committed with CRLF line endings. You add and commit only this:\n\n```text\n# .gitattributes\n*.sh text eol=lf\n```\n\nWhat is stored for `run.sh` in the new commit?",
+   "options": [
+    "LF: attributes rewrite every matching file when they are committed",
+    "Still CRLF: nothing already stored changes until the file is re-added, for example with `git add --renormalize .`",
+    "LF in the repository, CRLF in history before it, both converted by `git gc`",
+    "The file becomes binary and is no longer diffed"
+   ],
+   "answer": 1,
+   "explain": "Attributes take effect when content passes through check-in or checkout. Existing index entries are untouched until you re-stage them; `--renormalize` does that for all tracked files."
+  },
+  {
+   "id": "git-ps-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`git ls-files --eol` prints:\n\n```text\ni/lf    w/crlf  attr/text               notes.txt\n```\n\nWhat does it tell you?",
+   "options": [
+    "The index (repository) version has LF endings and the working-tree file has CRLF",
+    "The file is ignored (`i`) and writable (`w`)",
+    "The input was LF and git wrote CRLF into the repository",
+    "The index has CRLF and the working tree has LF"
+   ],
+   "answer": 0,
+   "explain": "`i/` is the line ending of the staged content, `w/` that of the file on disk, and `attr/` the attributes that apply. Text files are normalised to LF in the repository and may be checked out with CRLF."
+  },
+  {
+   "id": "git-ps-06",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "After `git lfs track \"*.safetensors\"` and committing `model.safetensors`, what does the git repository itself store for that file?",
+   "options": [
+    "The full file as an ordinary blob, plus a compressed copy on the LFS server",
+    "Nothing: LFS files are listed in `.gitignore`",
+    "A delta against an empty file inside a special LFS packfile",
+    "A small text pointer (spec version, `oid sha256:...`, size); the real content goes to LFS storage"
+   ],
+   "answer": 3,
+   "explain": "`git lfs track` writes a `filter=lfs` line to `.gitattributes`. The clean filter replaces the content with a pointer blob at `git add`, and the smudge filter downloads the real file on checkout."
+  },
+  {
+   "id": "git-ps-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You wrote a useful `.git/hooks/pre-commit` script. A teammate clones the repository. Do they get your hook?",
+   "options": [
+    "Yes, everything under `.git/` is cloned",
+    "Yes, but it is disabled until they run `git hooks enable`",
+    "No: `.git/hooks` is not part of the tracked content; share hooks through a tracked file such as `.pre-commit-config.yaml` (pre-commit framework) or a tracked directory set via `core.hooksPath`",
+    "No, hooks only run on the server"
+   ],
+   "answer": 2,
+   "explain": "A clone copies objects and refs, not the other repository's hooks or config. That is why teams keep hook definitions in tracked files and have each developer install them. A `pre-commit` hook that exits non-zero aborts the commit, but it can be skipped locally, so the same checks also run in CI."
+  },
+  {
+   "id": "git-ps-08",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "A project is edited on both Windows and Linux. Explain how `.gitattributes` keeps line endings consistent: what `text` and `eol=lf` mean, when conversion happens, and why adding the file does not fix files that are already committed with CRLF.",
+   "model_answer": "Marking a path as `text` tells git to normalise its line endings to LF in the repository: on check-in (the clean step, at `git add`) CRLF is converted to LF. On checkout (the smudge step) git writes the working-tree file with the platform's or the configured ending; `eol=lf` forces LF in the working tree on every platform, which shell scripts need, and `eol=crlf` forces CRLF. `* text=auto` lets git decide per file whether it is text. Because conversion only happens as content passes through `git add` or checkout, blobs that already contain CRLF stay as they are after you add `.gitattributes`. `git add --renormalize .` re-runs the clean step on all tracked files so the LF versions get committed, and working-tree files change only when they are checked out again. Committing the rules in `.gitattributes` makes them the same for everyone, unlike each person's `core.autocrlf` setting.",
+   "rubric": [
+    "text means line endings are normalised to LF in the repository at check-in (git add)",
+    "eol=lf / eol=crlf fixes the line ending written to the working tree on checkout",
+    "conversion happens only at add and checkout, so already-committed CRLF content is not changed by adding the attributes file",
+    "git add --renormalize . re-stages tracked files with the new rules (then commit)",
+    ".gitattributes is committed and shared, unlike per-user core.autocrlf"
+   ],
+   "explain": "Line endings are converted at the boundary between working tree and index, never retroactively in history."
+  },
+  {
+   "id": "git-ps-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You are on `main` in `~/repo` and run:\n\n```bash\ngit worktree add ../hotfix main\n```\n\nWhat happens?",
+   "options": [
+    "A second working tree is created with `main` checked out in both places",
+    "It fails: `main` is already checked out in a worktree, and a branch can be checked out in only one worktree at a time",
+    "The repository is cloned into `../hotfix`",
+    "Your current directory switches to a detached HEAD so `main` is free"
+   ],
+   "answer": 1,
+   "explain": "Worktrees share one object store and one set of refs, but each has its own HEAD and index. Letting two of them move the same branch would desynchronise one of them, so git refuses. Use another branch, `-b new-branch`, or `--detach`."
+  },
+  {
+   "id": "git-ps-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "`outer/lib/` contains its own `.git` directory with one commit. In `outer` you run `git add .` and commit. What does `git ls-files -s lib` show in the outer repository?",
+   "options": [
+    "`100644 <blob id> 0 lib/util.txt` for each file in `lib`",
+    "`040000 <tree id> 0 lib`",
+    "Nothing: directories with a `.git` inside are skipped silently",
+    "`160000 <commit id> 0 lib`: a gitlink to the inner repository's commit, with none of its files"
+   ],
+   "answer": 3,
+   "explain": "Git never tracks the contents of a nested repository. It records a gitlink (mode 160000) holding only the inner HEAD commit id. Without a `.gitmodules` entry there is no URL, so a clone of the outer repository gets an empty `lib`."
+  },
+  {
+   "id": "git-ps-11",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "You discover that an API key was committed and pushed to GitHub two days ago. What is the correct **first** action?",
+   "options": [
+    "Delete the file in a new commit and push",
+    "Rewrite history with `git filter-repo` and force-push",
+    "Revoke and replace (rotate) the key at the provider",
+    "Make the repository private"
+   ],
+   "answer": 2,
+   "explain": "Once pushed, the secret must be treated as copied: clones, forks, caches and CI logs may hold it. Only rotation makes it worthless. Rewriting history comes second and merely limits future exposure."
+  },
+  {
+   "id": "git-ps-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "`.env` is tracked by mistake. Write the command that removes it from the index (so the next commit stops tracking it) but leaves the file on disk.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?rm\\s+--cached\\s+(--\\s+)?(\\./)?\\.env"
+   ],
+   "explain": "`git rm --cached .env` deletes the index entry only. Add `.env` to `.gitignore` as well so it is not re-added."
+  },
+  {
+   "id": "git-ps-13",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Write the command that shows which `.gitignore` file, line and pattern cause `model.pt` to be ignored.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?check-ignore\\s+(-v|--verbose)\\s+(--\\s+)?(\\./)?model\\.pt"
+   ],
+   "explain": "`git check-ignore -v model.pt` prints the source file, line number and pattern that matched."
+  },
+  {
+   "id": "git-ps-14",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "You just committed a `.gitattributes` that marks files as text. Write the command that re-stages every tracked file in the current directory so the new line-ending rules are applied to what is stored.",
+   "match": "regex",
+   "accept": [
+    "(git\\s+)?add\\s+--renormalize\\s+(\\.|-A|--all|:/)",
+    "(git\\s+)?add\\s+(-A|--all)\\s+--renormalize(\\s+\\.)?"
+   ],
+   "explain": "`git add --renormalize .` runs all tracked files through the clean step again and stages those whose stored form changes."
+  },
+  {
+   "id": "git-ps-15",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Signing commits with an SSH key needs git to use SSH instead of GPG as the signature format. Write the `git config --global` command that sets this.",
+   "match": "regex",
+   "accept": [
+    "git\\s+config\\s+--global\\s+gpg\\.format\\s+ssh"
+   ],
+   "explain": "`git config --global gpg.format ssh` selects SSH signatures. You also set `user.signingkey` to your public key and `commit.gpgsign true` to sign every commit."
+  },
+  {
+   "id": "git-ps-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A secret was committed three commits ago and the branch is pushed. Describe the full clean-up in order, and explain why rewriting history alone is not enough.",
+   "model_answer": "First rotate the secret: revoke it at the provider and issue a new one, because anyone who fetched, forked, cached or logged the repository may already have it. Second, remove it from history with `git filter-repo` in a fresh clone, for example `--replace-text` for the string and `--invert-paths --path .env` for a whole file. Every commit from the first affected one onward gets a new id, so the rewritten branches must be force-pushed and every collaborator must re-clone (or carefully reset) rather than merge their old history back in. Third, prevent a repeat: read secrets from the environment, add the file to `.gitignore`, and add a secret scanner such as gitleaks as a pre-commit hook and in CI. Rewriting alone is not enough because it cannot recall existing copies: old clones, forks, pull-request refs and caches on the host still contain the secret.",
+   "rubric": [
+    "rotate/revoke the secret first, before any history work",
+    "rewrite history with git filter-repo (in a fresh clone), replacing the text or removing the path",
+    "all later commits get new ids, so force-push and have every collaborator re-clone",
+    "existing clones, forks, caches and logs still hold the secret, so rewriting only limits future exposure",
+    "prevention: .gitignore, secrets from environment, a scanner such as gitleaks in pre-commit and CI"
+   ],
+   "explain": "Order matters: rotation removes the risk, the rewrite only tidies up."
+  }
+ ]
+}

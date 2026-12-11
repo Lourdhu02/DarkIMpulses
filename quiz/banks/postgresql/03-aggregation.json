@@ -1,0 +1,332 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 1: Foundations, fast review",
+  "order": 3,
+  "title": "Aggregation and grouping",
+  "est_hours": 5,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-agg-01",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "`t(x)` holds `1, 1, 2, NULL`. Give the three results of `SELECT count(*), count(x), count(DISTINCT x) FROM t;` separated by commas.",
+      "match": "regex",
+      "accept": [
+        "^ *4 *, *3 *, *2 *$"
+      ],
+      "explain": "`count(*)` counts rows; `count(x)` skips `NULL`s; `count(DISTINCT x)` counts distinct non-null values."
+    },
+    {
+      "id": "pg-agg-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "`t(x)` holds `10`, `NULL`, `20`. What does `SELECT avg(x) FROM t;` return?",
+      "options": [
+        "`15`",
+        "`10`",
+        "`NULL`",
+        "`30`"
+      ],
+      "answer": 0,
+      "explain": "Aggregates ignore `NULL` inputs, so the average is over two values. Use `avg(coalesce(x, 0))` if a missing value should count as zero."
+    },
+    {
+      "id": "pg-agg-03",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the difference between `WHERE` and `HAVING`?",
+      "options": [
+        "`WHERE` filters rows before grouping; `HAVING` filters groups after aggregation",
+        "They are interchangeable",
+        "`HAVING` runs before `GROUP BY`",
+        "`WHERE` can use aggregates and `HAVING` cannot"
+      ],
+      "answer": 0,
+      "explain": "Put row-level conditions in `WHERE` so fewer rows are grouped; put conditions on aggregates such as `count(*) > 5` in `HAVING`."
+    },
+    {
+      "id": "pg-agg-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`SELECT c.id, c.name, sum(p.amount) FROM customer c JOIN payment p USING (customer_id) GROUP BY c.id;` runs in PostgreSQL without listing `c.name` in `GROUP BY`. Why?",
+      "options": [
+        "`c.id` is the primary key of `customer`, so every other column of that table is functionally dependent on it",
+        "PostgreSQL picks an arbitrary `name` per group",
+        "Text columns never need grouping",
+        "It does not run: every column must be listed"
+      ],
+      "answer": 0,
+      "explain": "PostgreSQL allows ungrouped columns of a table whose primary key is in `GROUP BY`. Grouping by a non-key column and selecting another ungrouped column is an error."
+    },
+    {
+      "id": "pg-agg-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "`t(x int)` is empty. What does `SELECT sum(x), count(x) FROM t;` return? Give both values separated by a comma.",
+      "match": "regex",
+      "accept": [
+        "^ *null *, *0 *$"
+      ],
+      "explain": "Over zero rows `sum` returns `NULL`, while `count` returns `0`. Wrap with `coalesce(sum(x), 0)` when a zero total is wanted."
+    },
+    {
+      "id": "pg-agg-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`t(d)` holds `'a'`, `'b'`, `NULL`, `'a'`, `NULL`. How many groups does `GROUP BY d` produce?",
+      "options": [
+        "3",
+        "2",
+        "4",
+        "5"
+      ],
+      "answer": 0,
+      "explain": "Unlike comparisons, grouping treats all `NULL`s as one group. `DISTINCT` does the same."
+    },
+    {
+      "id": "pg-agg-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "In PostgreSQL, what does `SELECT sum(a) / count(*) FROM (VALUES (3), (4)) AS v(a);` return? (`a` is an integer.)",
+      "match": "number",
+      "accept": [
+        3
+      ],
+      "explain": "`sum` of integers returns `bigint` and `count` returns `bigint`, so `/` is integer division and truncates 3.5 to 3. Use `avg(a)` or cast to `numeric`."
+    },
+    {
+      "id": "pg-agg-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What extra rows does `GROUP BY ROLLUP (region, city)` add compared with `GROUP BY region, city`?",
+      "options": [
+        "A subtotal row per region with `city` = `NULL`, and a grand total row with both `NULL`",
+        "One row per city across all regions",
+        "Nothing: it only sorts the groups",
+        "A row for every combination of region and city, including empty ones"
+      ],
+      "answer": 0,
+      "explain": "`ROLLUP` creates the grouping sets `(region, city)`, `(region)` and `()`. `grouping(city)` tells a subtotal `NULL` apart from a real `NULL` city. `CUBE` would add all combinations."
+    },
+    {
+      "id": "pg-agg-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "How do you get one comma-separated, alphabetically ordered list of film titles per actor in PostgreSQL?",
+      "options": [
+        "`string_agg(title, ', ' ORDER BY title)`",
+        "`string_agg(title ORDER BY title)`",
+        "`concat(title, ', ') GROUP BY actor_id ORDER BY title`",
+        "`array_agg(title, ', ')`"
+      ],
+      "answer": 0,
+      "explain": "Ordered-set behaviour for ordinary aggregates goes inside the call: `agg(expr, args ORDER BY ...)`. The outer `ORDER BY` orders result rows, not values inside one group."
+    },
+    {
+      "id": "pg-agg-10",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which query lists email addresses that appear more than once in `users`?",
+      "options": [
+        "`SELECT email FROM users GROUP BY email HAVING count(*) > 1`",
+        "`SELECT email FROM users WHERE count(*) > 1 GROUP BY email`",
+        "`SELECT DISTINCT email FROM users`",
+        "`SELECT email, count(*) FROM users HAVING email > 1`"
+      ],
+      "answer": 0,
+      "explain": "Group by the value and keep groups whose size is above one. Aggregates are not allowed in `WHERE`."
+    },
+    {
+      "id": "pg-agg-11",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "`orders(customer_id, ...)` has 500 rows for 120 distinct customers, plus 3 rows whose `customer_id` is `NULL`. How many rows does `SELECT customer_id, count(*) FROM orders GROUP BY customer_id;` return?",
+      "match": "number",
+      "accept": [
+        121
+      ],
+      "explain": "One group per distinct value, and the `NULL`s form one more group."
+    },
+    {
+      "id": "pg-agg-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`SELECT * FROM orders WHERE total > avg(total);` fails. What is the correct form?",
+      "options": [
+        "`SELECT * FROM orders WHERE total > (SELECT avg(total) FROM orders)`",
+        "`SELECT * FROM orders HAVING total > avg(total)`",
+        "`SELECT * FROM orders GROUP BY total HAVING total > avg(total)`",
+        "`SELECT *, avg(total) FROM orders WHERE total > 1`"
+      ],
+      "answer": 0,
+      "explain": "Aggregates are not allowed in `WHERE`, because `WHERE` works on single rows. A scalar subquery computes the average once. A window function `avg(total) OVER ()` in a subquery also works."
+    },
+    {
+      "id": "pg-agg-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return `customer_id` and the total `amount` as `total` for customers whose total is **greater than 100**. Order by `total` descending, then `customer_id`.\n\n```sql\nCREATE TABLE payments (id int PRIMARY KEY, customer_id int, amount int);\nINSERT INTO payments VALUES\n  (1, 1, 40), (2, 1, 70), (3, 2, 20), (4, 3, 90), (5, 3, 30), (6, 2, 15), (7, 4, 100);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT customer_id, sum(amount) AS total FROM payments GROUP BY customer_id HAVING sum(amount) > 100 ORDER BY total DESC, customer_id\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': 'CREATE TABLE payments (id int PRIMARY KEY, customer_id int, amount int);\\nINSERT INTO payments VALUES\\n  (1, 1, 40), (2, 1, 70), (3, 2, 20), (4, 3, 90), (5, 3, 30), (6, 2, 15), (7, 4, 100);\\n', 'edge': 'CREATE TABLE payments (id int PRIMARY KEY, customer_id int, amount int);\\nINSERT INTO payments VALUES (1, 5, 100), (2, 6, 99), (3, 6, 1), (4, 7, NULL), (5, 7, 101);\\n', 'low': 'CREATE TABLE payments (id int PRIMARY KEY, customer_id int, amount int);\\nINSERT INTO payments VALUES (1, 1, 1), (2, 2, 2);\\n', 'empty': 'CREATE TABLE payments (id int PRIMARY KEY, customer_id int, amount int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              3,
+              120
+            ],
+            [
+              1,
+              110
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'edge')",
+          "expected": [
+            [
+              7,
+              101
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'low')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The condition is on an aggregate, so it belongs in `HAVING`. `sum` ignores the `NULL` amount."
+    },
+    {
+      "id": "pg-agg-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Emails are case-insensitive. Return each email that is used by more than one user, in lower case as `email`, with the number of users as `n`. Order by `email`. Ignore `NULL` emails.\n\n```sql\nCREATE TABLE users (id int PRIMARY KEY, email text);\nINSERT INTO users VALUES\n  (1, 'ana@x.io'), (2, 'Ana@X.io'), (3, 'bo@x.io'), (4, 'cy@x.io'), (5, 'ANA@x.io'), (6, 'CY@x.io');\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT lower(email) AS email, count(*) AS n FROM users WHERE email IS NOT NULL GROUP BY lower(email) HAVING count(*) > 1 ORDER BY email\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE users (id int PRIMARY KEY, email text);\\nINSERT INTO users VALUES\\n  (1, 'ana@x.io'), (2, 'Ana@X.io'), (3, 'bo@x.io'), (4, 'cy@x.io'), (5, 'ANA@x.io'), (6, 'CY@x.io');\\n\", 'unique': \"CREATE TABLE users (id int PRIMARY KEY, email text);\\nINSERT INTO users VALUES (1, 'a@x.io'), (2, 'b@x.io');\\n\", 'nulls': \"CREATE TABLE users (id int PRIMARY KEY, email text);\\nINSERT INTO users VALUES (1, NULL), (2, NULL), (3, 'z@x.io'), (4, 'Z@X.IO');\\n\", 'empty': 'CREATE TABLE users (id int PRIMARY KEY, email text);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "ana@x.io",
+              3
+            ],
+            [
+              "cy@x.io",
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'unique')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'nulls')",
+          "expected": [
+            [
+              "z@x.io",
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Group by the normalised expression, not the raw column. In PostgreSQL a unique index on `lower(email)` would prevent such duplicates."
+    },
+    {
+      "id": "pg-agg-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "For each department return `dept`, the number of staff as `n`, and the highest salary as `top`. Order by `dept`.\n\n```sql\nCREATE TABLE staff (id int PRIMARY KEY, dept text, salary int);\nINSERT INTO staff VALUES\n  (1, 'eng', 100), (2, 'eng', 140), (3, 'ops', 80), (4, 'eng', 120), (5, 'sales', 90), (6, 'ops', 70);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        SELECT dept, count(*) AS n, max(salary) AS top FROM staff GROUP BY dept ORDER BY dept\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE staff (id int PRIMARY KEY, dept text, salary int);\\nINSERT INTO staff VALUES\\n  (1, 'eng', 100), (2, 'eng', 140), (3, 'ops', 80), (4, 'eng', 120), (5, 'sales', 90), (6, 'ops', 70);\\n\", 'one': \"CREATE TABLE staff (id int PRIMARY KEY, dept text, salary int);\\nINSERT INTO staff VALUES (1, 'hr', 50);\\n\", 'nullpay': \"CREATE TABLE staff (id int PRIMARY KEY, dept text, salary int);\\nINSERT INTO staff VALUES (1, 'x', NULL), (2, 'x', 60), (3, 'a', 10);\\n\", 'empty': 'CREATE TABLE staff (id int PRIMARY KEY, dept text, salary int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "eng",
+              3,
+              140
+            ],
+            [
+              "ops",
+              2,
+              80
+            ],
+            [
+              "sales",
+              1,
+              90
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'one')",
+          "expected": [
+            [
+              "hr",
+              1,
+              50
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'nullpay')",
+          "expected": [
+            [
+              "a",
+              1,
+              10
+            ],
+            [
+              "x",
+              2,
+              60
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "One pass with several aggregates. `count(*)` counts people even when their salary is `NULL`; `max` ignores the `NULL`."
+    },
+    {
+      "id": "pg-agg-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain the logical order in which PostgreSQL evaluates `FROM`, `WHERE`, `GROUP BY`, `HAVING`, `SELECT` and `ORDER BY`, and use it to explain two common errors.",
+      "model_answer": "Logically the query runs `FROM` (and joins), then `WHERE` on single rows, then `GROUP BY` forms groups, then aggregates are computed and `HAVING` filters groups, then the `SELECT` list is evaluated (window functions here too), then `DISTINCT`, then `ORDER BY`, then `LIMIT`/`OFFSET`. Error 1: an aggregate in `WHERE` (`WHERE count(*) > 1`) fails because groups do not exist yet; use `HAVING`. Error 2: a `SELECT` alias used in `WHERE` fails because the select list is evaluated later; `ORDER BY` can use the alias because it comes after. Another: selecting a column that is neither grouped nor aggregated (nor functionally dependent on a grouped primary key) fails because each group has many values. The planner may physically reorder work, but results must match this logical order.",
+      "rubric": [
+        "Order: FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY (then LIMIT)",
+        "Aggregates are not allowed in `WHERE` because groups do not exist yet",
+        "`SELECT` aliases are unknown in `WHERE` but usable in `ORDER BY`",
+        "Ungrouped, unaggregated columns are rejected (except via a grouped primary key)",
+        "The logical order is not necessarily the physical execution order"
+      ],
+      "explain": "This order explains most beginner SQL errors."
+    }
+  ]
+}

@@ -1,0 +1,280 @@
+{
+ "track": "ai",
+ "phase": "Phase 7 · Frontier electives",
+ "order": 50,
+ "title": "Multimodal: ViT, CLIP and diffusion",
+ "est_hours": 12,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p7-mm-01",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A ViT with patch size 16 takes a 224 x 224 image and prepends a class token. How many tokens enter the transformer?",
+   "match": "number",
+   "accept": [
+    197
+   ],
+   "tol": 0,
+   "explain": "224 / 16 = 14 patches per side, 196 patches, plus the class token: 197 (Dosovitskiy et al. 2020)."
+  },
+  {
+   "id": "ai-p7-mm-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "The ViT patch embedding maps each flattened 16 x 16 x 3 patch to d = 768 with a linear layer with bias. How many parameters?",
+   "match": "number",
+   "accept": [
+    590592
+   ],
+   "tol": 0,
+   "explain": "768 inputs per patch x 768 outputs + 768 biases = 590,592. It is often implemented as a convolution with kernel and stride 16."
+  },
+  {
+   "id": "ai-p7-mm-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A vision encoder with patch size 14 receives a 336 x 336 image. How many patch tokens (no class token)?",
+   "match": "number",
+   "accept": [
+    576
+   ],
+   "tol": 0,
+   "explain": "24 x 24 = 576. Token count grows with the square of the resolution, which is why high-resolution inputs are expensive for vision-language models."
+  },
+  {
+   "id": "ai-p7-mm-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What did Dosovitskiy et al. 2020 find about ViT and training data size?",
+   "options": [
+    "ViT beats ResNets at every data scale",
+    "Trained on ImageNet alone, ViT trails comparable ResNets; pre-trained on much larger datasets (ImageNet-21k, JFT-300M) it matches or beats them",
+    "ViT needs less data than CNNs",
+    "Data size has no effect"
+   ],
+   "answer": 1,
+   "explain": "ViT lacks the locality and translation-equivariance built into convolutions, so it must learn them from data. At large scale that weaker inductive bias stops mattering."
+  },
+  {
+   "id": "ai-p7-mm-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A ViT pre-trained at 224 x 224 is fine-tuned at 384 x 384 with the same patch size. What must be done to the learned position embeddings?",
+   "options": [
+    "Nothing",
+    "Interpolate them in 2D to the new patch grid, since there are now more patches",
+    "Re-initialise them randomly",
+    "Drop them"
+   ],
+   "answer": 1,
+   "explain": "The patch grid grows from 14 x 14 to 24 x 24. The ViT paper interpolates the pre-trained embeddings according to their 2D location."
+  },
+  {
+   "id": "ai-p7-mm-06",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `clip_loss(img, txt, scale)`: `img[i]` and `txt[i]` are matching embedding vectors for N pairs. L2-normalise all vectors, form logits `scale * cos(img_i, txt_j)`, and return the mean of the image-to-text cross-entropy (rows, target i) and text-to-image cross-entropy (columns, target j). Must not overflow for large `scale`.",
+   "starter": "def clip_loss(img, txt, scale):\n    pass\n",
+   "solution": "import math\n\n\ndef clip_loss(img, txt, scale):\n    def unit(v):\n        n = math.sqrt(sum(x * x for x in v))\n        return [x / n for x in v]\n    I = [unit(v) for v in img]\n    T = [unit(v) for v in txt]\n    n = len(I)\n    logits = [[scale * sum(a * b for a, b in zip(I[i], T[j])) for j in range(n)] for i in range(n)]\n    def ce(row, t):\n        m = max(row)\n        return m + math.log(sum(math.exp(x - m) for x in row)) - row[t]\n    li = sum(ce(logits[i], i) for i in range(n)) / n\n    lt = sum(ce([logits[i][j] for i in range(n)], j) for j in range(n)) / n\n    return (li + lt) / 2\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "clip_loss([[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [0.0, 1.0]], 1.0)",
+     "expected": 0.3132616875182228,
+     "tol": 1e-09
+    },
+    {
+     "expr": "clip_loss([[1.0, 0.0], [0.0, 1.0]], [[2.0, 0.0], [0.0, 5.0]], 10.0)",
+     "expected": 4.5398899217730104e-05,
+     "tol": 1e-09
+    },
+    {
+     "expr": "clip_loss([[1.0, 0.0], [0.0, 1.0]], [[0.0, 1.0], [1.0, 0.0]], 10.0)",
+     "expected": 10.000045398899218,
+     "tol": 1e-09
+    },
+    {
+     "expr": "clip_loss([[1.0, 1.0], [1.0, -1.0]], [[1.0, 0.0], [0.0, 1.0]], 1.0)",
+     "expected": 1.1624912322573921,
+     "tol": 1e-09
+    },
+    {
+     "expr": "clip_loss([[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [0.0, 1.0]], 1000.0)",
+     "expected": 0.0,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Normalisation makes the loss depend only on directions (the second test equals the scaled first). Swapped pairs give a large loss. The symmetric form trains both encoders to retrieve in both directions (Radford et al. 2021)."
+  },
+  {
+   "id": "ai-p7-mm-07",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "How does CLIP do zero-shot image classification?",
+   "options": [
+    "It is fine-tuned on each dataset",
+    "It embeds a text prompt for each class name (for example 'a photo of a {label}.') and picks the class whose text embedding is most similar to the image embedding",
+    "It generates a caption and parses it",
+    "It uses ImageNet labels from pre-training"
+   ],
+   "answer": 1,
+   "explain": "The class names become a classifier built from text. Prompt wording and ensembles of prompts change accuracy noticeably."
+  },
+  {
+   "id": "ai-p7-mm-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How is CLIP's temperature handled during training (Radford et al. 2021)?",
+   "options": [
+    "Fixed at 1",
+    "Learned as a log-parameterised scalar, initialised to the equivalent of 0.07 and clipped so logits are scaled by at most 100",
+    "Annealed from 1 to 0 on a schedule",
+    "Set per batch from the data"
+   ],
+   "answer": 1,
+   "explain": "Learning it avoids a hyperparameter; clipping prevents training instability from an unbounded scale."
+  },
+  {
+   "id": "ai-p7-mm-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does the batch size matter so much for a CLIP-style contrastive loss?",
+   "options": [
+    "It does not",
+    "Every other pair in the batch is a negative, so a larger batch gives more, and harder, negatives per positive",
+    "Larger batches reduce the number of parameters",
+    "Small batches cause overflow"
+   ],
+   "answer": 1,
+   "explain": "With N pairs the loss is an N-way classification in each direction. CLIP trained with very large batches for this reason."
+  },
+  {
+   "id": "ai-p7-mm-10",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `alpha_bar(t, T=1000, beta_1=1e-4, beta_T=0.02)`: with the linear schedule β_s = β_1 + (β_T - β_1)(s - 1)/(T - 1) for s = 1..T, return ᾱ_t = Π_{s=1}^{t} (1 - β_s). `alpha_bar(0)` is 1.",
+   "starter": "def alpha_bar(t, T=1000, beta_1=1e-4, beta_T=0.02):\n    pass\n",
+   "solution": "def alpha_bar(t, T=1000, beta_1=1e-4, beta_T=0.02):\n    a = 1.0\n    for s in range(1, t + 1):\n        beta = beta_1 + (beta_T - beta_1) * (s - 1) / (T - 1)\n        a *= 1 - beta\n    return a\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "alpha_bar(0)",
+     "expected": 1.0,
+     "tol": 1e-10
+    },
+    {
+     "expr": "alpha_bar(1)",
+     "expected": 0.9999,
+     "tol": 1e-10
+    },
+    {
+     "expr": "alpha_bar(10)",
+     "expected": 0.9981052047858344,
+     "tol": 1e-10
+    },
+    {
+     "expr": "alpha_bar(500)",
+     "expected": 0.07858724288177821,
+     "tol": 1e-10
+    },
+    {
+     "expr": "alpha_bar(1000)",
+     "expected": 4.0358297653756754e-05,
+     "tol": 1e-10
+    },
+    {
+     "expr": "alpha_bar(2, 3, 0.1, 0.3)",
+     "expected": 0.7200000000000001,
+     "tol": 1e-10
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "DDPM (Ho et al. 2020) uses T = 1000 with β rising linearly from 1e-4 to 0.02. By t = 1000, ᾱ is about 4e-5, so x_T is almost pure noise, which is what sampling starts from."
+  },
+  {
+   "id": "ai-p7-mm-11",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "In DDPM, x_t = sqrt(ᾱ_t) x_0 + sqrt(1 - ᾱ_t) ε. If ᾱ_t = 0.25, what is the standard deviation of the noise term (ε has unit variance)? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.8660254038
+   ],
+   "tol": 0.001,
+   "explain": "sqrt(1 - 0.25) = 0.866, while the signal is scaled by sqrt(0.25) = 0.5. Variances add to 1 for unit-variance data, which is why the process is called variance preserving."
+  },
+  {
+   "id": "ai-p7-mm-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What is the simplified DDPM training objective?",
+   "options": [
+    "Maximise the likelihood of x_0 directly",
+    "Sample t uniformly and noise ε, form x_t in closed form, and minimise the squared error between ε and the network's prediction ε_θ(x_t, t)",
+    "Adversarial loss between real and generated images",
+    "Predict x_{t-1} with cross-entropy"
+   ],
+   "answer": 1,
+   "explain": "Ho et al. show this reweighted variational bound gives better samples than the full bound. The closed form for x_t means no simulation of the chain is needed during training."
+  },
+  {
+   "id": "ai-p7-mm-13",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Classifier-free guidance with ε̂ = ε_uncond + s (ε_cond - ε_uncond). For one value, ε_uncond = 0.2, ε_cond = 0.5, s = 3. What is ε̂?",
+   "match": "number",
+   "accept": [
+    1.1
+   ],
+   "tol": 1e-09,
+   "explain": "0.2 + 3 x 0.3 = 1.1. Scales above 1 push samples further in the direction the condition suggests, trading diversity for fidelity (Ho and Salimans 2022)."
+  },
+  {
+   "id": "ai-p7-mm-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How is classifier-free guidance trained?",
+   "options": [
+    "With a separate classifier on noisy images",
+    "One network is trained both with the condition and, on a random fraction of examples, with the condition dropped, so it learns both conditional and unconditional predictions",
+    "Two networks trained separately",
+    "By fine-tuning on high-guidance samples"
+   ],
+   "answer": 1,
+   "explain": "Dropping the condition (replacing it with a null token) some of the time is all that is needed; at sampling both predictions come from the same model."
+  },
+  {
+   "id": "ai-p7-mm-15",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does a ViT's patch-embedding layer replace in a CNN?",
+   "options": [
+    "Pooling layers",
+    "The early convolutional stem: it is a single strided linear projection of non-overlapping patches",
+    "The classifier head",
+    "Batch normalisation"
+   ],
+   "answer": 1,
+   "explain": "All later spatial mixing is done by attention, which is global from the first layer."
+  },
+  {
+   "id": "ai-p7-mm-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Explain how CLIP is trained and used for zero-shot classification, and name three ways the zero-shot number can mislead.",
+   "model_answer": "CLIP trains an image encoder and a text encoder on image–caption pairs from the web (400 million in the paper). For a batch of N pairs, embeddings are L2-normalised and an N x N matrix of cosine similarities scaled by a learned temperature is formed; a symmetric cross-entropy treats each image's caption as the correct class among N texts and vice versa. For zero-shot classification, each class name is put into one or more prompt templates, embedded and averaged, and the image is assigned to the most similar class embedding. Ways the number misleads: prompt wording and template ensembles change accuracy, so results depend on prompt engineering; benchmark images or near-duplicates may be in the web training data (contamination); class names can be ambiguous or polysemous; and zero-shot accuracy on a curated benchmark need not hold under distribution shift or for fine-grained or abstract tasks (counting, distances) where CLIP is weak.",
+   "rubric": [
+    "Contrastive training on image–text pairs with an N x N similarity matrix and symmetric cross-entropy",
+    "Learned temperature and normalised embeddings",
+    "Zero-shot classifier built from prompted class-name embeddings",
+    "Pitfalls: prompt sensitivity, contamination, ambiguous class names, weak tasks or distribution shift"
+   ],
+   "explain": "Zero-shot accuracy is a property of the model, the prompts and the label set together."
+  }
+ ]
+}

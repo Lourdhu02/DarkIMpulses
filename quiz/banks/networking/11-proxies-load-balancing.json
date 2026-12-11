@@ -1,0 +1,289 @@
+{
+  "track": "networking",
+  "phase": "Phase 7 · Production: serving models",
+  "order": 11,
+  "title": "Reverse proxies, load balancers, nginx, Docker networking, tunnels, CDNs",
+  "est_hours": 11,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-lb-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the difference between a forward proxy and a reverse proxy?",
+      "options": [
+        "A forward proxy handles requests, a reverse proxy handles responses",
+        "A forward proxy works at layer 4, a reverse proxy at layer 7",
+        "A forward proxy acts for clients and the server sees the proxy; a reverse proxy acts for servers and the client thinks it is the server",
+        "A forward proxy encrypts traffic, a reverse proxy decrypts it"
+      ],
+      "answer": 2,
+      "explain": "Who configured it tells you which it is. Clients are pointed at a forward proxy (corporate egress). A reverse proxy such as nginx sits in front of backends and does TLS termination, routing, caching and load balancing for them."
+    },
+    {
+      "id": "net-lb-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Three model servers sit behind a layer-4 load balancer. One client opens a single gRPC channel and sends 1,000 requests per second over it. How is the load spread?",
+      "options": [
+        "Evenly, about 333 per second each",
+        "All 1,000 requests per second go to one server, because an L4 balancer picks a backend once per TCP connection",
+        "Randomly per request",
+        "To whichever server has the fewest requests in flight"
+      ],
+      "answer": 1,
+      "explain": "L4 sees connections, not requests. gRPC multiplexes all calls on one long-lived HTTP/2 connection, so nothing is balanced after the first packet. Per-request balancing needs an L7 proxy (or client-side balancing)."
+    },
+    {
+      "id": "net-lb-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Requests to an LLM endpoint take between 0.2 and 40 seconds. Which balancing policy keeps the backends most evenly loaded?",
+      "options": [
+        "Least outstanding requests (least connections)",
+        "Round robin",
+        "Source-IP hash",
+        "Always the first healthy backend"
+      ],
+      "answer": 0,
+      "explain": "Round robin spreads request counts, not work: one backend can collect several 40-second generations while another sits idle. Counting what is in flight follows the real load when request costs vary widely."
+    },
+    {
+      "id": "net-lb-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A new replica needs 90 seconds to load model weights. Its process is up and answers `/livez`. What should the load balancer's health check use?",
+      "options": [
+        "The liveness endpoint, since the process is running",
+        "A TCP connect to the port",
+        "No check for the first five minutes",
+        "A readiness endpoint that reports healthy only once the model is loaded"
+      ],
+      "answer": 3,
+      "explain": "Alive and ready are different. Routing on liveness or a bare TCP check sends traffic to a server that cannot answer yet, producing errors or long waits for the first users."
+    },
+    {
+      "id": "net-lb-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the main cost of sticky sessions?",
+      "options": [
+        "Each request needs an extra round trip to find its backend",
+        "TLS can no longer be terminated at the balancer",
+        "Load becomes uneven, and a backend's failure loses the state of every client pinned to it",
+        "Health checks stop working"
+      ],
+      "answer": 2,
+      "explain": "Stickiness ties clients to servers, which defeats balancing, complicates scale-down and makes server-local state a single point of loss. The cleaner design keeps servers stateless and puts session state in a shared store."
+    },
+    {
+      "id": "net-lb-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "An app behind nginx rate-limits by the first address in `X-Forwarded-For`. Why is that unsafe?",
+      "options": [
+        "nginx removes the header before forwarding",
+        "Clients can put any value in that header; only the entry added by your own trusted proxy is reliable",
+        "The header contains the proxy's address, not the client's",
+        "The header is encrypted by TLS"
+      ],
+      "answer": 1,
+      "explain": "`X-Forwarded-For` is plain request text. A proxy appends the peer address it actually saw, so trust it only when the request came from a known proxy, and take the entry that proxy added, counting from the right."
+    },
+    {
+      "id": "net-lb-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Clients uploading a 3 MB prompt through a default nginx get an error before the app logs anything. Which status code and directive are involved?",
+      "options": [
+        "413, from `client_max_body_size` (default 1 MB)",
+        "502, from `proxy_buffering`",
+        "504, from `proxy_read_timeout`",
+        "400, from `proxy_http_version`"
+      ],
+      "answer": 0,
+      "explain": "nginx rejects an oversized request body itself with 413 Content Too Large; the upstream never sees it. Raise `client_max_body_size` where large bodies are expected."
+    },
+    {
+      "id": "net-lb-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the difference between `docker run -p 8080:80` and `docker run -p 127.0.0.1:8080:80`?",
+      "options": [
+        "The first maps container port 8080 to host port 80; the second does the reverse",
+        "The second makes the container share the host's network stack",
+        "The first works for TCP only; the second for TCP and UDP",
+        "The first publishes host port 8080 on all interfaces; the second only on the host's loopback"
+      ],
+      "answer": 3,
+      "explain": "The format is `[host_ip:]host_port:container_port`. Without an address Docker binds every interface and inserts its own firewall rules, which can expose the service past `ufw`. Bind loopback when only a local proxy should reach it."
+    },
+    {
+      "id": "net-lb-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Two containers, `api` and `db`, are on the same user-defined Docker network. `api` connects to `localhost:5432` and gets 'connection refused'. What should it use?",
+      "options": [
+        "`127.0.0.11:5432`",
+        "`host.docker.internal:5432`",
+        "`db:5432`: the container name, resolved by Docker's embedded DNS",
+        "`0.0.0.0:5432`"
+      ],
+      "answer": 2,
+      "explain": "Inside a container, `localhost` is that container itself. On a user-defined network Docker runs a DNS server at 127.0.0.11 that resolves container and service names; containers talk to each other on the container port, not a published host port."
+    },
+    {
+      "id": "net-lb-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You run `ssh -N -L 8888:localhost:8888 user@gpu-box` and open `http://localhost:8888` on your laptop. Where is the second `localhost` resolved?",
+      "options": [
+        "On your laptop: the tunnel loops back to the laptop's port 8888",
+        "On gpu-box: its sshd connects to its own port 8888",
+        "On the first router between the two machines",
+        "Nowhere; it is a placeholder for the SSH port"
+      ],
+      "answer": 1,
+      "explain": "`-L local_port:target_host:target_port`: ssh listens locally, and the remote sshd opens the connection to the target as seen from the server. So Jupyter can stay bound to the server's 127.0.0.1 with only port 22 open."
+    },
+    {
+      "id": "net-lb-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which response header tells a CDN how long it may serve a cached copy, separately from browsers?",
+      "options": [
+        "`Cache-Control: s-maxage=...`",
+        "`Set-Cookie: max-age=...`",
+        "`Strict-Transport-Security: max-age=...`",
+        "`Keep-Alive: timeout=...`"
+      ],
+      "answer": 0,
+      "explain": "`s-maxage` applies to shared caches only and overrides `max-age` there. A CDN's cache key is normally host plus path plus whatever `Vary` names; responses with `Set-Cookie` or personal data should not be cached at all."
+    },
+    {
+      "id": "net-lb-12",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "nginx keeps idle upstream connections for 60 s; the app server closes idle connections after 5 s. Users see occasional 502s under light load. Why?",
+      "options": [
+        "The app refuses new connections after 5 s",
+        "nginx's worker processes restart every 60 s",
+        "The health check fails every 5 s",
+        "nginx sometimes sends a request on a connection the app is closing at that moment, and the request is reset"
+      ],
+      "answer": 3,
+      "explain": "A race: the upstream's FIN and nginx's reuse of the idle connection cross each other. The error log says 'upstream prematurely closed connection'. The side that opens connections (the proxy) should have the shorter idle timeout."
+    },
+    {
+      "id": "net-lb-13",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "A request passes through three layers (client SDK, gateway, service), and each layer makes up to 3 attempts on failure. If the database at the bottom is down, how many attempts can one user request cause against it?",
+      "match": "number",
+      "accept": [
+        27
+      ],
+      "tol": 0,
+      "explain": "Attempts multiply: 3 × 3 × 3 = 27. This is how retries turn a small outage into an overload. Retry at one layer, or use retry budgets."
+    },
+    {
+      "id": "net-lb-14",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `smooth_wrr(weights, n)` that returns the first `n` picks of nginx's smooth weighted round robin.\n`weights` is a list of `(name, weight)` pairs with positive integer weights.\n\nEach backend has a current value starting at 0. For every pick: add each backend's weight to its current value; choose the backend with the highest current value (the earliest in the list on a tie); subtract the sum of all weights from the chosen backend's current value.",
+      "starter": "def smooth_wrr(weights, n):\n    pass\n",
+      "solution": "def smooth_wrr(weights, n):\n    total = sum(w for _, w in weights)\n    current = [0] * len(weights)\n    picks = []\n    for _ in range(n):\n        for i, (_, w) in enumerate(weights):\n            current[i] += w\n        best = max(range(len(weights)), key=lambda i: (current[i], -i))\n        current[best] -= total\n        picks.append(weights[best][0])\n    return picks\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "smooth_wrr([('a', 5), ('b', 1), ('c', 1)], 7)",
+          "expected": [
+            "a",
+            "a",
+            "b",
+            "a",
+            "c",
+            "a",
+            "a"
+          ]
+        },
+        {
+          "expr": "smooth_wrr([('a', 1), ('b', 1)], 4)",
+          "expected": [
+            "a",
+            "b",
+            "a",
+            "b"
+          ]
+        },
+        {
+          "expr": "smooth_wrr([('a', 2), ('b', 1)], 6)",
+          "expected": [
+            "a",
+            "b",
+            "a",
+            "a",
+            "b",
+            "a"
+          ]
+        },
+        {
+          "expr": "smooth_wrr([('only', 3)], 3)",
+          "expected": [
+            "only",
+            "only",
+            "only"
+          ]
+        },
+        {
+          "expr": "smooth_wrr([('a', 5), ('b', 1), ('c', 1)], 0)",
+          "expected": []
+        },
+        {
+          "expr": "sorted(smooth_wrr([('a', 4), ('b', 2), ('c', 1)], 70).count(x) for x in 'abc')",
+          "expected": [
+            10,
+            20,
+            40
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Over one full cycle each backend is picked exactly `weight` times, but the picks are interleaved (`a a b a c a a`) instead of bunched (`a a a a a b c`), so a heavy backend does not get its whole share in one burst."
+    },
+    {
+      "id": "net-lb-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Compare layer-4 and layer-7 load balancing: what each one sees, how each balances, what each costs, and where TLS ends in each case.",
+      "model_answer": "A layer-4 balancer works on TCP or UDP flows. It sees addresses, ports and protocol, picks a backend when a connection starts, and forwards the packets of that connection without reading them. It is fast, protocol-agnostic and can pass TLS through untouched, so the backend holds the certificate and encryption is end to end. Its limit is that it balances connections: a long-lived HTTP/2 or gRPC connection sends all its requests to one backend, and it cannot route by URL or retry a request. A layer-7 balancer terminates the client's connection (and TLS), parses HTTP, and opens its own connections to backends. It can route by host, path, header or cookie, balance each request separately, retry, rewrite, cache and add headers such as X-Forwarded-For. The price is more CPU per request, the need to hold the TLS keys, and plain traffic behind it unless it re-encrypts. A common setup uses L4 at the edge to spread connections across a fleet of L7 proxies that do the application routing.",
+      "rubric": [
+        "L4 sees IPs, ports, protocol; forwards connections without parsing them",
+        "L4 balances per connection, so long-lived HTTP/2 or gRPC connections pin to one backend",
+        "L7 terminates the connection, parses HTTP, routes by host, path, header; balances per request; can retry",
+        "TLS: L4 can pass it through to the backend; L7 terminates it and must hold the keys",
+        "L7 costs more CPU and adds a hop; traffic behind it is plain unless re-encrypted",
+        "Typical combination: L4 in front of a pool of L7 proxies"
+      ],
+      "explain": "When a design mentions gRPC or streaming, the per-connection versus per-request point is the one to raise."
+    },
+    {
+      "id": "net-lb-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Describe the health checks a load balancer should run for a pool of model servers, and what should happen when a server is removed from the pool.",
+      "model_answer": "Active checks: the balancer calls a health endpoint on every backend at a fixed interval and marks a backend down after a few consecutive failures and up again after a few successes, so that one slow answer does not flap it. The endpoint should report readiness, meaning the model is loaded and the server can take traffic, not just that the process is alive. Passive checks: the balancer also watches real traffic and ejects a backend that produces errors or timeouts (outlier detection), which catches failures between probes. When a backend is taken out, for a deploy or because it failed a check, it should be drained: no new requests are sent to it, while requests already in flight, including long streams, are allowed to finish within a deadline. Slow start for a returning backend avoids hitting a cold server with a full share at once.",
+      "rubric": [
+        "Active checks: periodic probe, thresholds for marking down and up",
+        "Readiness, not liveness: a server still loading a model must not get traffic",
+        "Passive checks: eject on real errors or timeouts",
+        "Draining: stop new requests, let in-flight requests and streams finish",
+        "Thresholds or slow start prevent flapping and cold-start overload"
+      ],
+      "explain": "Deploys without draining are a classic source of intermittent 502s."
+    }
+  ]
+}

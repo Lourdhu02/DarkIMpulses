@@ -1,0 +1,233 @@
+{
+  "track": "bash",
+  "phase": "Week 1 · Files and text",
+  "order": 1,
+  "title": "Files & folders",
+  "est_hours": 3,
+  "plan_ref": "bash/01-files-folders.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-01-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which folder holds system-wide configuration as plain text files, such as `hosts` and `fstab`?",
+      "options": [
+        "`/var`",
+        "`/etc`",
+        "`/usr`",
+        "`/opt`"
+      ],
+      "answer": 1,
+      "explain": "`/etc` is system-wide config. `/var` is data that grows (logs, caches), `/usr` is packaged programs, `/opt` is vendor bundles."
+    },
+    {
+      "id": "bash-01-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Your current directory is `/home/you/lab/files`. Which file does `../notes.md` name?",
+      "options": [
+        "`/home/you/lab/files/notes.md`",
+        "`/home/you/notes.md`",
+        "`/notes.md`",
+        "`/home/you/lab/notes.md`"
+      ],
+      "answer": 3,
+      "explain": "`..` is the parent of the current directory, so the path resolves one level up: `/home/you/lab/notes.md`."
+    },
+    {
+      "id": "bash-01-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\necho shard_{08..10}.bin\n```",
+      "options": [
+        "`shard_8.bin shard_9.bin shard_10.bin`",
+        "`shard_08.bin shard_09.bin shard_10.bin`",
+        "`shard_{08..10}.bin`",
+        "Nothing, because no such files exist"
+      ],
+      "answer": 1,
+      "explain": "Brace expansion makes the words whether or not files exist, and a zero-padded start keeps the padding."
+    },
+    {
+      "id": "bash-01-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "After these commands, which statement is true?\n\n```bash\necho hello > notes.txt\nln notes.txt notes.hard\nln -s notes.txt notes.sym\nrm notes.txt\n```",
+      "options": [
+        "`cat notes.sym` prints `hello`; `cat notes.hard` fails",
+        "Both still print `hello`",
+        "`cat notes.hard` prints `hello`; `cat notes.sym` fails",
+        "Both fail, because the data was deleted with `notes.txt`"
+      ],
+      "answer": 2,
+      "explain": "A hard link is a second name for the same inode, so the data stays until the last name is gone. The symlink only holds the path `notes.txt`, which no longer exists."
+    },
+    {
+      "id": "bash-01-05",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "The current folder contains `a.csv`, `sub/a.csv` and `sub/b.csv`. What does this print?\n\n```bash\nfind . -name *.csv\n```",
+      "options": [
+        "`./a.csv` and `./sub/a.csv` only",
+        "All three files",
+        "Only `./a.csv`",
+        "An error: `find` refuses an unquoted pattern"
+      ],
+      "answer": 0,
+      "explain": "The shell expands the unquoted `*.csv` to `a.csv` before `find` runs, so `find` searches for the exact name `a.csv` and misses `b.csv`. Quote the pattern: `find . -name '*.csv'`."
+    },
+    {
+      "id": "bash-01-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this do?\n\n```bash\nfind . -delete -name '*.tmp'\n```",
+      "options": [
+        "Deletes only files ending in `.tmp`",
+        "Prints the `.tmp` files without deleting them",
+        "Deletes everything under `.`, because `-delete` runs before the name test",
+        "Fails with a syntax error and deletes nothing"
+      ],
+      "answer": 2,
+      "explain": "`find` evaluates its expression left to right. `-delete` placed before the tests acts on every entry. Put it last, and run the same command without it first."
+    },
+    {
+      "id": "bash-01-07",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which `mkdir` flag creates missing parent folders and does not fail if the folder already exists? Type the flag.",
+      "match": "exact",
+      "accept": [
+        "-p",
+        "mkdir -p",
+        "--parents"
+      ],
+      "explain": "`mkdir -p a/b/c` makes the parents and is silent when the folder exists."
+    },
+    {
+      "id": "bash-01-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that lists the contents of the archive `out.tar.gz` without extracting it.",
+      "match": "regex",
+      "accept": [
+        "tar\\s+-?[zv]*t[zv]*f\\s+out\\.tar\\.gz",
+        "tar\\s+(--list|-t)\\s+[zv-]*\\s*(-f|--file)[= ]\\s*out\\.tar\\.gz"
+      ],
+      "explain": "`tar -tf out.tar.gz` lists (`t`) the archive file (`f`). `-z` is optional: tar detects the compression when reading."
+    },
+    {
+      "id": "bash-01-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print? Type the output.\n\n```bash\nbasename -s .pt /data/run1/model.pt\n```",
+      "match": "exact",
+      "accept": [
+        "model"
+      ],
+      "explain": "`basename` drops the folder part and `-s .pt` strips the suffix, leaving `model`."
+    },
+    {
+      "id": "bash-01-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the `find` command that lists regular files larger than 1 GiB under the current directory.",
+      "match": "regex",
+      "accept": [
+        "find\\s+(\\.\\s+)?-type\\s+f\\s+-size\\s+\\+1G",
+        "find\\s+(\\.\\s+)?-size\\s+\\+1G\\s+-type\\s+f"
+      ],
+      "explain": "`find . -type f -size +1G`: `+1G` means larger than 1 GiB, and `-type f` keeps regular files only."
+    },
+    {
+      "id": "bash-01-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You copy a dataset with `cp -r raw/ raw.bak/` and a tool that compares modification times then treats every file as changed. Which command would have avoided that?",
+      "options": [
+        "`cp -a raw/ raw.bak/`",
+        "`cp -rv raw/ raw.bak/`",
+        "`cp -ri raw/ raw.bak/`",
+        "`mv raw/ raw.bak/`"
+      ],
+      "answer": 0,
+      "explain": "`-a` is the archive copy: recursive, and it keeps timestamps, permissions and symlinks. Plain `-r` resets times and ownership."
+    },
+    {
+      "id": "bash-01-12",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does `cd -` do?",
+      "options": [
+        "Goes to your home directory",
+        "Goes up one level",
+        "Goes back to the previous directory",
+        "Prints the current directory"
+      ],
+      "answer": 2,
+      "explain": "`-` for `cd` is the previous directory. `cd` alone goes home and `cd ..` goes up."
+    },
+    {
+      "id": "bash-01-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`models/latest` is already a symlink to a checkpoint folder. Why does this recipe need `-n`?\n\n```bash\nln -sfn checkpoints/step_12000 models/latest\n```",
+      "options": [
+        "Without `-n`, `ln` follows the existing link and creates the new link inside the folder it points to",
+        "Without `-n`, `ln` refuses to overwrite and exits with an error",
+        "`-n` makes the target path relative to the link",
+        "`-n` creates the missing parent folders"
+      ],
+      "answer": 0,
+      "explain": "`-f` replaces the old link, and `-n` treats an existing link to a directory as a file to replace, not a folder to enter."
+    },
+    {
+      "id": "bash-01-14",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the `ls` option that shows inode numbers.",
+      "match": "exact",
+      "accept": [
+        "-i",
+        "ls -i",
+        "--inode",
+        "ls -li",
+        "ls -il",
+        "-li",
+        "-il"
+      ],
+      "explain": "`ls -i` prints the inode number of each entry, which is how you see that two hard links are the same file."
+    },
+    {
+      "id": "bash-01-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A cleanup script contains `rm -rf $DIR/`. Explain what can go wrong and write the safe form.",
+      "model_answer": "If `DIR` is unset or empty, the line becomes `rm -rf /` and deletes from the root. The variable is also unquoted, so a value with spaces splits into several paths. The safe form is `rm -rf -- \"${DIR:?}/\"`: `${DIR:?}` makes the shell stop with an error when the variable is unset or empty, the quotes keep it one word, and `--` stops a name starting with `-` being read as an option. `rm` has no trash, so list with `ls` on the same path first.",
+      "rubric": [
+        "An empty or unset variable turns the command into `rm -rf /`",
+        "`${DIR:?}` aborts when the variable is unset or empty",
+        "Quote the expansion so spaces do not split it",
+        "`--` protects against names starting with `-`",
+        "`rm` has no undo, so check the target first"
+      ],
+      "explain": "The handbook's safe form is `rm -rf -- \"${DIR:?}/\"`."
+    },
+    {
+      "id": "bash-01-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Explain why `mv big.bin dir/` is instant inside your home but slow and risky from `/mnt/c` to `~` on WSL.",
+      "model_answer": "On the same filesystem `mv` only renames a directory entry; the inode and data stay where they are, so it is instant. Across filesystems there is nothing to rename, so `mv` copies the data and then deletes the source. If that is interrupted, part of the data is in each place. `/mnt/c` is the Windows drive reached through a bridge, which is slow, above all for many small files, so keep code and datasets under `~`.",
+      "rubric": [
+        "Same filesystem: only the name moves, the data is not copied",
+        "Across filesystems: copy, then delete",
+        "An interrupted cross-filesystem move leaves half in each place",
+        "`/mnt/c` goes through a slow bridge, so keep work under `~`"
+      ],
+      "explain": "`/mnt/c` and `~` are different filesystems on WSL."
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 4: Internals and performance",
+  "order": 10,
+  "title": "Indexes",
+  "est_hours": 7,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-idx-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which condition can a B-tree index on `price` **not** help with?",
+      "options": [
+        "`WHERE price::text LIKE '%9'`",
+        "`WHERE price BETWEEN 10 AND 20`",
+        "`ORDER BY price LIMIT 10`",
+        "`WHERE price IS NULL`"
+      ],
+      "answer": 0,
+      "explain": "B-trees support `=`, `<`, `<=`, `>`, `>=`, `BETWEEN`, `IN`, `IS NULL` and ordered output. An expression on the column, especially a suffix pattern, cannot use the plain index."
+    },
+    {
+      "id": "pg-idx-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "There is a B-tree index on `(customer_id, created_at)`. Which query can use it most efficiently?",
+      "options": [
+        "`WHERE customer_id = 7 AND created_at > '2026-01-01'`",
+        "`WHERE created_at > '2026-01-01'`",
+        "`WHERE customer_id > 7 OR created_at > '2026-01-01'`",
+        "`WHERE created_at::date = '2026-01-01'`"
+      ],
+      "answer": 0,
+      "explain": "A multicolumn B-tree is most efficient when the leading column has an equality condition and the next column a range. Without a condition on the leading column, it can only help in special cases (a full index scan, or a skip scan when the leading column has few distinct values)."
+    },
+    {
+      "id": "pg-idx-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`CREATE INDEX ON jobs (created_at) WHERE status = 'pending';`. When can a query use this index?",
+      "options": [
+        "When its `WHERE` clause implies `status = 'pending'`, for example `WHERE status = 'pending' AND created_at < now()`",
+        "For any query on `jobs`",
+        "Only for queries that do not mention `status`",
+        "Only after `VACUUM FULL`"
+      ],
+      "answer": 0,
+      "explain": "A partial index stores only rows matching its predicate: small and cheap to maintain. The planner uses it only when it can prove the query's condition implies the predicate."
+    },
+    {
+      "id": "pg-idx-04",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Logins look up users with `WHERE lower(email) = lower($1)`. Which index helps?",
+      "options": [
+        "`CREATE INDEX ON users (lower(email))`",
+        "`CREATE INDEX ON users (email)`",
+        "`CREATE INDEX ON users USING hash (email)`",
+        "`CREATE INDEX ON users (email DESC)`"
+      ],
+      "answer": 0,
+      "explain": "An expression index stores the computed value. Making it `UNIQUE` also enforces case-insensitive uniqueness."
+    },
+    {
+      "id": "pg-idx-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `CREATE INDEX ON orders (customer_id) INCLUDE (total)` give you?",
+      "options": [
+        "Queries filtering on `customer_id` and reading only `total` can use an index-only scan, without `total` being part of the search key",
+        "A unique constraint on `(customer_id, total)`",
+        "An index sorted by `total`",
+        "A second index on `total`"
+      ],
+      "answer": 0,
+      "explain": "`INCLUDE` columns are stored in the leaf entries only. They cover the query without widening the key or affecting uniqueness."
+    },
+    {
+      "id": "pg-idx-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Match the index type to the workload: `WHERE tags @> ARRAY['sql']` on an array column.",
+      "options": [
+        "GIN",
+        "BRIN",
+        "Hash",
+        "B-tree"
+      ],
+      "answer": 0,
+      "explain": "GIN (generalized inverted index) maps each element or key to the rows containing it: arrays, `jsonb` and full-text search."
+    },
+    {
+      "id": "pg-idx-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why can a BRIN index on `created_at` of a 2-billion-row append-only log table be tiny and still useful?",
+      "options": [
+        "It stores only the min and max per block range; since rows arrive in time order, most ranges can be skipped",
+        "It compresses every value",
+        "It indexes only the latest rows",
+        "It keeps the whole table sorted"
+      ],
+      "answer": 0,
+      "explain": "BRIN works when the column correlates with physical order. On randomly ordered data every range overlaps every query and it helps little."
+    },
+    {
+      "id": "pg-idx-08",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Which statement about `CREATE INDEX CONCURRENTLY` is correct?",
+      "options": [
+        "It does not block writes while building, takes longer, cannot run inside a transaction block, and can leave an `INVALID` index if it fails",
+        "It is faster than a normal build",
+        "It blocks reads but not writes",
+        "It can be rolled back with the surrounding transaction"
+      ],
+      "answer": 0,
+      "explain": "A normal `CREATE INDEX` blocks inserts, updates and deletes for the whole build. If a concurrent build fails, drop the invalid index and retry."
+    },
+    {
+      "id": "pg-idx-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why can adding an index make an update-heavy table slower overall?",
+      "options": [
+        "Every insert, and every update that changes an indexed column, must update the index, and changing an indexed column also prevents HOT updates",
+        "Indexes lock the table during reads",
+        "PostgreSQL rebuilds every index on each update",
+        "Indexes stop autovacuum"
+      ],
+      "answer": 0,
+      "explain": "Indexes trade write cost and space for read speed. Unused indexes are pure cost."
+    },
+    {
+      "id": "pg-idx-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A `UNIQUE` constraint on `email` exists. Can two rows both have `email` `NULL`?",
+      "options": [
+        "Yes by default, since `NULL`s are not equal to each other; `UNIQUE NULLS NOT DISTINCT` forbids it",
+        "No, a unique index rejects a second `NULL`",
+        "Only if the column is also `NOT NULL`",
+        "Only in a partial index"
+      ],
+      "answer": 0,
+      "explain": "Unique constraints treat `NULL`s as distinct unless declared `NULLS NOT DISTINCT` (PostgreSQL 15 and later)."
+    },
+    {
+      "id": "pg-idx-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "A table has a boolean `is_deleted` that is `false` for 99% of rows. Which index helps `WHERE is_deleted = true` most?",
+      "options": [
+        "A partial index such as `CREATE INDEX ON t (id) WHERE is_deleted`",
+        "A B-tree on `is_deleted`",
+        "A hash index on `is_deleted`",
+        "No index can help"
+      ],
+      "answer": 0,
+      "explain": "An index on a low-cardinality column rarely pays off for the common value. A partial index on the rare value is small and selective."
+    },
+    {
+      "id": "pg-idx-12",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which index type is the usual choice for full-text search on a `tsvector` column or for `jsonb` containment? Give its name.",
+      "match": "exact",
+      "accept": [
+        "GIN"
+      ],
+      "explain": "GIN is an inverted index: one entry per lexeme or key, pointing to the rows that contain it."
+    },
+    {
+      "id": "pg-idx-13",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Which index type suits an append-only table of sensor readings ordered by time, where index size must stay tiny? Give its name.",
+      "match": "exact",
+      "accept": [
+        "BRIN"
+      ],
+      "explain": "Block range indexes summarise ranges of pages, so they are orders of magnitude smaller than B-trees on naturally ordered data."
+    },
+    {
+      "id": "pg-idx-14",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which index serves `SELECT * FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 10` without a sort?",
+      "options": [
+        "`(customer_id, created_at)`",
+        "`(created_at, customer_id)`",
+        "Two separate indexes on `customer_id` and `created_at`",
+        "`(created_at)` only"
+      ],
+      "answer": 0,
+      "explain": "Equality column first, then the ordering column. A B-tree can be read backwards, so `DESC` needs no special index; the scan stops after 10 entries."
+    },
+    {
+      "id": "pg-idx-15",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "How do you find indexes that are never used?",
+      "options": [
+        "Look for `idx_scan = 0` in `pg_stat_user_indexes` (over a long enough period, and check replicas too)",
+        "Run `EXPLAIN` on the index",
+        "Check `pg_indexes` for `INVALID`",
+        "`VACUUM VERBOSE` lists them"
+      ],
+      "answer": 0,
+      "explain": "Statistics count index scans since the last stats reset. Unique and primary-key indexes enforce constraints even if never scanned, so keep them."
+    },
+    {
+      "id": "pg-idx-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain how a B-tree index lookup works in PostgreSQL and why an index scan can be slower than a sequential scan.",
+      "model_answer": "A B-tree is a balanced tree of pages: the root and inner pages hold separator keys, and the leaf pages hold the indexed values in sorted order, each with a pointer (TID: page and offset) to the heap row; leaves are linked so ranges can be read in order. A lookup descends from the root to a leaf in a few page reads (depth grows logarithmically), scans the matching leaf entries, and then fetches each heap row, because visibility and other columns live in the table. Those heap fetches are random reads; when many rows match, reading them one by one in index order touches many pages repeatedly, while a sequential scan reads every page once in order with efficient I/O. So for a large fraction of the table, a seq scan (or a bitmap scan, which sorts the pointers first) is cheaper. Index-only scans avoid the heap only when pages are all-visible.",
+      "rubric": [
+        "Root and inner pages route the search; leaves hold sorted keys with TIDs",
+        "Lookup cost is a few page reads (logarithmic depth)",
+        "Matching entries require heap fetches for visibility and other columns",
+        "Heap fetches are random I/O, costly for many rows",
+        "For low selectivity a seq scan or bitmap scan wins"
+      ],
+      "explain": "Selectivity decides whether the index helps."
+    }
+  ]
+}

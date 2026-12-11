@@ -1,0 +1,253 @@
+{
+ "track": "ai",
+ "phase": "Phase 3 · Transformers and LLMs from scratch",
+ "order": 36,
+ "title": "Scaling laws: Kaplan and Chinchilla",
+ "est_hours": 10,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p3-scale-01",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "Using the estimate C = 6ND, how many FLOPs does it take to train a 70B-parameter model on 1.4T tokens? Answer in units of 10^23, 2 decimals.",
+   "match": "number",
+   "accept": [
+    5.88
+   ],
+   "tol": 0.01,
+   "explain": "6 x 7e10 x 1.4e12 = 5.88e23 FLOPs. The 6 is 2 FLOPs per parameter per token forward and 4 backward (Kaplan et al. 2020, section 2.1)."
+  },
+  {
+   "id": "ai-p3-scale-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Where does the 6 in C = 6ND come from?",
+   "options": [
+    "6 layers per block",
+    "About 2 FLOPs per parameter per token in the forward pass and about 4 in the backward pass",
+    "The six matrices in a transformer block",
+    "A safety factor for attention"
+   ],
+   "answer": 1,
+   "explain": "Each multiply-accumulate is 2 FLOPs; the backward pass computes gradients with respect to both activations and weights, about twice the forward. Attention scores add a term that is small when the context is short relative to d_model."
+  },
+  {
+   "id": "ai-p3-scale-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Kaplan et al. 2020 conclude that for a 10x increase in compute, most of it should go to which?",
+   "options": [
+    "More training tokens, with model size nearly fixed",
+    "Model size, which they find should grow roughly as C^0.73, with data growing much more slowly",
+    "Model size and data equally",
+    "Larger batch only"
+   ],
+   "answer": 1,
+   "explain": "Kaplan et al. recommend that the bulk of a compute increase go to a bigger model trained on relatively little extra data. Hoffmann et al. 2022 later found parameters and tokens should grow in roughly equal proportion."
+  },
+  {
+   "id": "ai-p3-scale-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Hoffmann et al. 2022 (Chinchilla) found compute-optimal parameters N_opt ∝ C^a and tokens D_opt ∝ C^b. Which is closest to their result?",
+   "options": [
+    "a ≈ 0.73, b ≈ 0.27",
+    "a ≈ 0.5, b ≈ 0.5",
+    "a ≈ 0.27, b ≈ 0.73",
+    "a ≈ 1, b ≈ 0"
+   ],
+   "answer": 1,
+   "explain": "All three of their approaches give exponents near 0.5 for both: double the compute, multiply both model size and tokens by about sqrt(2)."
+  },
+  {
+   "id": "ai-p3-scale-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Hoffmann et al. give a main reason their result differs from Kaplan et al. Which?",
+   "options": [
+    "Kaplan et al. used a different tokenizer",
+    "Kaplan et al. used a fixed learning-rate schedule and number of training tokens for all runs, so intermediate losses of long schedules underestimated what shorter, matched schedules achieve",
+    "Kaplan et al. trained encoder-decoder models",
+    "Kaplan et al. measured accuracy instead of loss"
+   ],
+   "answer": 1,
+   "explain": "Hoffmann et al. find that the cosine cycle length should match the number of training tokens; reading off losses from runs whose schedule was set for a longer horizon biases towards larger models. They also note Kaplan et al. fitted mostly smaller models."
+  },
+  {
+   "id": "ai-p3-scale-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Chinchilla was trained with the same compute as Gopher. Chinchilla: 70B parameters, 1.4T tokens. How many tokens per parameter is that?",
+   "match": "number",
+   "accept": [
+    20
+   ],
+   "tol": 0,
+   "explain": "1.4e12 / 7e10 = 20. This ratio is the origin of the 'about 20 tokens per parameter' rule of thumb."
+  },
+  {
+   "id": "ai-p3-scale-07",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "Assume C = 6ND and a compute-optimal ratio D = 20N. For C = 1e21 FLOPs, what is the optimal N in billions of parameters? Give 2 decimals.",
+   "match": "number",
+   "accept": [
+    2.8867513459
+   ],
+   "tol": 0.01,
+   "explain": "C = 6N x 20N = 120 N^2, so N = sqrt(1e21 / 120) = 2.89e9 parameters, trained on about 58B tokens."
+  },
+  {
+   "id": "ai-p3-scale-08",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `fit_power_law(p1, p2)`: given two points `(x, y)` with positive coordinates on a curve `y = a * x**b`, return `(a, b)`.",
+   "starter": "def fit_power_law(p1, p2):\n    pass\n",
+   "solution": "import math\n\n\ndef fit_power_law(p1, p2):\n    (x1, y1), (x2, y2) = p1, p2\n    b = math.log(y2 / y1) / math.log(x2 / x1)\n    a = y1 / x1 ** b\n    return a, b\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "fit_power_law((1.0, 2.0), (10.0, 20.0))",
+     "expected": [
+      2.0,
+      1.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "fit_power_law((2.0, 8.0), (4.0, 32.0))",
+     "expected": [
+      2.0,
+      2.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "fit_power_law((1e6, 4.0), (1e8, 4.0 * 100 ** -0.076))",
+     "expected": [
+      11.430362173499788,
+      -0.076
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "fit_power_law((1.0, 5.0), (100.0, 0.05))",
+     "expected": [
+      5.0,
+      -0.9999999999999998
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "fit_power_law((1e19, 1e8), (1e21, 1e9))",
+     "expected": [
+      0.03162277660168379,
+      0.5
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A power law is a straight line in log-log space: b is the slope of log y against log x and a follows from either point. Real fits use many points and least squares in log space."
+  },
+  {
+   "id": "ai-p3-scale-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Loss follows L ∝ N^(-0.076) in parameters. By what factor does loss change when N grows 10x? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.8394599865
+   ],
+   "tol": 0.001,
+   "explain": "10^-0.076 = 0.839: about 16 percent lower loss for 10x parameters, if data is not the bottleneck. 0.076 is the parameter exponent α_N reported by Kaplan et al. 2020."
+  },
+  {
+   "id": "ai-p3-scale-10",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "Use the parametric loss L(N, D) = E + A/N^α + B/D^β with E = 1.69, A = 406.4, B = 410.7, α = 0.34, β = 0.28 (the approach 3 fit of Hoffmann et al.). Predict L for N = 70e9 and D = 1.4e12. Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    1.9366454706
+   ],
+   "tol": 0.002,
+   "explain": "1.69 + 406.4 / (7e10)^0.34 + 410.7 / (1.4e12)^0.28 = 1.69 + 0.083 + 0.163 = 1.937. E is the loss that no amount of scale removes under this fit."
+  },
+  {
+   "id": "ai-p3-scale-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What does the constant E in L(N, D) = E + A/N^α + B/D^β stand for?",
+   "options": [
+    "The loss at initialisation",
+    "An irreducible loss: what remains with infinite parameters and data, roughly the entropy of the text",
+    "The embedding size",
+    "The number of epochs"
+   ],
+   "answer": 1,
+   "explain": "As N and D go to infinity both power-law terms vanish and the loss tends to E. It bounds what scaling alone can achieve."
+  },
+  {
+   "id": "ai-p3-scale-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In an IsoFLOP sweep (approach 2 of Hoffmann et al.), what is held fixed along each curve?",
+   "options": [
+    "The number of parameters",
+    "The training compute; model size varies and tokens are set so 6ND equals the budget",
+    "The number of tokens",
+    "The learning rate and batch size, while compute varies"
+   ],
+   "answer": 1,
+   "explain": "For each budget you train several sizes to exactly that compute and find the size with the lowest final loss. The minima across budgets give N_opt(C) and D_opt(C)."
+  },
+  {
+   "id": "ai-p3-scale-13",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "The Llama 3 8B model was trained on over 15T tokens, far beyond the compute-optimal ratio. Why is that a sensible choice?",
+   "options": [
+    "Chinchilla scaling laws do not apply to decoder-only models",
+    "Compute-optimal means optimal for training compute only; a smaller model trained longer keeps improving and is much cheaper to serve",
+    "More tokens reduce the number of parameters",
+    "It was a mistake corrected in later models"
+   ],
+   "answer": 1,
+   "explain": "The Llama 3 work (Llama 3 Herd of Models, 2024) trains its smaller models far past the compute-optimal token count because they keep improving. When a model will serve many tokens, total cost favours overtraining a smaller model."
+  },
+  {
+   "id": "ai-p3-scale-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In your own sweep the smallest models land above the fitted power law. Which is the most likely explanation?",
+   "options": [
+    "Power laws never hold for small models",
+    "Small models are dominated by embedding parameters or by a learning rate tuned for larger models, so excluding embeddings from N or tuning per size changes the fit",
+    "Small models train too fast to measure",
+    "The validation set is too small"
+   ],
+   "answer": 1,
+   "explain": "Kaplan et al. found much cleaner trends using non-embedding parameters, and a fixed learning rate across sizes penalises some sizes. Both are choices to state in the write-up."
+  },
+  {
+   "id": "ai-p3-scale-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Describe how you would run and fit a small scaling-law sweep to predict the compute-optimal model size for a budget 10x above your largest run, and what could make the prediction wrong.",
+   "model_answer": "Pick 4 or 5 compute budgets spaced about 3x apart and, for each, 5 or 6 model sizes spanning about 10x, with tokens chosen so 6ND equals the budget. Use the same data order, tokenizer and architecture family; set the cosine schedule to end exactly at each run's token count; tune the learning rate at the extremes and use a stated rule elsewhere. For each budget fit a parabola of final loss against log N and take its minimum as N_opt(C). Fit log N_opt and log D_opt against log C by least squares and bootstrap the runs for an interval on the exponents. Extrapolate to 10x compute and check it with one real run, comparing predicted and actual loss. It can be wrong because: the extrapolation range is long relative to the fitted range; learning rate, batch size or schedule were mis-tuned for some sizes; embedding parameters distort small models; data repeats (epochs) at higher budgets; noise in final losses moves the parabola minimum; and the C = 6ND approximation ignores attention FLOPs at long context.",
+   "rubric": [
+    "Grid of budgets and sizes, tokens set by 6ND = C (IsoFLOP)",
+    "Schedules matched to each run's length; learning rate tuned and the rule stated",
+    "Per-budget minimum from a fit in log N, then a power-law fit in log space with an uncertainty",
+    "A held-out check: predict and run at a larger budget",
+    "Failure modes: extrapolation range, mis-tuning, embedding parameters, data repetition, noise"
+   ],
+   "explain": "The prediction check is what turns a plot into evidence."
+  }
+ ]
+}

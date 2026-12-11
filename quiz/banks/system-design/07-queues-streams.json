@@ -1,0 +1,339 @@
+{
+ "track": "system-design",
+ "phase": "Phase 1 · Building blocks",
+ "order": 7,
+ "title": "Queues, logs and streams",
+ "est_hours": 6,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-queue-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "An upload service calls a slow thumbnail service directly. Putting a queue between them mainly\nbuys what?",
+   "options": [
+    "Decoupling: uploads succeed even when thumbnails are slow or down, bursts are absorbed, and workers scale on their own",
+    "Lower total work, because queued jobs run faster",
+    "Strong consistency between the two services",
+    "Exactly-once processing of every job"
+   ],
+   "answer": 0,
+   "explain": "A queue turns a synchronous dependency into an asynchronous one. The producer's latency and availability no longer depend on the consumer; the price is eventual completion and the need to handle retries and duplicates."
+  },
+  {
+   "id": "sd-queue-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A Kafka-style topic has 12 partitions. Which ordering guarantee do consumers get?",
+   "options": [
+    "Records are ordered within each partition; there is no order across partitions",
+    "All records in the topic are totally ordered",
+    "Records are ordered by timestamp across partitions",
+    "No ordering at all"
+   ],
+   "answer": 0,
+   "explain": "Each partition is an append-only log with increasing offsets. To keep related events in order (all events of one order id), give them the same key so they land in the same partition."
+  },
+  {
+   "id": "sd-queue-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A consumer group reads a topic with 6 partitions. You scale the group to 10 consumers. What\nhappens?",
+   "options": [
+    "6 consumers each own one partition and 4 sit idle",
+    "Each partition is shared by about 1.7 consumers",
+    "The topic automatically gains 4 partitions",
+    "All 10 consumers read every record"
+   ],
+   "answer": 0,
+   "explain": "Within a group, a partition has exactly one owner at a time, so parallelism is capped by the partition count. Choose partitions for the peak consumer parallelism you expect."
+  },
+  {
+   "id": "sd-queue-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A topic must ingest 600 MB/s. One partition can take 10 MB/s of writes, and one consumer, which\nreads one partition, can process 5 MB/s. How many partitions do you need at least?",
+   "match": "number",
+   "accept": [
+    120
+   ],
+   "tol": 0,
+   "explain": "Writes need 600 / 10 = 60 partitions, but consumers need 600 / 5 = 120, because each partition has one consumer in the group. The slower side decides: 120."
+  },
+  {
+   "id": "sd-queue-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A consumer processes a record and then commits its offset. It crashes after processing but before\ncommitting. What happens on restart?",
+   "options": [
+    "The record is delivered and processed again: at-least-once delivery",
+    "The record is lost: at-most-once delivery",
+    "The broker detects the crash and skips the record",
+    "Processing is rolled back automatically"
+   ],
+   "answer": 0,
+   "explain": "Commit after processing gives at-least-once: duplicates on crashes, never loss. Committing first gives at-most-once: loss on crashes, never duplicates. Duplicates are handled by making processing idempotent."
+  },
+  {
+   "id": "sd-queue-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How do you make a consumer that applies payments idempotent under at-least-once delivery?",
+   "options": [
+    "Store each processed message id in the same database transaction as the payment effect, and skip ids already stored",
+    "Commit the offset before processing",
+    "Retry each message exactly once",
+    "Check the id in an in-memory set that is lost on restart"
+   ],
+   "answer": 0,
+   "explain": "The dedup record and the effect must commit atomically; otherwise a crash between them recreates the duplicate. A memory-only set forgets everything on restart, exactly when redelivery happens."
+  },
+  {
+   "id": "sd-queue-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A service writes an order to its database and then publishes an \"order created\" event. If it\ncrashes between the two, the event is lost. What does the outbox pattern do?",
+   "options": [
+    "Write the event into an outbox table in the same transaction as the order; a relay publishes outbox rows to the broker and marks them sent",
+    "Publish the event first, then write the order",
+    "Use a two-phase commit between the database and every consumer",
+    "Retry the publish in a loop inside the request"
+   ],
+   "answer": 0,
+   "explain": "The dual-write problem disappears because only one system is written atomically. The relay (polling or change data capture) delivers at least once, so consumers must still be idempotent."
+  },
+  {
+   "id": "sd-queue-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A topic receives 50,000 messages per second of 1 KB (1,000 bytes) each, keeps 7 days of data and\nreplicates it 3 times. How much disk does it need, in TB (10^12 bytes)? Use 86,400 seconds per day.",
+   "match": "number",
+   "accept": [
+    90.72
+   ],
+   "tol": 0.5,
+   "explain": "50,000 × 1,000 B = 50 MB/s; × 86,400 = 4.32 TB per day; × 7 days × 3 replicas ≈ 90.7 TB. Compression often cuts this a lot, so measure it."
+  },
+  {
+   "id": "sd-queue-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Consumer lag (latest offset minus committed offset) on a partition grows steadily all day. What\ndoes that tell you?",
+   "options": [
+    "Consumers are slower than producers on that partition; at this rate the backlog never clears",
+    "The broker is losing messages",
+    "Producers are retrying too often",
+    "Lag growth is normal and needs no action"
+   ],
+   "answer": 0,
+   "explain": "Growing lag means arrival rate exceeds processing rate. Fix by making processing faster, adding partitions and consumers, or checking for a hot partition. Alert on lag in time (seconds behind), not only in messages."
+  },
+  {
+   "id": "sd-queue-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "One message always crashes its consumer, so it is retried forever and blocks the partition. What\nis the standard answer?",
+   "options": [
+    "After a maximum number of attempts, move it to a dead-letter queue and alert",
+    "Delete the topic and recreate it",
+    "Increase the consumer's timeout",
+    "Retry it faster"
+   ],
+   "answer": 0,
+   "explain": "A poison message must not stop the healthy ones behind it. A dead-letter queue keeps it for inspection and replay after a fix."
+  },
+  {
+   "id": "sd-queue-11",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "Messages arrive at 2,000 per second. One worker handles one message at a time and takes 50 ms per\nmessage. How many workers do you need at least just to keep up?",
+   "match": "number",
+   "accept": [
+    100.0
+   ],
+   "tol": 0,
+   "explain": "Each worker handles 1 / 0.05 = 20 messages per second, so 2,000 / 20 = 100 workers. Equivalently, by Little's law, 2,000/s × 0.05 s = 100 messages in progress. Running at 100% leaves no headroom: plan more."
+  },
+  {
+   "id": "sd-queue-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Messages may be delivered more than once. Each is a dict with `id`, `account` and `amount`. Write\n`apply_once(messages)` returning a dict of final balances per account, where each message `id` is\napplied only the first time it is seen. Accounts start at 0.\n\nExample: `apply_once([{'id': 1, 'account': 'a', 'amount': 5}, {'id': 1, 'account': 'a', 'amount': 5}])`\nis `{'a': 5}`.",
+   "starter": "def apply_once(messages):\n    pass\n",
+   "solution": "def apply_once(messages):\n    seen = set()\n    balances = {}\n    for m in messages:\n        if m['id'] in seen:\n            continue\n        seen.add(m['id'])\n        balances[m['account']] = balances.get(m['account'], 0) + m['amount']\n    return balances\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "apply_once([{'id': 1, 'account': 'a', 'amount': 5}, {'id': 1, 'account': 'a', 'amount': 5}])",
+     "expected": {
+      "a": 5
+     }
+    },
+    {
+     "expr": "apply_once([])",
+     "expected": {}
+    },
+    {
+     "expr": "apply_once([{'id': 1, 'account': 'a', 'amount': 5}, {'id': 2, 'account': 'a', 'amount': 5}])",
+     "expected": {
+      "a": 10
+     }
+    },
+    {
+     "expr": "apply_once([{'id': 'x', 'account': 'a', 'amount': 3}, {'id': 'y', 'account': 'b', 'amount': -2}, {'id': 'x', 'account': 'a', 'amount': 3}])",
+     "expected": {
+      "a": 3,
+      "b": -2
+     }
+    },
+    {
+     "expr": "apply_once([{'id': 7, 'account': 'a', 'amount': 10}, {'id': 7, 'account': 'b', 'amount': 10}])",
+     "expected": {
+      "a": 10
+     }
+    },
+    {
+     "expr": "apply_once([{'id': i % 1000, 'account': 'z', 'amount': 1} for i in range(200000)])",
+     "expected": {
+      "z": 1000
+     }
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Deduplicate on the message id, not on the content: two genuine payments can have the same account and amount, and a redelivered message keeps its id. In a real consumer the `seen` set lives in the database and is written in the same transaction as the balance."
+  },
+  {
+   "id": "sd-queue-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `assign(partitions, consumers)`: split partitions `0 .. partitions - 1` over the consumer names\nin contiguous ranges. Sort the consumer names; each gets `partitions // len(consumers)` partitions,\nand the first `partitions % len(consumers)` consumers get one extra. Return a dict from consumer to\nits list of partitions. With no consumers, return `{}`.\n\nExample: `assign(5, ['c2', 'c1'])` is `{'c1': [0, 1, 2], 'c2': [3, 4]}`.",
+   "starter": "def assign(partitions, consumers):\n    pass\n",
+   "solution": "def assign(partitions, consumers):\n    if not consumers:\n        return {}\n    names = sorted(consumers)\n    base, extra = divmod(partitions, len(names))\n    out = {}\n    start = 0\n    for i, name in enumerate(names):\n        size = base + (1 if i < extra else 0)\n        out[name] = list(range(start, start + size))\n        start += size\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "assign(5, ['c2', 'c1'])",
+     "expected": {
+      "c1": [
+       0,
+       1,
+       2
+      ],
+      "c2": [
+       3,
+       4
+      ]
+     }
+    },
+    {
+     "expr": "assign(6, ['a', 'b', 'c'])",
+     "expected": {
+      "a": [
+       0,
+       1
+      ],
+      "b": [
+       2,
+       3
+      ],
+      "c": [
+       4,
+       5
+      ]
+     }
+    },
+    {
+     "expr": "assign(2, ['a', 'b', 'c', 'd'])",
+     "expected": {
+      "a": [
+       0
+      ],
+      "b": [
+       1
+      ],
+      "c": [],
+      "d": []
+     }
+    },
+    {
+     "expr": "assign(0, ['a'])",
+     "expected": {
+      "a": []
+     }
+    },
+    {
+     "expr": "assign(3, [])",
+     "expected": {}
+    },
+    {
+     "expr": "assign(12, ['x'])",
+     "expected": {
+      "x": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6,
+       7,
+       8,
+       9,
+       10,
+       11
+      ]
+     }
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "This is the range assignment strategy. Sorting makes every consumer compute the same answer on its own. When there are more consumers than partitions, the extra ones get an empty list: idle."
+  },
+  {
+   "id": "sd-queue-14",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "A vendor promises \"exactly-once delivery\". Explain what is actually achievable between a message\nbroker and a consumer that updates a database, and how you get effectively-once results.",
+   "model_answer": "Over an unreliable network a sender cannot know whether a message whose acknowledgement was lost was processed, so it must either resend (risking duplicates: at-least-once) or not (risking loss: at-most-once). Exactly-once delivery as a transport property is not possible end to end. What is possible is exactly-once effect: deliver at least once and make processing idempotent, by storing the message id (or offset) in the same transaction as the database change and skipping ids already applied, or by making the operation naturally idempotent (set a value, upsert by key). Kafka's exactly-once semantics cover reading and writing within Kafka in one transaction; once the effect leaves Kafka (an email, a payment API, another database) you are back to idempotency keys. The result is \"effectively once\".",
+   "rubric": [
+    "Lost acknowledgements force a choice between duplicates and loss",
+    "End-to-end exactly-once delivery is not achievable; aim for exactly-once effect",
+    "At-least-once delivery plus idempotent processing",
+    "Dedup id stored atomically with the effect (or naturally idempotent operations)",
+    "Broker transactions only cover the broker; external side effects need idempotency keys"
+   ],
+   "explain": "\"Effectively once\" is the honest phrase. Ask where the dedup record lives and whether it commits with the effect."
+  },
+  {
+   "id": "sd-queue-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Compare a log-based broker (Kafka-style) with a traditional message queue (SQS or RabbitMQ\nstyle). Cover how messages are consumed and removed, ordering, replay, scaling consumers, and when\nyou would choose each.",
+   "model_answer": "Log: messages are appended to partitioned, retained logs; consumers track their own offset and messages are not removed on read, only by retention. Ordering is per partition. Any group can replay from an old offset, many independent groups read the same data, and throughput is very high with sequential I/O. Consumer parallelism is capped by partitions, and one slow message blocks its partition (head-of-line). Queue: the broker tracks each message; a consumer receives it, it becomes invisible, and it is deleted on acknowledgement or redelivered after a timeout. Work is spread per message, so any number of consumers can compete and slow messages do not block others; ordering is weak (or needs FIFO queues with lower throughput); once acknowledged, a message is gone, so there is no replay. Choose a log for event streams, fan-out to many consumers, replay and rebuilding state, stream processing; choose a queue for task distribution with per-message retries, delays and dead letters, where each job is done once by one worker.",
+   "rubric": [
+    "Log: retained, offset-based consumption, removed only by retention; queue: per-message ack and delete",
+    "Ordering: per partition in a log vs weak (or limited FIFO) in a queue",
+    "Replay and many independent consumer groups in a log; no replay after ack in a queue",
+    "Scaling: capped by partitions with head-of-line blocking vs competing consumers per message",
+    "When to choose each: event streams/replay vs task distribution with per-message retries"
+   ],
+   "explain": "Logs are a shared, replayable history; queues are a to-do list that empties as work is done."
+  },
+  {
+   "id": "sd-queue-16",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Producers write into an unbounded in-memory queue faster than consumers can drain it, for hours.\nWhat happens, and what is the fix?",
+   "options": [
+    "Memory and latency grow until the process fails; bound the queue and apply backpressure or shed load",
+    "Nothing, because queues absorb any burst",
+    "The consumers speed up automatically",
+    "Messages are processed out of order but none are lost"
+   ],
+   "answer": 0,
+   "explain": "A queue absorbs bursts, not a sustained rate mismatch. A bound makes the overload visible: producers slow down, get an error to retry later, or low-priority work is dropped, instead of every request waiting longer and longer."
+  }
+ ]
+}

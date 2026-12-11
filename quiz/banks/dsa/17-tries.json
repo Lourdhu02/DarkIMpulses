@@ -1,0 +1,402 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 17,
+ "title": "Tries",
+ "est_hours": 3.5,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-ti-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In a trie, the words `car` and `card` share the path c-a-r. How does the trie know that `car` is a stored word and not only a prefix of `card`?",
+   "options": [
+    "The node reached after `r` carries an end-of-word flag",
+    "The node for `r` has no children",
+    "The word `car` is also kept in a separate set",
+    "The root stores the length of every word"
+   ],
+   "answer": 0,
+   "explain": "Every node has a flag that says a word ends here. The `r` node has a child (`d`), so 'no children' cannot be the test."
+  },
+  {
+   "id": "dsa-ti-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does the root node of a trie represent?",
+   "options": [
+    "The empty prefix",
+    "The first letter of the alphabet",
+    "The most common first letter",
+    "The longest stored word"
+   ],
+   "answer": 0,
+   "explain": "Each node stands for the string spelled by the path from the root, so the root itself is the empty string. Its children are the first characters of the stored words."
+  },
+  {
+   "id": "dsa-ti-03",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A trie holds `n` words. What is the time to check whether a word of length `L` is stored? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*L\\s*\\)"
+   ],
+   "explain": "The lookup follows one child link per character and does not depend on how many words are stored."
+  },
+  {
+   "id": "dsa-ti-04",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A trie stores words whose lengths add up to `T` characters. What is the largest number of nodes it can have, not counting the root?",
+   "options": [
+    "T, when no two words share a prefix",
+    "The number of words",
+    "26",
+    "T squared"
+   ],
+   "answer": 0,
+   "explain": "Each character of each word creates at most one node. Shared prefixes reuse nodes, so the count can be lower but never higher than T."
+  },
+  {
+   "id": "dsa-ti-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "The words `app`, `apple` and `apt` are inserted into an empty trie. How many nodes does the trie have, not counting the root?",
+   "match": "number",
+   "accept": [
+    6
+   ],
+   "explain": "a, p, p, l, e form one path (5 nodes); `apt` reuses a and p and adds one node for t. Total 6."
+  },
+  {
+   "id": "dsa-ti-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef search(self, word):\n    node = self.root\n    for ch in word:\n        if ch not in node.children:\n            return False\n        node = node.children[ch]\n    return True\n```\n\nOnly `apple` has been inserted. Which call returns the wrong result?",
+   "options": [
+    "`search(\"app\")`",
+    "`search(\"apple\")`",
+    "`search(\"apply\")`",
+    "`search(\"b\")`"
+   ],
+   "answer": 0,
+   "explain": "The loop only proves that the path exists, which is what `starts_with` should do. `search` must end with `return node.is_end`; otherwise every prefix of a stored word counts as a word."
+  },
+  {
+   "id": "dsa-ti-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A dictionary of 100,000 words is fixed. The program must answer many queries of the form 'how many words start with this prefix?'. Which structure fits best?",
+   "options": [
+    "A trie whose nodes store how many words pass through them",
+    "A hash set of the words",
+    "A min-heap of the words",
+    "A hash map from each word to its length"
+   ],
+   "answer": 0,
+   "explain": "A hash set answers exact-match questions only; for a prefix it would have to scan every word. In a trie, walking the prefix takes O(L), and a counter on the node gives the answer immediately."
+  },
+  {
+   "id": "dsa-ti-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Each trie node can keep its children in a `dict` or in a fixed list of 26 slots (for `a` to `z`). Which statement is correct?",
+   "options": [
+    "The fixed list gives fast indexing but spends 26 slots on every node, even those with one child; the dict stores only the children that exist and accepts any character",
+    "The dict makes lookups O(n) in the number of stored words",
+    "The fixed list keeps words in insertion order while the dict loses them",
+    "Only the fixed list allows prefix queries"
+   ],
+   "answer": 0,
+   "explain": "Both give O(1) child lookup. The trade is memory and alphabet: a sparse trie wastes most of the 26 slots, while a dict handles upper case, digits or any other characters."
+  },
+  {
+   "id": "dsa-ti-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A letter grid must be searched for any of 5,000 dictionary words, where a word is formed\nby stepping between neighbouring cells. Why is one DFS guided by a trie of all the words\nmuch faster than running a separate DFS for each word?",
+   "options": [
+    "Words that share a prefix are explored once, and a path is abandoned as soon as it is not a prefix of any word",
+    "The trie sorts the words so binary search can be used on the grid",
+    "The trie removes the need to mark cells as visited",
+    "The trie guarantees that every cell is visited at most once in total"
+   ],
+   "answer": 0,
+   "explain": "The DFS moves through the grid and the trie together. If the current path has no matching child in the trie, no word can continue that way, so the branch is cut. Per-word DFS repeats the same grid walks for every word with the same beginning."
+  },
+  {
+   "id": "dsa-ti-10",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `prefix_counts(words, queries)`. For each string in `queries` return how many items\nof `words` start with it, as a list in query order. A word that appears twice counts\ntwice. The empty prefix matches every word. Matching is case-sensitive.\n\nBoth lists can hold tens of thousands of short strings, so do not compare every query\nwith every word.",
+   "starter": "def prefix_counts(words, queries):\n    pass\n",
+   "solution": "def prefix_counts(words, queries):\n    root = {}\n    COUNT = 0\n    for w in words:\n        node = root\n        node[COUNT] = node.get(COUNT, 0) + 1\n        for ch in w:\n            node = node.setdefault(ch, {})\n            node[COUNT] = node.get(COUNT, 0) + 1\n    out = []\n    for q in queries:\n        node = root\n        for ch in q:\n            node = node.get(ch)\n            if node is None:\n                break\n        out.append(node.get(COUNT, 0) if node is not None else 0)\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "prefix_counts([\"car\", \"card\", \"care\", \"cat\", \"dog\"], [\"ca\", \"car\", \"d\", \"x\", \"\"])",
+     "expected": [
+      4,
+      3,
+      1,
+      0,
+      5
+     ]
+    },
+    {
+     "expr": "prefix_counts([], [\"a\"])",
+     "expected": [
+      0
+     ]
+    },
+    {
+     "expr": "prefix_counts([\"a\", \"a\"], [\"a\"])",
+     "expected": [
+      2
+     ]
+    },
+    {
+     "expr": "prefix_counts([\"Ab\", \"ab\"], [\"a\"])",
+     "expected": [
+      1
+     ]
+    },
+    {
+     "expr": "prefix_counts([\"abc\"], [\"abcd\", \"abc\"])",
+     "expected": [
+      0,
+      1
+     ]
+    },
+    {
+     "expr": "prefix_counts([\"x\"], [])",
+     "expected": []
+    },
+    {
+     "expr": "sum(prefix_counts([str(i) for i in range(20000)], [str(i) for i in range(20000)]))",
+     "expected": 88890
+    }
+   ],
+   "time_limit_s": 4,
+   "explain": "Each trie node counts the words that pass through it. Inserting adds one to every node on the word's path (including the root, for the empty prefix); a query walks the prefix and reads the counter."
+  },
+  {
+   "id": "dsa-ti-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`words` is a list of distinct non-empty strings. Write `unique_prefixes(words)` returning,\nfor each word in order, its shortest prefix that no other word in the list starts with.\nIf every prefix of a word is shared (the word is itself a prefix of another word), return\nthe whole word.",
+   "starter": "def unique_prefixes(words):\n    pass\n",
+   "solution": "def unique_prefixes(words):\n    root = {}\n    for w in words:\n        node = root\n        for ch in w:\n            node = node.setdefault(ch, {\"#\": 0})\n            node[\"#\"] += 1\n    out = []\n    for w in words:\n        node = root\n        answer = w\n        for i, ch in enumerate(w):\n            node = node[ch]\n            if node[\"#\"] == 1:\n                answer = w[:i + 1]\n                break\n        out.append(answer)\n    return out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "unique_prefixes([\"dog\", \"duck\", \"dove\", \"zebra\"])",
+     "expected": [
+      "dog",
+      "du",
+      "dov",
+      "z"
+     ]
+    },
+    {
+     "expr": "unique_prefixes([\"a\"])",
+     "expected": [
+      "a"
+     ]
+    },
+    {
+     "expr": "unique_prefixes([])",
+     "expected": []
+    },
+    {
+     "expr": "unique_prefixes([\"app\", \"apple\"])",
+     "expected": [
+      "app",
+      "appl"
+     ]
+    },
+    {
+     "expr": "unique_prefixes([\"cat\", \"car\", \"cow\"])",
+     "expected": [
+      "cat",
+      "car",
+      "co"
+     ]
+    },
+    {
+     "expr": "unique_prefixes([\"Go\", \"go\"])",
+     "expected": [
+      "G",
+      "g"
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Count how many words pass through each node. Walking a word from the root, the first node with count 1 belongs to that word alone, so the path to it is the shortest unique prefix."
+  },
+  {
+   "id": "dsa-ti-12",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "`words` is a list of distinct strings. A pattern may contain `?`, which stands for exactly\none character of any kind. Write `count_matches(words, pattern)` returning how many words\nmatch the whole pattern. Build a trie from the words and search it.",
+   "starter": "def count_matches(words, pattern):\n    pass\n",
+   "solution": "def count_matches(words, pattern):\n    END = 0\n    root = {}\n    for w in words:\n        node = root\n        for ch in w:\n            node = node.setdefault(ch, {})\n        node[END] = True\n\n    def go(node, i):\n        if i == len(pattern):\n            return 1 if END in node else 0\n        ch = pattern[i]\n        if ch == \"?\":\n            return sum(go(child, i + 1) for key, child in node.items() if key != END)\n        child = node.get(ch)\n        return go(child, i + 1) if child is not None else 0\n\n    return go(root, 0)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "count_matches([\"bad\", \"dad\", \"mad\", \"pad\"], \"?ad\")",
+     "expected": 4
+    },
+    {
+     "expr": "count_matches([\"bad\", \"dad\", \"mad\", \"pad\"], \"b??\")",
+     "expected": 1
+    },
+    {
+     "expr": "count_matches([\"a\", \"ab\"], \"?\")",
+     "expected": 1
+    },
+    {
+     "expr": "count_matches([], \"a\")",
+     "expected": 0
+    },
+    {
+     "expr": "count_matches([\"abc\"], \"abc\")",
+     "expected": 1
+    },
+    {
+     "expr": "count_matches([\"abc\", \"abd\", \"xbc\"], \"?b?\")",
+     "expected": 3
+    },
+    {
+     "expr": "count_matches([\"ab\"], \"a?c\")",
+     "expected": 0
+    },
+    {
+     "expr": "count_matches([\"ab\", \"abc\"], \"ab\")",
+     "expected": 1
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A normal character follows one child; `?` branches into every child. A match needs the end-of-word flag exactly when the pattern is used up, so shorter and longer words do not count."
+  },
+  {
+   "id": "dsa-ti-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "`roots` is a list of non-empty strings and `sentence` is words separated by single spaces.\nWrite `shorten(roots, sentence)` that replaces every word that starts with one of the\nroots by that root; if several roots fit, use the shortest. Other words stay as they are.\nReturn the new sentence.",
+   "starter": "def shorten(roots, sentence):\n    pass\n",
+   "solution": "def shorten(roots, sentence):\n    END = 0\n    trie = {}\n    for r in roots:\n        node = trie\n        for ch in r:\n            node = node.setdefault(ch, {})\n        node[END] = True\n\n    def cut(word):\n        node = trie\n        for i, ch in enumerate(word):\n            node = node.get(ch)\n            if node is None:\n                return word\n            if END in node:\n                return word[:i + 1]\n        return word\n\n    return \" \".join(cut(w) for w in sentence.split(\" \")) if sentence else \"\"\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "shorten([\"cat\", \"bat\", \"rat\"], \"the cattle was rattled by the battery\")",
+     "expected": "the cat was rat by the bat"
+    },
+    {
+     "expr": "shorten([], \"a b\")",
+     "expected": "a b"
+    },
+    {
+     "expr": "shorten([\"a\", \"aa\"], \"aaa aa b\")",
+     "expected": "a a b"
+    },
+    {
+     "expr": "shorten([\"x\"], \"\")",
+     "expected": ""
+    },
+    {
+     "expr": "shorten([\"abc\"], \"ab abc abcd\")",
+     "expected": "ab abc abc"
+    },
+    {
+     "expr": "shorten([\"Cat\"], \"cat Cathedral\")",
+     "expected": "cat Cat"
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Walk each word down the trie of roots and stop at the first end-of-word flag: that is the shortest root that is a prefix. Falling off the trie means no root fits."
+  },
+  {
+   "id": "dsa-ti-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `suggest(words, prefix, k)` returning at most `k` of the distinct strings in `words`\nthat start with `prefix`, in ascending order as Python compares strings (so `\"B\" < \"a\"`).\nCollect them by walking a trie in order; `k >= 0`.",
+   "starter": "def suggest(words, prefix, k):\n    pass\n",
+   "solution": "def suggest(words, prefix, k):\n    END = \"\"\n    root = {}\n    for w in words:\n        node = root\n        for ch in w:\n            node = node.setdefault(ch, {})\n        node[END] = True\n    node = root\n    for ch in prefix:\n        node = node.get(ch)\n        if node is None:\n            return []\n    out = []\n\n    def walk(node, path):\n        if len(out) >= k:\n            return\n        if END in node:\n            out.append(prefix + \"\".join(path))\n        for ch in sorted(c for c in node if c != END):\n            if len(out) >= k:\n                return\n            path.append(ch)\n            walk(node[ch], path)\n            path.pop()\n\n    walk(node, [])\n    return out[:k]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "suggest([\"car\", \"card\", \"care\", \"cat\", \"dog\"], \"car\", 2)",
+     "expected": [
+      "car",
+      "card"
+     ]
+    },
+    {
+     "expr": "suggest([\"car\", \"card\", \"care\", \"cat\", \"dog\"], \"ca\", 10)",
+     "expected": [
+      "car",
+      "card",
+      "care",
+      "cat"
+     ]
+    },
+    {
+     "expr": "suggest([\"car\", \"card\"], \"x\", 3)",
+     "expected": []
+    },
+    {
+     "expr": "suggest([], \"a\", 1)",
+     "expected": []
+    },
+    {
+     "expr": "suggest([\"b\", \"a\", \"ab\"], \"\", 2)",
+     "expected": [
+      "a",
+      "ab"
+     ]
+    },
+    {
+     "expr": "suggest([\"B\", \"a\"], \"\", 2)",
+     "expected": [
+      "B",
+      "a"
+     ]
+    },
+    {
+     "expr": "suggest([\"a\", \"a\", \"ab\"], \"a\", 5)",
+     "expected": [
+      "a",
+      "ab"
+     ]
+    },
+    {
+     "expr": "suggest([\"a\"], \"a\", 0)",
+     "expected": []
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Walk to the node for the prefix, then do a preorder DFS visiting children in sorted order. A word is emitted before any longer word below it, which is exactly string order, and the walk can stop once k words are found."
+  },
+  {
+   "id": "dsa-ti-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A trie holds `app` and `apple`. Describe what a correct `delete(\"apple\")` must do to the\nnodes, and what a correct `delete(\"app\")` must do instead. State the rule that decides\nwhether a node may be removed, and why breaking it loses data or leaves garbage.",
+   "model_answer": "Deleting a word first clears the end-of-word flag on its last node. Then nodes may be removed, walking back from the last node toward the root, but only while the node has no children and is not the end of another word. Deleting apple: clear the flag on e; e has no children and no flag, so remove it; then l likewise; the second p is the end of app, so stop there. app is still found and starts_with('appl') is now false. Deleting app: clear the flag on the second p, but that node has a child (l) leading to apple, so nothing is removed. If nodes with children were removed, apple would be lost. If nodes were never removed, dead branches would stay and starts_with would report prefixes that lead to no word. If the delete forgot to check the end flag while pruning, removing apple could also cut away the nodes app depends on.",
+   "rubric": [
+    "Delete first clears the end-of-word flag of the word's last node",
+    "A node may be removed only if it has no children and is not the end of another word",
+    "Deleting apple removes the e and l nodes and stops at the node that ends app",
+    "Deleting app removes no nodes because the path is still needed by apple",
+    "Consequences: pruning too much loses other words; pruning too little leaves branches that make starts_with wrong"
+   ],
+   "explain": "Deletion is unmarking plus pruning from the bottom up, and pruning stops at the first node that something else still needs."
+  }
+ ]
+}

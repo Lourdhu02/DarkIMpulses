@@ -1,0 +1,389 @@
+{
+  "track": "ai",
+  "phase": "Phase 2 · Deep learning core",
+  "order": 12,
+  "title": "Optimisers: SGD, momentum, RMSProp, Adam, AdamW and schedules",
+  "est_hours": 10,
+  "plan_ref": "ai/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 35,
+  "draw": 12,
+  "questions": [
+    {
+      "id": "ai-p2-opt-01",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `sgd(p, grad_fn, lr, steps, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False)` with the update rule of `torch.optim.SGD`. `p` is a list of floats, `grad_fn(p)` returns the gradient list at `p`. Per step: add `weight_decay * p` to the gradient; with momentum, the buffer is the gradient itself on the first step and `momentum * buf + (1 - dampening) * g` afterwards; Nesterov uses `g + momentum * buf`, otherwise the step direction is `buf`. Return the parameters after `steps` updates. Do not modify `p`.",
+      "starter": "def sgd(p, grad_fn, lr, steps, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False):\n    pass\n",
+      "solution": "def sgd(p, grad_fn, lr, steps, momentum=0.0, dampening=0.0, weight_decay=0.0, nesterov=False):\n    p = list(p)\n    buf = None\n    for _ in range(steps):\n        g = grad_fn(p)\n        if weight_decay:\n            g = [gi + weight_decay * pi for gi, pi in zip(g, p)]\n        if momentum:\n            if buf is None:\n                buf = list(g)\n            else:\n                buf = [momentum * b + (1.0 - dampening) * gi for b, gi in zip(buf, g)]\n            if nesterov:\n                g = [gi + momentum * b for gi, b in zip(g, buf)]\n            else:\n                g = buf\n        p = [pi - lr * gi for pi, gi in zip(p, g)]\n    return p\n",
+      "setup": "def Q(p):\n    return [2.0 * p[0], 20.0 * p[1]]\n\ndef ROSEN(p):\n    x, y = p\n    return [-2.0 * (1.0 - x) - 400.0 * x * (y - x * x), 200.0 * (y - x * x)]\n\ndef ZERO(p):\n    return [0.0 for _ in p]\n",
+      "tests": [
+        {
+          "expr": "sgd([1.0, 1.0], Q, 0.01, 3)",
+          "expected": [
+            0.941192,
+            0.512
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "sgd([1.0, 1.0], Q, 0.01, 5, momentum=0.9)",
+          "expected": [
+            0.7493164928000001,
+            -0.5804200000000002
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "sgd([1.0, 1.0], Q, 0.01, 5, momentum=0.9, dampening=0.5)",
+          "expected": [
+            0.8323817418,
+            -0.28512000000000004
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "sgd([-1.5, 2.0], ROSEN, 1e-4, 20, momentum=0.9, nesterov=True)",
+          "expected": [
+            -1.4089623251330599,
+            2.004814571301159
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "sgd([1.0, -2.0], ZERO, 0.1, 10, weight_decay=0.01, momentum=0.9)",
+          "expected": [
+            0.9589790577534566,
+            -1.9179581155069132
+          ],
+          "tol": 1e-12
+        },
+        {
+          "expr": "sgd([3.0], lambda p: [0.0], 0.5, 4)",
+          "expected": [
+            3.0
+          ],
+          "tol": 1e-12
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "PyTorch accumulates the raw gradient into the buffer (buf = μ·buf + g) and multiplies by lr at the update, rather than folding lr into the velocity as in Sutskever et al.; it also initialises the buffer to the first gradient, so the first step equals plain SGD. Weight decay is added to the gradient before the buffer, so it is momentum-accelerated too. These values match `torch.optim.SGD` in float64."
+    },
+    {
+      "id": "ai-p2-opt-02",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `adam(p, grad_fn, lr, steps, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.0, decoupled=False)`. With `decoupled=False` it is `torch.optim.Adam` (weight decay added to the gradient); with `decoupled=True` it is `torch.optim.AdamW` (the parameter is first multiplied by `1 - lr * weight_decay`, and the gradient is left alone). Use bias-corrected moments and `eps` added to the square root of the corrected second moment. `p` is a list of floats; return the parameters after `steps` updates.",
+      "starter": "def adam(p, grad_fn, lr, steps, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.0, decoupled=False):\n    pass\n",
+      "solution": "import math\n\ndef adam(p, grad_fn, lr, steps, betas=(0.9, 0.999), eps=1e-8, weight_decay=0.0, decoupled=False):\n    b1, b2 = betas\n    p = list(p)\n    m = [0.0] * len(p)\n    v = [0.0] * len(p)\n    for t in range(1, steps + 1):\n        g = grad_fn(p)\n        if decoupled:\n            p = [pi * (1.0 - lr * weight_decay) for pi in p]\n        elif weight_decay:\n            g = [gi + weight_decay * pi for gi, pi in zip(g, p)]\n        m = [b1 * mi + (1.0 - b1) * gi for mi, gi in zip(m, g)]\n        v = [b2 * vi + (1.0 - b2) * gi * gi for vi, gi in zip(v, g)]\n        c1 = 1.0 - b1 ** t\n        c2 = 1.0 - b2 ** t\n        p = [pi - lr * (mi / c1) / (math.sqrt(vi / c2) + eps) for pi, mi, vi in zip(p, m, v)]\n    return p\n",
+      "setup": "def Q(p):\n    return [2.0 * p[0], 20.0 * p[1]]\n\ndef ROSEN(p):\n    x, y = p\n    return [-2.0 * (1.0 - x) - 400.0 * x * (y - x * x), 200.0 * (y - x * x)]\n\ndef ZERO(p):\n    return [0.0 for _ in p]\n",
+      "tests": [
+        {
+          "expr": "adam([1.0, 1.0], Q, 0.1, 1)",
+          "expected": [
+            0.9000000005,
+            0.90000000005
+          ],
+          "tol": 1e-10
+        },
+        {
+          "expr": "adam([1.0, 1.0], Q, 0.01, 10)",
+          "expected": [
+            0.9003496540059874,
+            0.9003496535489625
+          ],
+          "tol": 1e-10
+        },
+        {
+          "expr": "adam([-1.5, 2.0], ROSEN, 0.01, 25, betas=(0.5, 0.9))",
+          "expected": [
+            -1.4291902134473196,
+            2.048822606050184
+          ],
+          "tol": 1e-10
+        },
+        {
+          "expr": "adam([1.0, 1.0], Q, 0.01, 10, weight_decay=0.1)",
+          "expected": [
+            0.9003496539818061,
+            0.9003496535487097
+          ],
+          "tol": 1e-10
+        },
+        {
+          "expr": "adam([1.0, 1.0], Q, 0.01, 10, weight_decay=0.1, decoupled=True)",
+          "expected": [
+            0.8908794956814896,
+            0.8908794952256646
+          ],
+          "tol": 1e-10
+        },
+        {
+          "expr": "adam([2.0, -1.0], ZERO, 0.1, 5, weight_decay=0.5)",
+          "expected": [
+            1.5029557851889337,
+            -0.5079636672529784
+          ],
+          "tol": 1e-10
+        },
+        {
+          "expr": "adam([2.0, -1.0], ZERO, 0.1, 50, weight_decay=0.5, decoupled=True)",
+          "expected": [
+            0.15388995055342627,
+            -0.07694497527671314
+          ],
+          "tol": 1e-10
+        },
+        {
+          "expr": "adam([1.0, 1.0], Q, 0.01, 10, eps=1e-3)",
+          "expected": [
+            0.9004004075957696,
+            0.9003547312884173
+          ],
+          "tol": 1e-10
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "m and v are exponential averages of g and g², both started at 0 and so biased toward 0 early on; dividing by 1 − βᵗ removes that bias. The first step therefore has size close to lr in every coordinate. In Adam the decay term λp passes through the adaptive denominator; in AdamW it bypasses it and shrinks p by the factor (1 − lr·λ) directly, which with a zero gradient gives pure geometric decay. These values match `torch.optim.Adam` and `torch.optim.AdamW` in float64."
+    },
+    {
+      "id": "ai-p2-opt-03",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `lr_at(step, max_lr, min_lr, warmup_steps, total_steps)` for linear warmup then cosine decay (steps are 0-indexed). For `step < warmup_steps` the rate rises linearly from 0 and reaches `max_lr` exactly at `step == warmup_steps`; from there to `total_steps` it follows half a cosine from `max_lr` to `min_lr`; after `total_steps` it stays at `min_lr`. Raise `ValueError` for a negative step, `warmup_steps > total_steps` or `min_lr > max_lr`.",
+      "starter": "def lr_at(step, max_lr, min_lr, warmup_steps, total_steps):\n    pass\n",
+      "solution": "import math\n\ndef lr_at(step, max_lr, min_lr, warmup_steps, total_steps):\n    if step < 0 or warmup_steps > total_steps or min_lr > max_lr:\n        raise ValueError(\"bad arguments\")\n    if step < warmup_steps:\n        return max_lr * step / warmup_steps\n    if step >= total_steps:\n        return min_lr\n    progress = (step - warmup_steps) / (total_steps - warmup_steps)\n    return min_lr + 0.5 * (max_lr - min_lr) * (1.0 + math.cos(math.pi * progress))\n",
+      "setup": "def _raises(*args):\n    try:\n        lr_at(*args)\n    except ValueError:\n        return True\n    return False\n",
+      "tests": [
+        {
+          "expr": "lr_at(0, 3e-4, 3e-5, 200, 5000)",
+          "expected": 0.0,
+          "tol": 1e-15
+        },
+        {
+          "expr": "lr_at(100, 3e-4, 3e-5, 200, 5000)",
+          "expected": 0.00015,
+          "tol": 1e-15
+        },
+        {
+          "expr": "lr_at(200, 3e-4, 3e-5, 200, 5000)",
+          "expected": 0.0003,
+          "tol": 1e-15
+        },
+        {
+          "expr": "lr_at(2600, 3e-4, 3e-5, 200, 5000)",
+          "expected": 0.00016499999999999997,
+          "tol": 1e-15
+        },
+        {
+          "expr": "lr_at(4000, 3e-4, 3e-5, 200, 5000)",
+          "expected": 5.789729906068326e-05,
+          "tol": 1e-15
+        },
+        {
+          "expr": "lr_at(9000, 3e-4, 3e-5, 200, 5000)",
+          "expected": 3e-05,
+          "tol": 1e-15
+        },
+        {
+          "expr": "lr_at(0, 1.0, 0.0, 0, 10)",
+          "expected": 1.0,
+          "tol": 1e-15
+        },
+        {
+          "expr": "[_raises(-1, 1.0, 0.0, 0, 10), _raises(0, 1.0, 0.0, 11, 10), _raises(0, 0.1, 0.2, 0, 10)]",
+          "expected": [
+            true,
+            true,
+            true
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Warmup: max_lr · step / warmup_steps. Decay: min_lr + ½(max_lr − min_lr)(1 + cos(π · progress)) with progress = (step − warmup) / (total − warmup), which gives max_lr at progress 0, the average of the two at 0.5 and min_lr at 1. After warmup this is exactly the closed form of `CosineAnnealingLR` with `T_max = total − warmup` and `eta_min = min_lr`."
+    },
+    {
+      "id": "ai-p2-opt-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Adam with `lr = 1e-3`, default betas and `eps = 1e-8`. A parameter equal to 2.0 receives gradient −50 on the very first step. What is its value after the step? Give 4 decimals.",
+      "match": "number",
+      "accept": [
+        2.0009999999998
+      ],
+      "tol": 1e-06,
+      "explain": "After bias correction m̂ = g and v̂ = g², so the update is lr · g / (|g| + eps) ≈ lr · sign(g). The parameter moves by +0.001 to 2.001 whatever the gradient's magnitude: Adam's first step is a sign step of size lr."
+    },
+    {
+      "id": "ai-p2-opt-05",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "Adam **without** bias correction, betas (0.9, 0.999), `eps` negligible: on the first step, the update is how many times larger than `lr` in magnitude? Give 2 decimals.",
+      "match": "number",
+      "accept": [
+        3.1622776601683795
+      ],
+      "tol": 0.01,
+      "explain": "Without correction m = 0.1g and v = 0.001g², so |update| = lr · 0.1|g| / (sqrt(0.001)|g|) = lr · 0.1 / 0.0316 ≈ 3.16 · lr. Because β₂ > β₁, the second moment is relatively more underestimated, so early steps are too large; the correction factors 1/(1 − β₁ᵗ) and 1/(1 − β₂ᵗ) fix both."
+    },
+    {
+      "id": "ai-p2-opt-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What is the practical difference between `torch.optim.Adam(..., weight_decay=0.01)` and `torch.optim.AdamW(..., weight_decay=0.01)`?",
+      "options": [
+        "Adam adds 0.01·θ to the gradient, so the decay is divided by sqrt(v̂) and parameters with large gradient history are barely decayed; AdamW shrinks θ by lr·0.01·θ outside the adaptive step, the same relative rate for every parameter",
+        "They are identical; AdamW is an alias kept for compatibility",
+        "AdamW applies decay only to biases and norm gains; Adam applies it to every parameter",
+        "Adam decays the moment estimates m and v; AdamW decays the parameters"
+      ],
+      "answer": 0,
+      "explain": "Loshchilov and Hutter showed that L2 regularisation and weight decay coincide for SGD but not for adaptive methods. Coupled into the gradient, the penalty is rescaled per coordinate by 1/(sqrt(v̂) + eps), which defeats its purpose. Decoupling also makes the best weight-decay value much less dependent on the learning rate."
+    },
+    {
+      "id": "ai-p2-opt-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "AdamW (PyTorch formulation) with `lr = 1e-3` and `weight_decay = 0.1`. A parameter starts at 1.0 and its gradient is exactly 0 on every step. What is its value after 1 000 steps? Give 4 decimals.",
+      "match": "number",
+      "accept": [
+        0.9048328935585562
+      ],
+      "tol": 0.0001,
+      "explain": "With a zero gradient m = v = 0, so the adaptive update is 0 / (0 + eps) = 0 and only the decay acts: θ ← θ(1 − lr·λ) = 0.9999·θ per step. 0.9999¹⁰⁰⁰ ≈ 0.9048. With Adam's coupled L2 the same parameter would move by about lr per step (a sign step on λθ), a completely different behaviour."
+    },
+    {
+      "id": "ai-p2-opt-08",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "PyTorch's SGD uses `v ← μv + g; θ ← θ − lr·v`. Sutskever et al. use `v ← μv + lr·g; θ ← θ − v`. When do the two produce the same parameter trajectory?",
+      "options": [
+        "When the learning rate is constant: then the second velocity is lr times the first at every step; after a learning-rate change they differ, because the old velocity has already absorbed the old rate",
+        "Always: they are algebraically identical for any schedule",
+        "Never: the second has an effective step lr/(1 − μ) and the first lr",
+        "Only when μ = 0.9"
+      ],
+      "answer": 0,
+      "explain": "Unroll both with constant lr: v₂ = lr·v₁ at every step, so the updates match. When the rate drops, PyTorch's form immediately applies the new lr to the whole accumulated velocity, while Sutskever's keeps the old contributions at the old rate and decays them gradually. The PyTorch docs point out this difference."
+    },
+    {
+      "id": "ai-p2-opt-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "SGD with momentum μ = 0.9 (PyTorch form) and `lr = 0.01` sees the same gradient g = 1 at every step. In the long run, by how much does the parameter change per step?",
+      "match": "number",
+      "accept": [
+        0.1
+      ],
+      "tol": 1e-09,
+      "explain": "The buffer converges to the fixed point v = μv + g, so v = g / (1 − μ) = 10. Each step moves lr · v = 0.1. Momentum multiplies the effective step along a consistent direction by 1/(1 − μ), which is why a learning rate tuned without momentum is often too large with it."
+    },
+    {
+      "id": "ai-p2-opt-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Linear warmup then cosine decay with `max_lr = 3e-4`, `min_lr = 3e-5`, `warmup_steps = 200`, `total_steps = 5000` (the rate reaches `max_lr` at step 200 and `min_lr` at step 5000). What is the rate at step 3800? Give it to 3 significant figures (for example `6.12e-5`).",
+      "match": "number",
+      "accept": [
+        6.954058453981609e-05
+      ],
+      "tol": 2e-07,
+      "explain": "progress = (3800 − 200) / 4800 = 0.75. lr = min + ½(max − min)(1 + cos(0.75π)) = 3e-5 + 1.35e-4 · (1 − 0.7071) ≈ 6.95e-5. At progress 0.5 it would be the plain average, 1.65e-4."
+    },
+    {
+      "id": "ai-p2-opt-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What problem of plain SGD does RMSProp address?",
+      "options": [
+        "One global step size for parameters whose gradients differ in scale by orders of magnitude: dividing by the root of a running mean of g² normalises the step per parameter",
+        "The bias of the first-moment estimate at early steps",
+        "Gradient noise from small batches, by averaging gradients over several steps",
+        "Overfitting, by shrinking parameters toward zero"
+      ],
+      "answer": 0,
+      "explain": "RMSProp keeps v ← αv + (1 − α)g² and steps by lr·g / (sqrt(v) + eps). Coordinates with consistently large gradients get smaller steps and flat directions get larger ones. Adam adds a momentum term on top and bias correction for both averages."
+    },
+    {
+      "id": "ai-p2-opt-12",
+      "type": "short",
+      "difficulty": 3,
+      "prompt": "`torch.optim.RMSprop` with `lr = 0.01`, `alpha = 0.99`, `eps = 1e-8`, no momentum. A parameter at 1.0 gets gradient 0.5 on the first step. What is its value after the step? (PyTorch's RMSprop has no bias correction.)",
+      "match": "number",
+      "accept": [
+        0.900000019999996
+      ],
+      "tol": 1e-06,
+      "explain": "v = 0.99·0 + 0.01·0.25 = 0.0025, sqrt(v) = 0.05, step = 0.01 · 0.5 / 0.05 = 0.1, so 0.9. Without bias correction the first steps are 1/sqrt(1 − α) = 10 times larger than the steady-state step for a constant gradient, one reason Adam added the correction."
+    },
+    {
+      "id": "ai-p2-opt-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why is a learning-rate warmup standard when training transformers with Adam?",
+      "options": [
+        "At the start the second-moment estimates rest on very few gradients and the network is far from a sensible region, so full-size adaptive steps can blow up activations (especially in post-LN models); ramping the rate up avoids early divergence",
+        "Adam's bias correction is undefined for the first few steps",
+        "Warmup lets weight decay act before the gradient does",
+        "Warmup is needed only because the cosine schedule starts at zero"
+      ],
+      "answer": 0,
+      "explain": "Early updates of size ≈ lr in every coordinate, applied before the statistics settle, push the model into a bad region that it may not recover from. Liu et al. (RAdam) traced part of this to the high variance of the adaptive rate early on, and Xiong et al. showed post-LN transformers in particular depend on warmup."
+    },
+    {
+      "id": "ai-p2-opt-14",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which parameters are usually excluded from weight decay in transformer training?",
+      "options": [
+        "Biases and the gains (and biases) of normalisation layers",
+        "The embedding matrix and the output head only",
+        "All attention weights",
+        "Every parameter whose gradient is sparse"
+      ],
+      "answer": 0,
+      "explain": "Decaying a LayerNorm gain pulls it toward 0, which shrinks the whole normalised activation; biases have few parameters and little overfitting capacity. Common practice decays only the weight matrices of dense layers and attention projections (embeddings vary between codebases)."
+    },
+    {
+      "id": "ai-p2-opt-15",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Goyal et al. trained ResNet-50 with SGD at batch 256 and lr 0.1. Using their linear scaling rule, what learning rate goes with batch 8192, and what else did they need?",
+      "options": [
+        "3.2, with a gradual warmup over the first epochs",
+        "0.566 (square-root scaling), with no warmup",
+        "3.2, with no other change",
+        "0.1: the rate should not change with batch size"
+      ],
+      "answer": 0,
+      "explain": "8192 / 256 = 32, so 0.1 · 32 = 3.2. The rule keeps the expected change per epoch similar, but fails at the very start of training when the network changes rapidly, so they ramped the rate up from 0.1 over the first five epochs. Square-root scaling is a heuristic more often quoted for Adam."
+    },
+    {
+      "id": "ai-p2-opt-16",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Adam keeps two extra float32 tensors per parameter (m and v). How many gigabytes (10⁹ bytes) do these states take for a model with 10⁹ parameters?",
+      "match": "number",
+      "accept": [
+        8.0
+      ],
+      "tol": 1e-09,
+      "explain": "2 states × 4 bytes × 10⁹ = 8 GB, on top of 4 GB of float32 weights and 4 GB of gradients. Optimiser state is a large part of training memory, which is why it is sharded first in ZeRO and FSDP."
+    },
+    {
+      "id": "ai-p2-opt-17",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Write out the Adam update, explain why the bias correction is needed, and explain what goes wrong when L2 regularisation is added to the gradient in Adam and how AdamW fixes it.",
+      "model_answer": "Adam keeps m_t = β₁m_{t−1} + (1 − β₁)g_t and v_t = β₂v_{t−1} + (1 − β₂)g_t², both starting at zero. Unrolled, m_t = (1 − β₁) Σ β₁^{t−i} g_i, whose expectation for a stationary gradient is (1 − β₁ᵗ)E[g]; so dividing by 1 − β₁ᵗ (and v by 1 − β₂ᵗ) gives unbiased estimates m̂, v̂. Without that, early steps are distorted, and because β₂ is closer to 1 than β₁ the first steps are too large by about (1 − β₁)/sqrt(1 − β₂) ≈ 3. The update is θ ← θ − lr · m̂ / (sqrt(v̂) + eps): a per-coordinate step normalised by the gradient's running RMS, roughly scale-free, with size about lr. If L2 regularisation is implemented as g ← g + λθ, the decay term enters m and v and is then divided by sqrt(v̂). Coordinates with large historical gradients get much less decay than intended and the effective regularisation becomes entangled with the adaptive scaling and with lr. For SGD, L2 and weight decay are the same thing with λ_decay = lr·λ_L2; for Adam they are not. AdamW (Loshchilov and Hutter) decouples the decay: θ ← θ − lr·λ·θ (PyTorch's form; the paper scales λθ by the schedule multiplier η_t rather than by the base rate) applied separately from the adaptive step, so every weight shrinks at the same relative rate. In practice this generalises better and makes the best λ much less dependent on lr.",
+      "rubric": [
+        "States the update rules for m and v and the step lr · m̂ / (sqrt(v̂) + eps)",
+        "Explains that zero initialisation biases m and v toward 0 and that dividing by 1 − βᵗ corrects it",
+        "Notes the step is normalised per coordinate, so its size is about lr regardless of gradient scale",
+        "Explains that L2 added to the gradient is rescaled by 1/sqrt(v̂), so decay differs per parameter",
+        "Describes AdamW's decoupled θ ← θ − lr·λ·θ and why it is equivalent to L2 only for plain SGD"
+      ],
+      "explain": "The key observation is that L2 and weight decay are equal only when the step is a fixed multiple of the gradient; Adam's per-coordinate scaling breaks that, so the decay must be applied outside it."
+    }
+  ]
+}

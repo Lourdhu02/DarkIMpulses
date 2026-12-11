@@ -1,0 +1,270 @@
+{
+ "track": "ai",
+ "phase": "Phase 4 · Systems and scale",
+ "order": 38,
+ "title": "GPU architecture and numerics",
+ "est_hours": 10,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p4-gpu-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Order these GPU memories from fastest and smallest to slowest and largest.",
+   "options": [
+    "Registers, shared memory / L1, L2, HBM",
+    "HBM, L2, shared memory / L1, registers",
+    "L2, registers, HBM, shared memory",
+    "Shared memory, HBM, registers, L2"
+   ],
+   "answer": 0,
+   "explain": "Registers are private to a thread; shared memory (SRAM) is on each SM and shared by a thread block; L2 is shared by all SMs; HBM is the large off-chip device memory. Kernels are fast when data is reused from the upper levels."
+  },
+  {
+   "id": "ai-p4-gpu-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "How many threads make up a warp on NVIDIA GPUs?",
+   "match": "number",
+   "accept": [
+    32
+   ],
+   "tol": 0,
+   "explain": "A warp of 32 threads executes the same instruction in lockstep. Branches that diverge within a warp serialise."
+  },
+  {
+   "id": "ai-p4-gpu-03",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Compared with fp16, what does bf16 trade?",
+   "options": [
+    "More mantissa bits for less range",
+    "The same 8-bit exponent range as fp32 in exchange for fewer mantissa bits (7 versus 10)",
+    "Twice the memory for better precision",
+    "Nothing; they are the same format with different names"
+   ],
+   "answer": 1,
+   "explain": "bf16 keeps fp32's exponent, so values that overflow or underflow in fp16 are representable, but each value is coarser. That is why bf16 training usually needs no loss scaling."
+  },
+  {
+   "id": "ai-p4-gpu-04",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "What is the largest finite fp16 value?",
+   "match": "number",
+   "accept": [
+    65504
+   ],
+   "tol": 0,
+   "explain": "fp16 has a 5-bit exponent and 10 mantissa bits: (2 - 2^-10) x 2^15 = 65,504. Activations or logits above this become inf."
+  },
+  {
+   "id": "ai-p4-gpu-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "What is the gap between 1.0 and the next larger bf16 number? Give the exact decimal.",
+   "match": "number",
+   "accept": [
+    0.0078125
+   ],
+   "tol": 0,
+   "explain": "bf16 stores 7 mantissa bits, so the spacing at 1.0 is 2^-7 = 0.0078125. For fp16 it is 2^-10, for fp32 2^-23."
+  },
+  {
+   "id": "ai-p4-gpu-06",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `to_bf16(x)`: round a float to the nearest bf16 value (first to fp32, then keep the top 16 bits of the fp32 pattern with round-to-nearest-even). Return it as a Python float. Use `struct`. Ignore NaN and inf.",
+   "starter": "def to_bf16(x):\n    pass\n",
+   "solution": "import struct\n\n\ndef to_bf16(x):\n    b = struct.unpack('>I', struct.pack('>f', x))[0]\n    lsb = (b >> 16) & 1\n    b = (b + 0x7FFF + lsb) & 0xFFFF0000\n    return struct.unpack('>f', struct.pack('>I', b))[0]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "to_bf16(1.0)",
+     "expected": 1.0,
+     "tol": 0
+    },
+    {
+     "expr": "to_bf16(1 + 2 ** -8)",
+     "expected": 1.0,
+     "tol": 0
+    },
+    {
+     "expr": "to_bf16(1 + 3 * 2 ** -8)",
+     "expected": 1.015625,
+     "tol": 0
+    },
+    {
+     "expr": "to_bf16(3.14159)",
+     "expected": 3.140625,
+     "tol": 0
+    },
+    {
+     "expr": "to_bf16(257.0)",
+     "expected": 256.0,
+     "tol": 0
+    },
+    {
+     "expr": "to_bf16(-2.5)",
+     "expected": -2.5,
+     "tol": 0
+    },
+    {
+     "expr": "to_bf16(0.0)",
+     "expected": 0.0,
+     "tol": 0
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Adding 0x7FFF plus the lowest kept bit before truncating implements round-to-nearest-even. 1 + 2^-8 is exactly halfway between two bf16 values and rounds to the even one, 1.0; 257 rounds to 256 because the spacing there is 2."
+  },
+  {
+   "id": "ai-p4-gpu-07",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "You add 1.0 to a bf16 accumulator 1,000 times, rounding to bf16 after each addition (round to nearest even), starting from 0. What is the final value?",
+   "match": "number",
+   "accept": [
+    256
+   ],
+   "tol": 0,
+   "explain": "Up to 256 every integer is representable. At 256 the spacing becomes 2, so 256 + 1 is a tie and rounds to the even neighbour, 256, and the sum stops growing. This is why reductions (softmax sums, norms, loss) accumulate in fp32."
+  },
+  {
+   "id": "ai-p4-gpu-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Micikevicius et al. 2018 (*Mixed Precision Training*) introduce loss scaling for fp16. What problem does it fix?",
+   "options": [
+    "Activations overflowing in the forward pass",
+    "Small gradient values underflowing to zero in fp16; scaling the loss shifts gradients into the representable range, and they are unscaled before the update",
+    "Weights growing too large",
+    "Slow convergence of Adam"
+   ],
+   "answer": 1,
+   "explain": "Many gradient values fall below fp16's smallest subnormal. Multiplying the loss by S multiplies every gradient by S; the optimizer divides by S. Dynamic scaling lowers S and skips the step when an inf or NaN appears, and raises it after a run of clean steps."
+  },
+  {
+   "id": "ai-p4-gpu-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does mixed-precision training keep an fp32 master copy of the weights?",
+   "options": [
+    "fp32 matmuls are faster",
+    "An update lr x grad is often smaller than half the spacing of a 16-bit weight, so adding it in 16 bits leaves the weight unchanged",
+    "The optimizer cannot read 16-bit tensors",
+    "To store the loss scale"
+   ],
+   "answer": 1,
+   "explain": "A weight of 1.0 in bf16 ignores any update smaller than about 0.004. Accumulating updates in fp32 keeps them; the 16-bit copy is used for the matmuls."
+  },
+  {
+   "id": "ai-p4-gpu-10",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A GPU has 1,000 TFLOP/s of dense bf16 compute and 2.5 TB/s of memory bandwidth. Above what arithmetic intensity (FLOPs per byte) is a kernel compute-bound on the roofline?",
+   "match": "number",
+   "accept": [
+    400
+   ],
+   "tol": 0,
+   "explain": "The ridge point is peak compute over bandwidth: 1e15 / 2.5e12 = 400 FLOPs per byte. Below it, the kernel's speed is set by bytes moved."
+  },
+  {
+   "id": "ai-p4-gpu-11",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Multiplying two 4096 x 4096 bf16 matrices into a 4096 x 4096 bf16 result, with each matrix read or written exactly once. What is the arithmetic intensity in FLOPs per byte? Give 1 decimal.",
+   "match": "number",
+   "accept": [
+    1365.3333333333
+   ],
+   "tol": 0.1,
+   "explain": "2n^3 FLOPs over 3n^2 x 2 bytes is n/3 = 1365.3: far above a typical ridge, so large matmuls are compute-bound."
+  },
+  {
+   "id": "ai-p4-gpu-12",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Batch-1 decoding multiplies a d x d bf16 weight matrix by one vector. Ignoring the vector reads and writes, what is the arithmetic intensity in FLOPs per byte?",
+   "match": "number",
+   "accept": [
+    1
+   ],
+   "tol": 0.01,
+   "explain": "2d^2 FLOPs over 2d^2 bytes: 1 FLOP per byte, hundreds of times below the ridge. Decoding small batches is memory-bound, which is why batching and weight quantisation speed it up."
+  },
+  {
+   "id": "ai-p4-gpu-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A profile shows that a separate GELU kernel after a large matmul takes a surprising share of the step. Why, and what fixes it?",
+   "options": [
+    "GELU has many FLOPs; use ReLU",
+    "GELU is elementwise and memory-bound: it reads and writes the whole activation from HBM. Fusing it into the matmul epilogue (or with `torch.compile`) removes that round trip",
+    "The matmul is memory-bound; use a smaller batch",
+    "Kernel launches are free, so it must be a profiler bug"
+   ],
+   "answer": 1,
+   "explain": "An elementwise op does a few FLOPs per element but moves every element twice. Fusion keeps the data in registers between operations."
+  },
+  {
+   "id": "ai-p4-gpu-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "FP8 comes in two common formats, E4M3 and E5M2. Which statement is right?",
+   "options": [
+    "E4M3 has more range and less precision than E5M2",
+    "E4M3 has more precision and less range (max 448); E5M2 has more range (max 57,344) and less precision",
+    "Both have the same range",
+    "E5M2 cannot represent negative numbers"
+   ],
+   "answer": 1,
+   "explain": "A common recipe uses E4M3 for weights and activations and E5M2 for gradients. The DeepSeek-V3 report instead uses E4M3 for all tensors, relying on fine-grained per-tile and per-block scaling to cover the range."
+  },
+  {
+   "id": "ai-p4-gpu-15",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A 7B-parameter model trains at 3,000 tokens per second per GPU. Using 6N FLOPs per token and a peak of 1,000 TFLOP/s per GPU, what is the model FLOPs utilisation (MFU) in percent? Give 1 decimal.",
+   "match": "number",
+   "accept": [
+    12.6
+   ],
+   "tol": 0.1,
+   "explain": "6 x 7e9 x 3,000 = 1.26e14 FLOP/s, 12.6 percent of peak. MFU counts only the model's required FLOPs, so recomputation does not inflate it."
+  },
+  {
+   "id": "ai-p4-gpu-16",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Why is a vocabulary of 50,257 often padded to 50,304 in GPU training code?",
+   "options": [
+    "To add new special tokens",
+    "50,304 is a multiple of 64, so the output matmul tiles evenly for tensor cores",
+    "To make the embedding table square",
+    "Because CUDA rejects odd sizes"
+   ],
+   "answer": 1,
+   "explain": "Matrix dimensions that are multiples of 8, 16 or 64 map cleanly onto tensor-core tiles. The padded rows are never the target, so they learn to get low probability."
+  },
+  {
+   "id": "ai-p4-gpu-17",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "You switch a training run from fp32 to fp16 mixed precision and the loss becomes NaN after a few hundred steps, while bf16 trains fine. Explain the likely causes and how you would fix them in fp16.",
+   "model_answer": "fp16 has a 5-bit exponent: largest finite value 65,504 and a smallest normal around 6e-5. Two things go wrong. Gradients underflow to zero, which loss scaling fixes; but too high a fixed loss scale makes gradients overflow to inf, which then becomes NaN through the optimizer. Activations can also overflow: attention logits, large residual-stream values or a softmax or norm computed in fp16. Fixes: use dynamic loss scaling (skip the step and halve the scale on inf/NaN, grow it after N clean steps), unscale before gradient clipping, keep fp32 master weights and optimizer state, compute softmax, normalisation, loss and reductions in fp32 (autocast does most of this), and check where the first inf appears with hooks. bf16 avoids most of this because its exponent range matches fp32.",
+   "rubric": [
+    "fp16 range limits: overflow near 65,504 and gradient underflow",
+    "Dynamic loss scaling with skip-on-inf, and unscaling before clipping",
+    "fp32 master weights and optimizer state",
+    "Reductions, softmax, norms and loss in fp32",
+    "Locate the first inf with hooks; bf16 avoids it because of its fp32 exponent range"
+   ],
+   "explain": "fp16 needs care with range; bf16 needs care with precision. Knowing which failure you have tells you which fix applies."
+  }
+ ]
+}

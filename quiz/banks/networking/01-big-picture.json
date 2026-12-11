@@ -1,0 +1,253 @@
+{
+  "track": "networking",
+  "phase": "Phase 1 · The big picture",
+  "order": 1,
+  "title": "Layers, addresses, latency and the journey of a URL",
+  "est_hours": 7,
+  "plan_ref": "networking/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "net-bp-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "An HTTP request travels over TCP, IPv4 and Ethernet. In which order do the headers appear in the frame on the wire, first byte first?",
+      "options": [
+        "HTTP data, TCP, IP, Ethernet",
+        "IP, Ethernet, TCP, HTTP data",
+        "Ethernet, IP, TCP, HTTP data",
+        "TCP, IP, Ethernet, HTTP data"
+      ],
+      "answer": 2,
+      "explain": "Each layer wraps the payload of the layer above, so the lowest layer's header is outermost and comes first: `[Eth][IP][TCP][HTTP data][FCS]`."
+    },
+    {
+      "id": "net-bp-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which pairing of layer and data unit name is correct?",
+      "options": [
+        "Transport: frame · Network: segment · Link: packet",
+        "Transport: segment · Network: packet · Link: frame",
+        "Transport: packet · Network: frame · Link: segment",
+        "Transport: message · Network: frame · Link: packet"
+      ],
+      "answer": 1,
+      "explain": "TCP sends segments (UDP sends datagrams), IP sends packets, and the link layer sends frames."
+    },
+    {
+      "id": "net-bp-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A packet goes from your laptop through three routers to a web server, with no NAT on the path. Which addresses in it change at each router hop?",
+      "options": [
+        "Source and destination MAC change; source and destination IP stay the same",
+        "Source and destination IP change; the MAC addresses stay the same",
+        "Only the destination MAC changes; the source MAC is your laptop's all the way",
+        "Nothing changes; routers only read the headers"
+      ],
+      "answer": 0,
+      "explain": "MAC addresses only have meaning on one link, so every router builds a new frame with its own MAC as source and the next hop's MAC as destination. IP addresses identify the two ends and stay the same (unless NAT rewrites them)."
+    },
+    {
+      "id": "net-bp-04",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does a TCP or UDP port number identify?",
+      "options": [
+        "A network interface on the local link",
+        "A host on the internet",
+        "A route through a router",
+        "A socket (a process endpoint) on a host"
+      ],
+      "answer": 3,
+      "explain": "The IP address gets the packet to the host; the 16-bit port tells the host's transport layer which socket, and so which process, gets the data."
+    },
+    {
+      "id": "net-bp-05",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Light in fibre travels at about 200,000 km/s. What is the one-way propagation delay over 5,600 km (roughly New York to London), in milliseconds?",
+      "match": "number",
+      "accept": [
+        28
+      ],
+      "tol": 0.02,
+      "explain": "5,600 km / 200,000 km/s = 0.028 s = 28 ms. The round trip is 56 ms, and no protocol can go below it."
+    },
+    {
+      "id": "net-bp-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "How long does it take to put one 1,500-byte packet onto a 1 Gbit/s link (transmission delay), in microseconds?",
+      "match": "number",
+      "accept": [
+        12
+      ],
+      "tol": 0.01,
+      "explain": "1,500 bytes = 12,000 bits. 12,000 bits / 10^9 bit/s = 12 × 10^-6 s = 12 µs."
+    },
+    {
+      "id": "net-bp-07",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A 10 MB file (10 × 10^6 bytes) is sent over a 100 Mbit/s link. Ignoring handshakes and slow start, how many seconds of transmission time does it need?",
+      "match": "number",
+      "accept": [
+        0.8
+      ],
+      "tol": 0.01,
+      "explain": "10 × 10^6 bytes × 8 = 80 Mbit. 80 Mbit / 100 Mbit/s = 0.8 s."
+    },
+    {
+      "id": "net-bp-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What is the bandwidth-delay product of a 1 Gbit/s path with an 80 ms RTT? Answer in megabytes (1 MB = 10^6 bytes).",
+      "match": "number",
+      "accept": [
+        10
+      ],
+      "tol": 0.01,
+      "explain": "BDP = 10^9 bit/s × 0.08 s = 80 × 10^6 bits = 10 × 10^6 bytes = 10 MB. A TCP window smaller than this cannot fill the path."
+    },
+    {
+      "id": "net-bp-09",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "A browser opens `https://example.com/` cold: nothing cached, HTTP/2 over TCP with TLS 1.3. The DNS answer takes 1 round trip.\nHow many round trips pass before the first byte of the HTTP response arrives?",
+      "match": "number",
+      "accept": [
+        4
+      ],
+      "tol": 0,
+      "explain": "DNS 1 + TCP handshake 1 + TLS 1.3 handshake 1 + HTTP request/response 1 = 4 round trips."
+    },
+    {
+      "id": "net-bp-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "A page makes 80 small requests (a few KB each) to a server 150 ms RTT away, on a 50 Mbit/s line. Which change shortens the load time the most?",
+      "options": [
+        "Upgrade the line to 1 Gbit/s",
+        "Serve it from a CDN edge 10 ms away and reuse connections",
+        "Raise the MTU from 1,500 to 9,000 bytes",
+        "Increase the server's TCP receive buffer"
+      ],
+      "answer": 1,
+      "explain": "Small requests are latency-bound: the time is the number of round trips times the RTT, and the link is nearly idle. Cutting the RTT and the number of handshakes helps; more bandwidth does not."
+    },
+    {
+      "id": "net-bp-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You capture `curl http://example.com` and see:\n\n```text\n10:15:01.100 IP 172.20.5.9.41234 > 172.20.0.1.53: 2714+ A? example.com. (29)\n10:15:01.112 IP 172.20.0.1.53 > 172.20.5.9.41234: 2714 1/0/0 A 93.184.215.14 (45)\n10:15:01.113 IP 172.20.5.9.50512 > 93.184.215.14.80: Flags [S], seq 1887310011, win 64240, length 0\n10:15:01.201 IP 93.184.215.14.80 > 172.20.5.9.50512: Flags [S.], seq 301557, ack 1887310012, win 65535, length 0\n10:15:01.201 IP 172.20.5.9.50512 > 93.184.215.14.80: Flags [.], ack 1, win 502, length 0\n10:15:01.202 IP 172.20.5.9.50512 > 93.184.215.14.80: Flags [P.], seq 1:76, ack 1, win 502, length 75\n```\n\nAbout what is the round-trip time to the web server?",
+      "options": [
+        "About 88 ms, the gap between the SYN and the SYN-ACK",
+        "About 12 ms, the gap between the DNS query and its answer",
+        "About 1 ms, the gap between the ACK and the request",
+        "About 102 ms, from the first line to the last"
+      ],
+      "answer": 0,
+      "explain": "The SYN leaves at .113 and the SYN-ACK arrives at .201: one round trip to the server, 88 ms. The 12 ms is the round trip to the DNS resolver, a different machine."
+    },
+    {
+      "id": "net-bp-12",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which device makes its forwarding decision from the destination IP address?",
+      "options": [
+        "An Ethernet switch",
+        "A hub",
+        "A repeater",
+        "A router"
+      ],
+      "answer": 3,
+      "explain": "Routers work at layer 3 and look up the destination IP in a routing table. Switches forward by destination MAC (layer 2); hubs and repeaters just copy bits."
+    },
+    {
+      "id": "net-bp-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "After DNS returns the server's IP address for an `https://` URL, what does the client send to that server first (HTTP/2 or HTTP/1.1)?",
+      "options": [
+        "A TLS ClientHello",
+        "The HTTP GET request",
+        "A TCP SYN to port 443",
+        "An ICMP echo request to check the server is up"
+      ],
+      "answer": 2,
+      "explain": "TLS runs on top of TCP, so the TCP handshake comes first, then the TLS handshake, then HTTP. (Before the SYN can leave, the host may also need ARP for its gateway.)"
+    },
+    {
+      "id": "net-bp-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `latency_ms(distance_km, packet_bytes, link_bps, queue_ms=0.0)`.\nIt returns the one-way delay of one packet in milliseconds: propagation (signal speed 200,000 km/s) plus transmission (packet size / link rate) plus the given queuing time.",
+      "starter": "def latency_ms(distance_km, packet_bytes, link_bps, queue_ms=0.0):\n    pass\n",
+      "solution": "def latency_ms(distance_km, packet_bytes, link_bps, queue_ms=0.0):\n    propagation = distance_km / 200_000 * 1000\n    transmission = packet_bytes * 8 / link_bps * 1000\n    return propagation + transmission + queue_ms\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "latency_ms(5600, 1500, 1e9)",
+          "expected": 28.012,
+          "tol": 1e-06
+        },
+        {
+          "expr": "latency_ms(0, 1500, 1e6)",
+          "expected": 12.0,
+          "tol": 1e-06
+        },
+        {
+          "expr": "latency_ms(100, 0, 1e9)",
+          "expected": 0.5,
+          "tol": 1e-06
+        },
+        {
+          "expr": "latency_ms(2000, 1500, 100e6, queue_ms=5)",
+          "expected": 15.12,
+          "tol": 1e-06
+        },
+        {
+          "expr": "latency_ms(0, 0, 1e9)",
+          "expected": 0.0,
+          "tol": 1e-09
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Propagation depends only on distance, transmission only on packet size and link rate. On long paths propagation dominates; on slow links transmission does."
+    },
+    {
+      "id": "net-bp-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "What happens between pressing Enter on `https://example.com/page` and the page appearing? Give the steps in order, with what each one is for.",
+      "model_answer": "The browser parses the URL (scheme https, host, default port 443, path) and checks its HSTS list and caches. It resolves the name: browser and OS caches first, then the recursive resolver, which walks root, TLD and authoritative servers if it has no cached answer. With the IP known, the host picks a route, finds the next hop's MAC with ARP, and opens a TCP connection with the 3-way handshake to port 443. Over that it does the TLS 1.3 handshake: ClientHello with SNI and a key share, then the server's certificate, which the browser checks against the hostname and its trust store. Now it sends the HTTP request (GET /page with Host and cookies); a load balancer or proxy passes it to an app server, which answers with a status, headers and a body. The browser parses the HTML, fetches CSS, JS and images (reusing the connection), builds the page and paints it.",
+      "rubric": [
+        "URL parsing and cache/HSTS checks happen before any packet is sent",
+        "DNS: caches, then recursive resolver, then root, TLD, authoritative; result is an IP",
+        "TCP 3-way handshake to port 443 (routing and ARP for the next hop below it)",
+        "TLS handshake: SNI, key exchange, certificate checked against hostname and trust store",
+        "HTTP request and response: method, Host, status, headers, body, possibly via a proxy or load balancer",
+        "Browser parses HTML, fetches subresources on the same connection, renders"
+      ],
+      "explain": "A strong answer keeps the order DNS, TCP, TLS, HTTP, render and can go one level deeper on any step when asked."
+    },
+    {
+      "id": "net-bp-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Explain the difference between latency and bandwidth, and say which one limits a typical web page load and which one limits a large download.",
+      "model_answer": "Bandwidth is how many bits per second a path can carry; latency is how long one bit takes to arrive, and the RTT is there and back. A web page is many small exchanges, each costing whole round trips (DNS, TCP, TLS, request), so its time is roughly the number of round trips times the RTT, and the link is mostly idle: latency-bound. A large download spends nearly all its time pushing bytes, so its time is size divided by throughput: bandwidth-bound, capped by min(link rate, window / RTT). So pages get faster with fewer round trips and shorter distance (CDN, connection reuse, TLS 1.3, caching), and downloads get faster with more bandwidth and large enough windows.",
+      "rubric": [
+        "Bandwidth is bits per second; latency is time for data to arrive; RTT is the round trip",
+        "Small requests are bound by the number of round trips times RTT",
+        "Large transfers are bound by throughput: size / rate",
+        "Names at least two round-trip reducers: CDN, keep-alive or HTTP/2, TLS 1.3 or QUIC, caching"
+      ],
+      "explain": "The two are independent: a satellite link can have high bandwidth and terrible latency."
+    }
+  ]
+}

@@ -1,0 +1,293 @@
+{
+ "track": "ai",
+ "phase": "Phase 3 · Transformers and LLMs from scratch",
+ "order": 33,
+ "title": "Transformer LM architecture",
+ "est_hours": 8,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p3-arch-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In a pre-norm transformer block, which expression is the attention sublayer?",
+   "options": [
+    "`x + Attn(Norm(x))`",
+    "`Norm(x + Attn(x))`",
+    "`Norm(x) + Attn(Norm(x))`",
+    "`x + Norm(Attn(x))`"
+   ],
+   "answer": 0,
+   "explain": "Pre-norm normalises the sublayer input and leaves the residual path untouched. `Norm(x + Attn(x))` is the post-norm layout of the original transformer (Vaswani et al. 2017)."
+  },
+  {
+   "id": "ai-p3-arch-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does a pre-norm decoder need one more normalisation after the last block, before the output projection?",
+   "options": [
+    "Because the output projection has no bias",
+    "Because the residual stream itself is never normalised inside the blocks, and its scale grows with depth",
+    "Because RoPE changes the norm of the residual stream",
+    "It does not; the last block's norm already covers it"
+   ],
+   "answer": 1,
+   "explain": "In pre-norm every block adds to an unnormalised residual stream, so the final hidden state has whatever scale the sum reached. A final norm (LayerNorm in GPT-2, RMSNorm in Llama) fixes the scale the unembedding sees."
+  },
+  {
+   "id": "ai-p3-arch-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Xiong et al. 2020 (*On Layer Normalization in the Transformer Architecture*) compare post-norm and pre-norm. What do they find?",
+   "options": [
+    "Post-norm has smaller gradients near the output at initialisation, so it needs no warmup",
+    "Pre-norm has well-behaved gradients at initialisation, so the learning-rate warmup stage can be removed",
+    "Both behave identically once Adam is used",
+    "Pre-norm diverges without a warmup of at least 4,000 steps"
+   ],
+   "answer": 1,
+   "explain": "Their mean-field analysis shows that post-norm has large expected gradients for parameters near the output at initialisation, which is why it needs warmup; pre-norm does not, and trains without warmup in their experiments."
+  },
+  {
+   "id": "ai-p3-arch-04",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What does RMSNorm (Zhang and Sennrich 2019) remove compared with LayerNorm?",
+   "options": [
+    "The learned gain",
+    "The division by a statistic of the input",
+    "Mean subtraction (re-centring) and the bias term",
+    "The epsilon inside the square root"
+   ],
+   "answer": 2,
+   "explain": "RMSNorm keeps only re-scaling: y = x / sqrt(mean(x^2) + eps) * g. The paper argues re-scaling invariance is what matters, and dropping the mean saves computation."
+  },
+  {
+   "id": "ai-p3-arch-05",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `rmsnorm(x, g, eps=1e-5)` for one vector `x` (a list of floats) and gain `g` of the same length: `y_i = x_i / sqrt(mean(x^2) + eps) * g_i`.",
+   "starter": "def rmsnorm(x, g, eps=1e-5):\n    pass\n",
+   "solution": "import math\n\n\ndef rmsnorm(x, g, eps=1e-5):\n    r = math.sqrt(sum(v * v for v in x) / len(x) + eps)\n    return [v / r * w for v, w in zip(x, g)]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "rmsnorm([3.0, 4.0], [1.0, 1.0], 0.0)",
+     "expected": [
+      0.848528137423857,
+      1.131370849898476
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "rmsnorm([1.0, -1.0, 1.0, -1.0], [2.0, 1.0, 0.5, 0.0], 0.0)",
+     "expected": [
+      2.0,
+      -1.0,
+      0.5,
+      -0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "rmsnorm([0.0, 0.0, 0.0], [1.0, 1.0, 1.0])",
+     "expected": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "rmsnorm([1e-3, 1e-3], [1.0, 1.0], 1e-6)",
+     "expected": [
+      0.7071067811865476,
+      0.7071067811865476
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "rmsnorm([2.0, 0.0, 0.0, 0.0], [1.0, 1.0, 1.0, 1.0], 0.0)",
+     "expected": [
+      2.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The mean of squares, not the variance, is the statistic, and eps sits inside the square root. The all-zero vector checks that the output stays finite; the small-input case checks that eps is actually used."
+  },
+  {
+   "id": "ai-p3-arch-06",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "SiLU is `x * sigmoid(x)`. What is SiLU(1)? Give 3 decimals.",
+   "match": "number",
+   "accept": [
+    0.7310585786
+   ],
+   "tol": 0.001,
+   "explain": "sigmoid(1) = 0.7311, times 1. SiLU is the gate activation inside SwiGLU."
+  },
+  {
+   "id": "ai-p3-arch-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A SwiGLU feed-forward block computes which of these (no biases)?",
+   "options": [
+    "`W2 (SiLU(W1 x) * W3 x)`, with `*` elementwise",
+    "`W2 SiLU(W1 x) + W3 x`",
+    "`SiLU(W2 W1 x) * W3 x`",
+    "`W2 (SiLU(W1 x) * x)`"
+   ],
+   "answer": 0,
+   "explain": "A gated linear unit multiplies an activated projection by a second, linear projection, then projects down (Shazeer 2020, *GLU Variants Improve Transformer*). That is three weight matrices instead of two."
+  },
+  {
+   "id": "ai-p3-arch-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Shazeer 2020 compares GLU variants with the standard two-matrix feed-forward block at equal parameter count. How is the hidden width chosen?",
+   "options": [
+    "It is kept at 4 d_model, because the gate adds no parameters",
+    "It is reduced to 2/3 of the standard width, because the gated block has three matrices instead of two",
+    "It is doubled, because half the units are gates",
+    "It is set to d_model, so the block is square"
+   ],
+   "answer": 1,
+   "explain": "Three matrices of width F hold as many parameters as two of width 1.5F. With the usual 4 d_model this gives F = 8/3 d_model, which implementations round to a hardware-friendly multiple."
+  },
+  {
+   "id": "ai-p3-arch-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A SwiGLU block with `d_model = 4096` and `d_ff = 11008`, no biases. How many parameters does it have?",
+   "match": "number",
+   "accept": [
+    135266304
+   ],
+   "tol": 0,
+   "explain": "Three matrices of 4096 x 11008: 3 x 45,088,768 = 135,266,304."
+  },
+  {
+   "id": "ai-p3-arch-10",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "GPT-2 small: V = 50,257, context 1,024, d_model = 768, 12 layers, learned position embeddings, LayerNorm with bias, biases on every linear layer, a 4x MLP, a final LayerNorm, and the output projection tied to the token embedding. How many parameters?",
+   "match": "number",
+   "accept": [
+    124439808
+   ],
+   "tol": 0,
+   "explain": "Token embedding 38,597,376 + position embedding 786,432 + 12 blocks of 7,087,872 + final LayerNorm 1,536 = 124,439,808. Tying means the output projection adds nothing."
+  },
+  {
+   "id": "ai-p3-arch-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `llama_params(V, d, L, d_ff, tie)` for a Llama-style LM: token embedding (V x d); per layer four d x d attention projections (full multi-head, no biases), a SwiGLU block with three d x d_ff matrices, and two RMSNorm gains; a final RMSNorm gain; and an output projection (V x d) unless `tie` is true.",
+   "starter": "def llama_params(V, d, L, d_ff, tie):\n    pass\n",
+   "solution": "def llama_params(V, d, L, d_ff, tie):\n    per_layer = 4 * d * d + 3 * d * d_ff + 2 * d\n    out = 0 if tie else V * d\n    return V * d + L * per_layer + d + out\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "llama_params(32000, 4096, 32, 11008, False)",
+     "expected": 6738415616
+    },
+    {
+     "expr": "llama_params(32000, 4096, 32, 11008, True)",
+     "expected": 6607343616
+    },
+    {
+     "expr": "llama_params(10000, 512, 4, 1344, False)",
+     "expected": 22696448
+    },
+    {
+     "expr": "llama_params(10, 4, 0, 8, False)",
+     "expected": 84
+    },
+    {
+     "expr": "llama_params(97, 64, 2, 192, True)",
+     "expected": 113024
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Per layer: 4d^2 for attention, 3 d d_ff for SwiGLU, 2d for the two norms. The first case is the shape of a 7B model and gives 6,738,415,616 parameters; the zero-layer case leaves embedding, final norm and head."
+  },
+  {
+   "id": "ai-p3-arch-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The output projection is tied to the token embedding (Press and Wolf 2017). What is the gradient of the shared matrix?",
+   "options": [
+    "Only the gradient from the output projection; lookups have no gradient",
+    "The sum of the gradient from the embedding lookups and the gradient from the output projection",
+    "The average of the two gradients",
+    "Only the gradient from the embedding lookups"
+   ],
+   "answer": 1,
+   "explain": "One tensor used in two places receives the sum of both contributions. A common bug is creating two `nn.Parameter`s that start equal: they drift apart and the parameter count doubles."
+  },
+  {
+   "id": "ai-p3-arch-13",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A model with V = 50,257 and d_model = 768 unties its output projection. How many parameters does that add?",
+   "match": "number",
+   "accept": [
+    38597376
+   ],
+   "tol": 0,
+   "explain": "A second V x d matrix: 50,257 x 768 = 38,597,376, about 30 percent of GPT-2 small. For small models with large vocabularies tying is a large saving."
+  },
+  {
+   "id": "ai-p3-arch-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Kaplan et al. 2020 approximate the non-embedding parameters of a transformer with `d_ff = 4 d_model` and `d_attn = d_model` as which expression?",
+   "options": [
+    "`12 n_layer d_model^2`",
+    "`4 n_layer d_model^2`",
+    "`6 n_layer d_model^2`",
+    "`12 n_layer d_model`"
+   ],
+   "answer": 0,
+   "explain": "Attention contributes 4 d^2 per layer and the 4x MLP 8 d^2, so N is about 12 n_layer d^2, ignoring biases and norms (Kaplan et al. 2020, section 2.1)."
+  },
+  {
+   "id": "ai-p3-arch-15",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A decoder-only LM returns logits of shape (B, T, V). Which pairing of positions with targets is correct for training?",
+   "options": [
+    "Logits at position t are scored against token t",
+    "Logits at position t are scored against token t + 1, and the last position has no target inside the window",
+    "Logits at position t are scored against token t - 1",
+    "Only the last position is scored, against the next token"
+   ],
+   "answer": 1,
+   "explain": "The model at position t has seen tokens 0..t and predicts t + 1. Scoring against token t lets the model copy its input through the residual stream, and the loss collapses to near zero without learning anything."
+  },
+  {
+   "id": "ai-p3-arch-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Walk through one forward pass of a Llama-style decoder-only LM from token ids to logits, naming each component, its shapes, and where position information enters.",
+   "model_answer": "Token ids (B, T) index an embedding table (V, C) to give the residual stream (B, T, C). Each of L blocks does x = x + Attn(RMSNorm(x)) then x = x + SwiGLU(RMSNorm(x)). Inside attention, x is projected to queries, keys and values and split into heads of width C/H; RoPE rotates the per-head queries and keys by their absolute positions, which is the only place position enters; scores q.k / sqrt(d_head) are causally masked, softmaxed, used to average values, heads are concatenated and projected back to C. SwiGLU computes W2(SiLU(W1 x) * W3 x) with hidden width about 8/3 C. After the last block a final RMSNorm is applied and a (C, V) projection, possibly tied to the embedding, gives logits (B, T, V). There are no biases and no learned position table.",
+   "rubric": [
+    "Embedding lookup to (B, T, C) residual stream",
+    "Pre-norm residual sublayers: attention then SwiGLU, each after its own RMSNorm",
+    "Attention details: per-head q, k, v; RoPE on q and k only; scaled scores; causal mask before softmax",
+    "Final RMSNorm, then projection to V logits (optionally tied)",
+    "Position enters only through RoPE, in every layer"
+   ],
+   "explain": "Being able to state shapes at every step is the quickest test that the architecture is understood rather than memorised."
+  }
+ ]
+}

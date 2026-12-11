@@ -1,0 +1,259 @@
+{
+ "track": "system-design",
+ "phase": "Phase 1 · Building blocks",
+ "order": 4,
+ "title": "Replication, consistency and isolation",
+ "est_hours": 6,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-rep-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A user edits their profile, the write goes to the leader, and the next page load reads from an\nasynchronous follower. The old profile appears. Which guarantee was violated?",
+   "options": [
+    "Read-your-writes",
+    "Durability",
+    "Partition tolerance",
+    "Serializability of two concurrent transactions"
+   ],
+   "answer": 0,
+   "explain": "The write succeeded and is durable on the leader; the follower simply had not applied it yet. Read-your-writes is usually provided by reading your own recent changes from the leader, or from a replica known to be caught up to your last write."
+  },
+  {
+   "id": "sd-rep-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A replicated key-value store has N = 3 replicas and writes wait for W = 2 acknowledgements. What\nis the smallest read quorum R that guarantees a read overlaps the latest acknowledged write?",
+   "match": "number",
+   "accept": [
+    2
+   ],
+   "tol": 0,
+   "explain": "Overlap needs R + W > N: R > 1, so R = 2. Any 2 of 3 replicas share at least one node with the 2 that acknowledged the write."
+  },
+  {
+   "id": "sd-rep-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A cluster of 5 nodes uses majority quorums for writes. How many nodes can fail while writes still\nsucceed?",
+   "match": "number",
+   "accept": [
+    2
+   ],
+   "tol": 0,
+   "explain": "A majority of 5 is 3, so 2 nodes can be down. Going from 5 to 6 nodes does not help: the majority becomes 4 and still only 2 can fail, which is why clusters use odd sizes."
+  },
+  {
+   "id": "sd-rep-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What is the main trade-off between synchronous and asynchronous replication to a follower?",
+   "options": [
+    "Synchronous: no acknowledged write is lost if the leader dies, but every write waits for the follower and stalls if it is slow. Asynchronous: fast writes, but recent writes can be lost on failover",
+    "Synchronous replication is faster because writes are batched",
+    "Asynchronous replication cannot lose data",
+    "They differ only in network bandwidth"
+   ],
+   "answer": 0,
+   "explain": "The choice is durability against latency and availability. Many systems use semi-synchronous replication: one follower synchronous, the rest asynchronous."
+  },
+  {
+   "id": "sd-rep-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Two doctors are on call. Each, in a separate transaction, checks \"at least 2 doctors on call\" and\nthen takes themselves off call. Under snapshot isolation (PostgreSQL's REPEATABLE READ) both commit,\nleaving nobody on call. What is this anomaly called, and what prevents it?",
+   "options": [
+    "Write skew; SERIALIZABLE isolation or locking the rows read (SELECT ... FOR UPDATE)",
+    "Dirty read; READ COMMITTED",
+    "Lost update; an index on the doctors table",
+    "Phantom read; a larger connection pool"
+   ],
+   "answer": 0,
+   "explain": "Each transaction reads the same snapshot and writes a different row, so no write-write conflict is detected. The invariant spans rows. Serializable isolation detects the dangerous read-write pattern; explicit locks on the rows read also work."
+  },
+  {
+   "id": "sd-rep-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "PACELC extends CAP. What does it add?",
+   "options": [
+    "Even with no partition, a replicated system trades latency against consistency",
+    "During a partition, a system can have both consistency and availability",
+    "Partitions can be avoided with enough bandwidth",
+    "Consistency costs nothing when the network is healthy"
+   ],
+   "answer": 0,
+   "explain": "CAP only speaks about behaviour during a partition. PACELC adds the everyday case: else (E), choose low latency (L) or consistency (C), because waiting for replicas costs time on every request."
+  },
+  {
+   "id": "sd-rep-07",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "Replicas resolve conflicting writes by last-write-wins using each node's wall clock. Node A's\nclock is 2 seconds ahead. What can go wrong?",
+   "options": [
+    "A later write from another node can be silently discarded because A's earlier write carries a larger timestamp",
+    "Nothing, as long as clocks are synchronised by NTP",
+    "Writes from A are always rejected",
+    "Reads become slower but stay correct"
+   ],
+   "answer": 0,
+   "explain": "Last-write-wins keeps the write with the largest timestamp, not the one that really happened last. Clock skew therefore loses acknowledged writes without any error. Version vectors detect concurrency; CRDTs or application merges resolve it."
+  },
+  {
+   "id": "sd-rep-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A user refreshes a comment thread twice. The first refresh hits an up-to-date replica and shows a\nnew comment; the second hits a lagging replica and the comment disappears. Which guarantee fixes\nthis, and how is it usually provided?",
+   "options": [
+    "Monotonic reads, by routing each user's reads to the same replica",
+    "Linearizability, by adding more replicas",
+    "Read-your-writes, by caching the user's own writes",
+    "Durability, by syncing to disk"
+   ],
+   "answer": 0,
+   "explain": "Monotonic reads means you never see time go backwards. Sticky routing (for example by hashing the user ID to a replica) is the cheap way; it falls back when that replica fails."
+  },
+  {
+   "id": "sd-rep-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "During a 60-second spike, the leader takes 20,000 writes per second and a follower can apply\n15,000 per second. After the spike the write rate drops to 10,000 per second. How many seconds\nafter the spike does the follower catch up?",
+   "match": "number",
+   "accept": [
+    60.0
+   ],
+   "tol": 0,
+   "explain": "Backlog after the spike: (20,000 - 15,000) × 60 = 300,000 writes. Afterwards the follower gains 15,000 - 10,000 = 5,000 per second, so 300,000 / 5,000 = 60 s. Replication lag is a queue."
+  },
+  {
+   "id": "sd-rep-10",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What do read replicas scale, and what do they not?",
+   "options": [
+    "They scale reads; every write still goes through the leader",
+    "They scale writes, because each replica accepts writes",
+    "They scale both reads and writes equally",
+    "They scale storage, because data is split across them"
+   ],
+   "answer": 0,
+   "explain": "Each replica holds a full copy and applies every write, so writes are not spread out. Scaling writes needs partitioning (sharding) or multi-leader designs."
+  },
+  {
+   "id": "sd-rep-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "After a failover, the old leader comes back believing it is still leader and accepts writes\n(split brain). What is the standard defence?",
+   "options": [
+    "Epoch numbers or fencing tokens: storage rejects writes carrying an older epoch",
+    "Restarting the old leader faster",
+    "Longer heartbeat timeouts",
+    "Asynchronous replication"
+   ],
+   "answer": 0,
+   "explain": "A monotonically increasing term or epoch is issued with each new leadership. Followers and storage reject anything from an older term, so a zombie leader cannot corrupt data even if it thinks it leads."
+  },
+  {
+   "id": "sd-rep-12",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "Two replicas each have 99.9% availability and fail independently. A request succeeds if at least\none replica is up. What is the availability in percent?",
+   "match": "number",
+   "accept": [
+    99.9999
+   ],
+   "tol": 5e-05,
+   "explain": "Both down at once: 0.001 × 0.001 = 10^-6, so availability is 1 - 10^-6 = 99.9999%. In practice failures are correlated (same zone, same bug), so the real gain is smaller."
+  },
+  {
+   "id": "sd-rep-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Version vectors are dicts from node name to counter; a missing node counts as 0. Write\n`compare(a, b)` returning `\"equal\"`, `\"before\"` (a happened before b), `\"after\"` or `\"concurrent\"`.\n\nExample: `compare({\"x\": 1}, {\"x\": 2, \"y\": 1})` is `\"before\"`.",
+   "starter": "def compare(a, b):\n    pass\n",
+   "solution": "def compare(a, b):\n    keys = set(a) | set(b)\n    le = all(a.get(k, 0) <= b.get(k, 0) for k in keys)\n    ge = all(a.get(k, 0) >= b.get(k, 0) for k in keys)\n    if le and ge:\n        return 'equal'\n    if le:\n        return 'before'\n    if ge:\n        return 'after'\n    return 'concurrent'\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "compare({'x': 1}, {'x': 2, 'y': 1})",
+     "expected": "before"
+    },
+    {
+     "expr": "compare({'x': 2, 'y': 1}, {'x': 1})",
+     "expected": "after"
+    },
+    {
+     "expr": "compare({'x': 1}, {'y': 1})",
+     "expected": "concurrent"
+    },
+    {
+     "expr": "compare({}, {})",
+     "expected": "equal"
+    },
+    {
+     "expr": "compare({'x': 0}, {})",
+     "expected": "equal"
+    },
+    {
+     "expr": "compare({'x': 2, 'y': 0}, {'x': 1, 'y': 3})",
+     "expected": "concurrent"
+    },
+    {
+     "expr": "compare({'a': 3, 'b': 3}, {'a': 3, 'b': 3})",
+     "expected": "equal"
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "a is before b when every counter in a is at most the one in b and they are not equal. If each has some counter larger than the other, neither saw the other's write: the writes are concurrent and must be merged, which is exactly what last-write-wins hides."
+  },
+  {
+   "id": "sd-rep-14",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "With N replicas, quorum writes of W and reads of R where R + W > N are said to give \"up-to-date\nreads\". Explain why, and name situations where a read can still return stale data.",
+   "model_answer": "Any set of W replicas and any set of R replicas must share at least one replica when R + W > N, so every read contacts at least one node that has the latest acknowledged write, and picks the newest version by version number. Exceptions: sloppy quorums with hinted handoff, where the W writes may land on nodes outside the key's usual N, so the sets need not overlap; a write that failed on some nodes but succeeded on others is not rolled back, so later reads may or may not see it; concurrent writes with last-write-wins and clock skew can drop one; a node that held the new value can fail and be restored from an older replica, dropping the count below W; and a read concurrent with a write may see either value. So quorums give probable freshness, not linearizability, unless more is added (read repair and synchronous rules, or consensus).",
+   "rubric": [
+    "Overlap argument: R + W > N forces every read set to intersect every write set",
+    "The reader picks the newest version among replies",
+    "Sloppy quorum / hinted handoff breaks the overlap",
+    "Partial write failures, concurrent writes or LWW clock skew, or restoring a node from stale data",
+    "Conclusion: quorums are not the same as linearizability"
+   ],
+   "explain": "Quorum maths gives a strong-sounding guarantee with many edge cases. Naming them is what separates a memorised formula from understanding."
+  },
+  {
+   "id": "sd-rep-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Choose a consistency model for three pieces of data in an online shop: the like counter on a\nproduct, the shopping cart, and the account balance used for store credit. Justify each choice\nwith what goes wrong under the weaker option and what the stronger one costs.",
+   "model_answer": "Like counter: eventual consistency, approximate is fine. A count that is a few seconds stale or off by a few hurts nobody; strong consistency would put coordination on a hot, high-volume write path. Use per-shard counters or a CRDT counter merged later. Cart: high availability with merges. Losing an added item annoys customers more than a removed item reappearing, so accept writes everywhere and merge concurrent versions (union of adds, with tombstones for removes), Dynamo style; read-your-writes per session so a user sees their own change. Store-credit balance: strong consistency, serialisable transactions on a single leader, or a ledger of entries with an atomic check, because a stale read can let two purchases spend the same credit (double spend). Its cost is higher latency and reduced availability during partitions, acceptable for a low-volume, high-value operation.",
+   "rubric": [
+    "Like counter: eventual/approximate, with the reason (harmless staleness, hot write path)",
+    "Cart: available and mergeable, with read-your-writes; says what merge does with concurrent edits",
+    "Balance: strong consistency / serialisable / single leader, because of double spending",
+    "States the cost of the strong choice (latency, availability under partition)",
+    "Ties each choice to the business cost of an anomaly"
+   ],
+   "explain": "Consistency is chosen per piece of data, by the cost of an anomaly, not once for the whole system."
+  },
+  {
+   "id": "sd-rep-16",
+   "type": "explain",
+   "difficulty": 2,
+   "prompt": "In a single-leader setup with asynchronous followers, how would you give users read-your-writes\nwithout sending every read to the leader?",
+   "model_answer": "Track what the user wrote and when. Options: read anything the user may have modified from the leader (for example their own profile), and other data from followers; for a short window after a user's write (say the maximum observed replication lag) route that user's reads to the leader; or record the log position (LSN) of the user's last write in their session, and read from a follower only if it has applied at least that position, otherwise wait briefly or go to the leader. Across devices, the position must be stored server-side, not in one device's cookie. Monitor replication lag, because all of this assumes lag is usually small.",
+   "rubric": [
+    "Route reads of the user's own data to the leader",
+    "Time window after a write: that user reads from the leader",
+    "Store the last write's log position and read only from followers that have reached it",
+    "Cross-device: keep the position server-side",
+    "Monitors replication lag"
+   ],
+   "explain": "The common thread is knowing which writes a user has seen and only reading from places that have them."
+  }
+ ]
+}

@@ -1,0 +1,343 @@
+{
+  "track": "python",
+  "phase": "Phase 2 · Functions and objects in depth",
+  "order": 5,
+  "title": "Closures and decorators",
+  "est_hours": 4,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-dec-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nfs = [lambda: i for i in range(3)]\nprint([f() for f in fs])\n```",
+      "options": [
+        "`[2, 2, 2]`",
+        "`[0, 1, 2]`",
+        "`[0, 0, 0]`",
+        "`[3, 3, 3]`"
+      ],
+      "answer": 0,
+      "explain": "Closures capture variables, not values. Every lambda looks up `i` when it is called, after the loop has finished with `i == 2`."
+    },
+    {
+      "id": "py-dec-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfs = [lambda i=i: i for i in range(3)]\nprint([f() for f in fs])\n```",
+      "match": "regex",
+      "accept": [
+        "^\\[0, ?1, ?2\\]$"
+      ],
+      "explain": "A default value is evaluated once, when the `lambda` is created, so each function keeps the `i` of its own iteration."
+    },
+    {
+      "id": "py-dec-03",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\ndef counter():\n    n = 0\n    def inc():\n        nonlocal n\n        n += 1\n        return n\n    return inc\n\na = counter()\nb = counter()\na()\na()\nprint(a(), b())\n```",
+      "options": [
+        "`3 1`",
+        "`1 1`",
+        "`3 4`",
+        "`3 3`"
+      ],
+      "answer": 0,
+      "explain": "Each call to `counter` creates a new `n` cell. `a` and `b` close over different cells."
+    },
+    {
+      "id": "py-dec-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef outer():\n    n = 0\n    def inner():\n        n += 1\n        return n\n    return inner\n\ntry:\n    print(outer()())\nexcept Exception as e:\n    print(type(e).__name__)\n```",
+      "options": [
+        "`UnboundLocalError`",
+        "`1`",
+        "`NameError`",
+        "`0`"
+      ],
+      "answer": 0,
+      "explain": "`n += 1` assigns to `n`, so `n` is local to `inner` and is read before it has a value. `nonlocal n` makes it refer to the enclosing variable."
+    },
+    {
+      "id": "py-dec-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef a(f):\n    def w():\n        return \"a(\" + f() + \")\"\n    return w\n\ndef b(f):\n    def w():\n        return \"b(\" + f() + \")\"\n    return w\n\n@a\n@b\ndef g():\n    return \"g\"\n\nprint(g())\n```",
+      "options": [
+        "`a(b(g))`",
+        "`b(a(g))`",
+        "`a(g)`",
+        "`b(g)`"
+      ],
+      "answer": 0,
+      "explain": "Stacked decorators apply bottom up: `g = a(b(g))`. At call time the outer wrapper runs first."
+    },
+    {
+      "id": "py-dec-06",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef deco(f):\n    print(\"decorating\", f.__name__, end=\" \")\n    return f\n\n@deco\ndef h():\n    print(\"running\", end=\" \")\n\nprint(\"start\", end=\" \")\nh()\n```",
+      "options": [
+        "`decorating h start running`",
+        "`start decorating h running`",
+        "`start running`",
+        "`decorating h running start`"
+      ],
+      "answer": 0,
+      "explain": "A decorator runs when the `def` statement runs, usually at import time, not when the function is called."
+    },
+    {
+      "id": "py-dec-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport functools\n\ndef plain(f):\n    def wrapper(*a, **k):\n        return f(*a, **k)\n    return wrapper\n\ndef kept(f):\n    @functools.wraps(f)\n    def wrapper(*a, **k):\n        return f(*a, **k)\n    return wrapper\n\n@plain\ndef one(): pass\n\n@kept\ndef two(): pass\n\nprint(one.__name__, two.__name__, two.__wrapped__.__name__)\n```",
+      "options": [
+        "`wrapper two two`",
+        "`one two two`",
+        "`wrapper wrapper two`",
+        "`one two wrapper`"
+      ],
+      "answer": 0,
+      "explain": "`functools.wraps` copies `__name__`, `__doc__`, `__qualname__` and more onto the wrapper and sets `__wrapped__` to the original."
+    },
+    {
+      "id": "py-dec-08",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\ndef retry(times):\n    def decorator(f):\n        def wrapper(*a):\n            return f(*a)\n        return wrapper\n    return decorator\n\n@retry\ndef ping():\n    return \"pong\"\n\ntry:\n    print(ping())\nexcept TypeError:\n    print(\"TypeError\")\n```",
+      "options": [
+        "`TypeError`",
+        "`pong`",
+        "It prints a function object",
+        "`None`"
+      ],
+      "answer": 0,
+      "explain": "Without parentheses, `ping` is passed as `times` and the name `ping` is bound to `decorator`. Calling it with no arguments fails because `decorator` needs `f`."
+    },
+    {
+      "id": "py-dec-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Given `def f(a, /, b, *, c): ...`, which call is valid?",
+      "options": [
+        "`f(1, b=2, c=3)`",
+        "`f(a=1, b=2, c=3)`",
+        "`f(1, 2, 3)`",
+        "`f(1, 2)`"
+      ],
+      "answer": 0,
+      "explain": "Parameters before `/` are positional-only, so `a=1` is rejected. Parameters after `*` are keyword-only, so `c` must be named. `b` can be passed either way."
+    },
+    {
+      "id": "py-dec-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\ndef make(x):\n    def g():\n        return x\n    x += 1\n    return g\n\nprint(make(10)())\n```",
+      "match": "exact",
+      "accept": [
+        "11"
+      ],
+      "explain": "The closure holds a cell for `x`, not a snapshot. The cell is updated to 11 before `make` returns, so `g` sees 11."
+    },
+    {
+      "id": "py-dec-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does a class decorator receive and what must it return?",
+      "options": [
+        "The class object; whatever it returns is bound to the class name",
+        "An instance of the class; it must return the same instance",
+        "The class body as a dict; it must return a new class",
+        "The class name as a string; it must return `None`"
+      ],
+      "answer": 0,
+      "explain": "`@deco class C: ...` means `C = deco(C)`. `dataclass` is the best-known example: it adds methods to the class and returns it."
+    },
+    {
+      "id": "py-dec-12",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a decorator `count_calls(f)` that counts calls in an attribute `calls` on the returned function (starting at 0), passes every argument through, and keeps the wrapped function's `__name__` and `__doc__`.",
+      "starter": "def count_calls(f):\n    return f\n",
+      "solution": "import functools\n\ndef count_calls(f):\n    @functools.wraps(f)\n    def wrapper(*args, **kwargs):\n        wrapper.calls += 1\n        return f(*args, **kwargs)\n    wrapper.calls = 0\n    return wrapper\n",
+      "setup": "def _mk():\n    @count_calls\n    def add(a, b=0):\n        \"adds\"\n        return a + b\n    return add\n",
+      "tests": [
+        {
+          "expr": "(lambda f: [f(1), f(2, b=3), f.calls])(_mk())",
+          "expected": [
+            1,
+            5,
+            2
+          ]
+        },
+        {
+          "expr": "_mk().calls",
+          "expected": 0
+        },
+        {
+          "expr": "_mk().__name__",
+          "expected": "add"
+        },
+        {
+          "expr": "_mk().__doc__",
+          "expected": "adds"
+        },
+        {
+          "expr": "(lambda f, g: (f(1), f(1), g(1), [f.calls, g.calls])[3])(_mk(), _mk())",
+          "expected": [
+            2,
+            1
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A function is an object, so it can carry attributes. Each decoration creates a new wrapper, so each decorated function has its own counter."
+    },
+    {
+      "id": "py-dec-13",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write a decorator factory `retry(times, exc=Exception)`. The decorated function is called up to `times` times while it raises an instance of `exc`; the first successful result is returned. After the last failure the last exception is re-raised. Exceptions that are not `exc` propagate at once. Keep the wrapped name.",
+      "starter": "def retry(times, exc=Exception):\n    def decorator(f):\n        return f\n    return decorator\n",
+      "solution": "import functools\n\ndef retry(times, exc=Exception):\n    def decorator(f):\n        @functools.wraps(f)\n        def wrapper(*args, **kwargs):\n            for attempt in range(times):\n                try:\n                    return f(*args, **kwargs)\n                except exc:\n                    if attempt == times - 1:\n                        raise\n        return wrapper\n    return decorator\n",
+      "setup": "def _try(n_fail):\n    state = {\"n\": 0}\n    @retry(3)\n    def f():\n        state[\"n\"] += 1\n        if state[\"n\"] <= n_fail:\n            raise ValueError(state[\"n\"])\n        return state[\"n\"]\n    try:\n        return [\"ok\", f(), state[\"n\"]]\n    except ValueError as e:\n        return [\"raised\", e.args[0], state[\"n\"]]\n\ndef _only():\n    calls = []\n    @retry(5, exc=KeyError)\n    def g():\n        calls.append(1)\n        raise ValueError(\"other\")\n    try:\n        g()\n    except ValueError:\n        return len(calls)\n",
+      "tests": [
+        {
+          "expr": "_try(0)",
+          "expected": [
+            "ok",
+            1,
+            1
+          ]
+        },
+        {
+          "expr": "_try(2)",
+          "expected": [
+            "ok",
+            3,
+            3
+          ]
+        },
+        {
+          "expr": "_try(3)",
+          "expected": [
+            "raised",
+            3,
+            3
+          ]
+        },
+        {
+          "expr": "_only()",
+          "expected": 1
+        },
+        {
+          "expr": "retry(2)(len).__name__",
+          "expected": "len"
+        },
+        {
+          "expr": "retry(2)(len)([1, 2])",
+          "expected": 2
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Three layers: the factory takes the settings, the decorator takes the function, the wrapper takes the call's arguments. A bare `raise` inside `except` re-raises the current exception with its traceback."
+    },
+    {
+      "id": "py-dec-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Find and fix the bug. `make_multipliers(n)` should return `n` functions where function `i` multiplies its argument by `i`.",
+      "starter": "def make_multipliers(n):\n    return [lambda x: i * x for i in range(n)]\n",
+      "solution": "def make_multipliers(n):\n    return [lambda x, i=i: i * x for i in range(n)]\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "[f(10) for f in make_multipliers(3)]",
+          "expected": [
+            0,
+            10,
+            20
+          ]
+        },
+        {
+          "expr": "make_multipliers(0)",
+          "expected": []
+        },
+        {
+          "expr": "[f(2) for f in make_multipliers(4)]",
+          "expected": [
+            0,
+            2,
+            4,
+            6
+          ]
+        },
+        {
+          "expr": "make_multipliers(5)[1](7)",
+          "expected": 7
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "All the lambdas shared one `i` and saw its final value. Binding it as a default argument (or with `functools.partial`, or a factory function) freezes the value per function."
+    },
+    {
+      "id": "py-dec-15",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write a decorator `once(f)`: the first call runs `f` with its arguments and stores the result; every later call returns that stored result without running `f` again, whatever the arguments.",
+      "starter": "def once(f):\n    return f\n",
+      "solution": "import functools\n\ndef once(f):\n    done = False\n    result = None\n    @functools.wraps(f)\n    def wrapper(*args, **kwargs):\n        nonlocal done, result\n        if not done:\n            result = f(*args, **kwargs)\n            done = True\n        return result\n    return wrapper\n",
+      "setup": "def _o():\n    calls = []\n    @once\n    def add(a, b):\n        calls.append(1)\n        return a + b\n    return [add(1, 2), add(5, 5), len(calls)]\n\ndef _n():\n    calls = []\n    @once\n    def nothing():\n        calls.append(1)\n    return [nothing(), nothing(), len(calls)]\n",
+      "tests": [
+        {
+          "expr": "_o()",
+          "expected": [
+            3,
+            3,
+            1
+          ]
+        },
+        {
+          "expr": "_n()",
+          "expected": [
+            null,
+            null,
+            1
+          ]
+        },
+        {
+          "expr": "once(len).__name__",
+          "expected": "len"
+        },
+        {
+          "expr": "(lambda g: [g([1]), g([1, 2, 3])])(once(len))",
+          "expected": [
+            1,
+            1
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`nonlocal` lets the wrapper rebind the variables of the enclosing call. A separate `done` flag is needed because the stored result may legitimately be `None`."
+    },
+    {
+      "id": "py-dec-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain what a closure is in Python, how the inner function keeps access to outer variables after the outer function has returned, and why closures created in a loop often surprise people.",
+      "model_answer": "A closure is a function that refers to variables of an enclosing function's scope. When the outer function runs, those shared variables are stored in cell objects; the inner function keeps references to the cells (visible in `__closure__`), so the variables stay alive after the outer call returns. Reading goes through the cell; assigning needs `nonlocal`, otherwise the name becomes local. Because the cell holds a variable and not a snapshot, every function created in a loop over the same variable sees its final value when it is finally called (late binding). Fix it by binding the value at creation time, with a default argument, `functools.partial` or a factory function.",
+      "rubric": [
+        "A closure is a function that uses variables from an enclosing function's scope",
+        "The variables live in cell objects that the inner function references (`__closure__`)",
+        "Assigning to such a variable from inside needs `nonlocal`",
+        "Closures capture variables, not values, so lookup happens at call time (late binding)",
+        "Loop fix: default argument, `partial` or a factory function"
+      ],
+      "explain": "Late binding is the most common closure bug in interviews and in real code."
+    }
+  ]
+}

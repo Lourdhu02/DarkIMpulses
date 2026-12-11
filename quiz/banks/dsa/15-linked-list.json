@@ -1,0 +1,430 @@
+{
+ "track": "dsa",
+ "phase": "Phase 2 · Core patterns",
+ "order": 15,
+ "title": "Linked list",
+ "est_hours": 7,
+ "plan_ref": "dsa/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "dsa-ll-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "You hold a reference to a node in the middle of a singly linked list. What does it cost to insert a new node right after it?",
+   "options": [
+    "O(1): two pointer assignments",
+    "O(n): later nodes must be shifted",
+    "O(log n)",
+    "O(n): you must walk from the head first"
+   ],
+   "answer": 0,
+   "explain": "Set `new.next = node.next`, then `node.next = new`. Nothing is shifted, unlike an array insert."
+  },
+  {
+   "id": "dsa-ll-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "You have only the `head` of a singly linked list with `n` nodes (no tail pointer). What is the time to reach the last node? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "There is no random access: you follow `next` n - 1 times."
+  },
+  {
+   "id": "dsa-ll-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "This is meant to reverse a list and return the new head.\n\n```python\ndef reverse(head):\n    prev = None\n    cur = head\n    while cur:\n        cur.next = prev\n        prev = cur\n        cur = cur.next\n    return prev\n```\n\nWhat does it return for the list 1 -> 2 -> 3?",
+   "options": [
+    "A one-node list holding 1",
+    "3 -> 2 -> 1",
+    "`None`",
+    "It never returns"
+   ],
+   "answer": 0,
+   "explain": "`cur.next` is overwritten before it is used to advance. After the first pass `cur.next` is `None`, so `cur` becomes `None` and the loop stops with `prev` pointing at node 1, now cut off from the rest. Save `nxt = cur.next` first."
+  },
+  {
+   "id": "dsa-ll-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Many linked-list solutions start with `dummy = ListNode(0, head)` and return `dummy.next`. What problem does the dummy node solve?",
+   "options": [
+    "Removing or inserting at the head no longer needs a special case, because every real node has a predecessor",
+    "It makes the list doubly linked",
+    "It lets you reach the tail in O(1)",
+    "It prevents cycles from forming"
+   ],
+   "answer": 0,
+   "explain": "Deleting a node means changing its predecessor's `next`. The head has no predecessor, so without a dummy the head needs separate code. With a dummy, the same code handles every position."
+  },
+  {
+   "id": "dsa-ll-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\nslow = fast = head\nwhile fast and fast.next:\n    slow = slow.next\n    fast = fast.next.next\n```\n\nThe list has 6 nodes. Counting from 1, which node does `slow` point at when the loop ends?",
+   "options": [
+    "The 4th",
+    "The 3rd",
+    "The 6th",
+    "The 2nd"
+   ],
+   "answer": 0,
+   "explain": "`fast` visits nodes 1, 3, 5 and then runs off the end (three steps). `slow` moves three times: 1 -> 2 -> 3 -> 4. For an even length this loop gives the second of the two middle nodes."
+  },
+  {
+   "id": "dsa-ll-06",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "You must decide whether a singly linked list loops back on itself, using O(1) extra memory and without modifying the nodes. Which technique fits?",
+   "options": [
+    "Two pointers moving at different speeds; they meet only if there is a loop",
+    "Store every visited node in a set and look for a repeat",
+    "Count the nodes and compare with the expected length",
+    "Reverse the list and check whether the head changed"
+   ],
+   "answer": 0,
+   "explain": "A set works but uses O(n) memory. The fast/slow pointer method needs two references only: if the list ends, `fast` reaches `None`; if it loops, `fast` catches `slow` inside the loop."
+  },
+  {
+   "id": "dsa-ll-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "```python\ndef remove_value(head, x):\n    cur = head\n    while cur and cur.next:\n        if cur.next.val == x:\n            cur.next = cur.next.next\n        else:\n            cur = cur.next\n    return head\n```\n\nFor which call is the result wrong?",
+   "options": [
+    "list 1 -> 2 -> 3, `x = 1`",
+    "list 2 -> 1 -> 1, `x = 1`",
+    "list 2 -> 3 -> 1, `x = 1`",
+    "list 2 -> 3, `x = 1`"
+   ],
+   "answer": 0,
+   "explain": "The loop only ever inspects `cur.next`, so the head node itself is never checked. A head that equals `x` survives. A dummy node in front of the head fixes it."
+  },
+  {
+   "id": "dsa-ll-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A list of `n` nodes is reversed with a recursive function that calls itself once per node. How much extra space does it use? Answer in Big-O.",
+   "match": "regex",
+   "accept": [
+    "O\\(\\s*n\\s*\\)"
+   ],
+   "explain": "Each call waits for the next one, so there are n stack frames alive at the deepest point. The iterative version uses O(1)."
+  },
+  {
+   "id": "dsa-ll-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "`k` sorted linked lists hold `N` nodes in total. They are merged by keeping the current head of each list in a min-heap and repeatedly taking the smallest. What is the running time?",
+   "options": [
+    "O(N log k)",
+    "O(N k)",
+    "O(N log N)",
+    "O(N + k)"
+   ],
+   "answer": 0,
+   "explain": "The heap never holds more than k entries, so each of the N pops and pushes costs O(log k). Scanning all k heads for each output node would be O(N k)."
+  },
+  {
+   "id": "dsa-ll-10",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Nodes are `ListNode` objects with `val` and `next` (already defined; an empty list is `None`).\n\nWrite `remove_value(head, x)` that unlinks every node whose `val` equals `x` and returns\nthe head of the remaining list (`None` if nothing is left).",
+   "starter": "def remove_value(head, x):\n    pass\n",
+   "solution": "def remove_value(head, x):\n    dummy = ListNode(0, head)\n    cur = dummy\n    while cur.next:\n        if cur.next.val == x:\n            cur.next = cur.next.next\n        else:\n            cur = cur.next\n    return dummy.next\n",
+   "setup": "class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\ndef from_list(items):\n    head = None\n    for v in reversed(items):\n        head = ListNode(v, head)\n    return head\n\n\ndef to_list(head):\n    out = []\n    while head:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\ndef with_loop(items, pos):\n    nodes = [ListNode(v) for v in items]\n    for a, b in zip(nodes, nodes[1:]):\n        a.next = b\n    nodes[-1].next = nodes[pos]\n    return nodes[0]\n",
+   "tests": [
+    {
+     "expr": "to_list(remove_value(from_list([1, 2, 1, 3]), 1))",
+     "expected": [
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "to_list(remove_value(from_list([]), 1))",
+     "expected": []
+    },
+    {
+     "expr": "to_list(remove_value(from_list([1, 1, 1]), 1))",
+     "expected": []
+    },
+    {
+     "expr": "to_list(remove_value(from_list([5]), 4))",
+     "expected": [
+      5
+     ]
+    },
+    {
+     "expr": "to_list(remove_value(from_list([2, 3, 3]), 3))",
+     "expected": [
+      2
+     ]
+    },
+    {
+     "expr": "to_list(remove_value(from_list([0, -1, 0]), 0))",
+     "expected": [
+      -1
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "A dummy node before the head gives every node a predecessor. Stay on the predecessor after a removal, because the new `next` may also need removing."
+  },
+  {
+   "id": "dsa-ll-11",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Nodes are `ListNode` objects with `val` and `next` (already defined; an empty list is `None`).\n\nWrite `middle_value(head)` returning the `val` of the middle node. With an even number of\nnodes return the second of the two middle nodes. Return `None` for an empty list.\nWalk the list only once.",
+   "starter": "def middle_value(head):\n    pass\n",
+   "solution": "def middle_value(head):\n    if head is None:\n        return None\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n    return slow.val\n",
+   "setup": "class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\ndef from_list(items):\n    head = None\n    for v in reversed(items):\n        head = ListNode(v, head)\n    return head\n\n\ndef to_list(head):\n    out = []\n    while head:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\ndef with_loop(items, pos):\n    nodes = [ListNode(v) for v in items]\n    for a, b in zip(nodes, nodes[1:]):\n        a.next = b\n    nodes[-1].next = nodes[pos]\n    return nodes[0]\n",
+   "tests": [
+    {
+     "expr": "middle_value(from_list([1, 2, 3]))",
+     "expected": 2
+    },
+    {
+     "expr": "middle_value(from_list([1, 2, 3, 4]))",
+     "expected": 3
+    },
+    {
+     "expr": "middle_value(from_list([7]))",
+     "expected": 7
+    },
+    {
+     "expr": "middle_value(from_list([]))",
+     "expected": null
+    },
+    {
+     "expr": "middle_value(from_list([1, 2]))",
+     "expected": 2
+    },
+    {
+     "expr": "middle_value(from_list([5, 5, 9, 5, 5]))",
+     "expected": 9
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "`fast` moves two nodes for every one that `slow` moves, so when `fast` runs off the end `slow` is halfway."
+  },
+  {
+   "id": "dsa-ll-12",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Nodes are `ListNode` objects with `val` and `next` (already defined; an empty list is `None`).\n\nWrite `rotate_right(head, k)`: move the last node to the front, `k` times, and return the\nnew head. `k` can be far larger than the length of the list (up to 10**18), so do not\nrotate one step at a time.",
+   "starter": "def rotate_right(head, k):\n    pass\n",
+   "solution": "def rotate_right(head, k):\n    if head is None or head.next is None:\n        return head\n    n, tail = 1, head\n    while tail.next:\n        tail = tail.next\n        n += 1\n    k %= n\n    if k == 0:\n        return head\n    cut = head\n    for _ in range(n - k - 1):\n        cut = cut.next\n    new_head = cut.next\n    cut.next = None\n    tail.next = head\n    return new_head\n",
+   "setup": "class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\ndef from_list(items):\n    head = None\n    for v in reversed(items):\n        head = ListNode(v, head)\n    return head\n\n\ndef to_list(head):\n    out = []\n    while head:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\ndef with_loop(items, pos):\n    nodes = [ListNode(v) for v in items]\n    for a, b in zip(nodes, nodes[1:]):\n        a.next = b\n    nodes[-1].next = nodes[pos]\n    return nodes[0]\n",
+   "tests": [
+    {
+     "expr": "to_list(rotate_right(from_list([1, 2, 3, 4, 5]), 2))",
+     "expected": [
+      4,
+      5,
+      1,
+      2,
+      3
+     ]
+    },
+    {
+     "expr": "to_list(rotate_right(from_list([]), 3))",
+     "expected": []
+    },
+    {
+     "expr": "to_list(rotate_right(from_list([1]), 99))",
+     "expected": [
+      1
+     ]
+    },
+    {
+     "expr": "to_list(rotate_right(from_list([1, 2]), 2))",
+     "expected": [
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "to_list(rotate_right(from_list([1, 2, 3]), 4))",
+     "expected": [
+      3,
+      1,
+      2
+     ]
+    },
+    {
+     "expr": "to_list(rotate_right(from_list([1, 2, 3]), 10**18 + 1))",
+     "expected": [
+      2,
+      3,
+      1
+     ]
+    }
+   ],
+   "time_limit_s": 3,
+   "explain": "Rotating by the length changes nothing, so only `k % n` matters. Find the tail and the length, cut the list `k` nodes before the end, and join the old tail to the old head."
+  },
+  {
+   "id": "dsa-ll-13",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Nodes are `ListNode` objects with `val` and `next` (already defined; an empty list is `None`).\n\nThe last node of a list may point back to an earlier node (or to itself), forming a loop.\nWrite `loop_length(head)` returning the number of nodes inside the loop, or `0` if the\nlist ends normally. Values may repeat, so compare nodes, not values. Use O(1) extra space.",
+   "starter": "def loop_length(head):\n    pass\n",
+   "solution": "def loop_length(head):\n    slow = fast = head\n    while fast and fast.next:\n        slow = slow.next\n        fast = fast.next.next\n        if slow is fast:\n            count = 1\n            cur = slow.next\n            while cur is not slow:\n                cur = cur.next\n                count += 1\n            return count\n    return 0\n",
+   "setup": "class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\ndef from_list(items):\n    head = None\n    for v in reversed(items):\n        head = ListNode(v, head)\n    return head\n\n\ndef to_list(head):\n    out = []\n    while head:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\ndef with_loop(items, pos):\n    nodes = [ListNode(v) for v in items]\n    for a, b in zip(nodes, nodes[1:]):\n        a.next = b\n    nodes[-1].next = nodes[pos]\n    return nodes[0]\n",
+   "tests": [
+    {
+     "expr": "loop_length(with_loop([1, 2, 3, 4], 1))",
+     "expected": 3
+    },
+    {
+     "expr": "loop_length(from_list([1, 2, 3]))",
+     "expected": 0
+    },
+    {
+     "expr": "loop_length(None)",
+     "expected": 0
+    },
+    {
+     "expr": "loop_length(with_loop([1], 0))",
+     "expected": 1
+    },
+    {
+     "expr": "loop_length(with_loop([1, 2], 0))",
+     "expected": 2
+    },
+    {
+     "expr": "loop_length(with_loop([5, 5, 5, 5, 5], 4))",
+     "expected": 1
+    },
+    {
+     "expr": "loop_length(with_loop(list(range(50000)), 12345))",
+     "expected": 37655
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Fast and slow pointers meet only inside a loop. From the meeting node, walk until you return to it and count the steps: that is the loop length."
+  },
+  {
+   "id": "dsa-ll-14",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Nodes are `ListNode` objects with `val` and `next` (already defined; an empty list is `None`).\n\nWrite `split_around(head, x)` that reorders the list so every node with `val < x` comes\nbefore every node with `val >= x`. Inside each of the two groups the original order must\nbe kept. Relink the existing nodes and return the new head.",
+   "starter": "def split_around(head, x):\n    pass\n",
+   "solution": "def split_around(head, x):\n    small = small_tail = ListNode()\n    large = large_tail = ListNode()\n    cur = head\n    while cur:\n        if cur.val < x:\n            small_tail.next = cur\n            small_tail = cur\n        else:\n            large_tail.next = cur\n            large_tail = cur\n        cur = cur.next\n    large_tail.next = None\n    small_tail.next = large.next\n    return small.next\n",
+   "setup": "class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\ndef from_list(items):\n    head = None\n    for v in reversed(items):\n        head = ListNode(v, head)\n    return head\n\n\ndef to_list(head):\n    out = []\n    while head:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\ndef with_loop(items, pos):\n    nodes = [ListNode(v) for v in items]\n    for a, b in zip(nodes, nodes[1:]):\n        a.next = b\n    nodes[-1].next = nodes[pos]\n    return nodes[0]\n",
+   "tests": [
+    {
+     "expr": "to_list(split_around(from_list([3, 1, 4, 1, 5]), 3))",
+     "expected": [
+      1,
+      1,
+      3,
+      4,
+      5
+     ]
+    },
+    {
+     "expr": "to_list(split_around(from_list([]), 3))",
+     "expected": []
+    },
+    {
+     "expr": "to_list(split_around(from_list([1]), 0))",
+     "expected": [
+      1
+     ]
+    },
+    {
+     "expr": "to_list(split_around(from_list([2, 2]), 2))",
+     "expected": [
+      2,
+      2
+     ]
+    },
+    {
+     "expr": "to_list(split_around(from_list([5, 4, 3]), 4))",
+     "expected": [
+      3,
+      5,
+      4
+     ]
+    },
+    {
+     "expr": "to_list(split_around(from_list([-1, 3, -2]), 0))",
+     "expected": [
+      -1,
+      -2,
+      3
+     ]
+    },
+    {
+     "expr": "to_list(split_around(from_list([6, 1, 5, 2]), 3))",
+     "expected": [
+      1,
+      2,
+      6,
+      5
+     ]
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Build two chains with dummy heads, appending each node to the tail of its chain, then join them. Setting the last `next` of the second chain to `None` matters: that node may still point at a node now in the first chain."
+  },
+  {
+   "id": "dsa-ll-15",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Nodes are `ListNode` objects with `val` and `next` (already defined; an empty list is `None`).\n\nWrite `kth_from_end(head, k)` returning the `val` of the node that is `k` places from the\nend (`k = 1` is the last node). Return `None` if the list has fewer than `k` nodes.\n`k >= 1`. Walk the list only once and do not copy it into another container.",
+   "starter": "def kth_from_end(head, k):\n    pass\n",
+   "solution": "def kth_from_end(head, k):\n    lead = head\n    for _ in range(k):\n        if lead is None:\n            return None\n        lead = lead.next\n    trail = head\n    while lead:\n        lead = lead.next\n        trail = trail.next\n    return trail.val\n",
+   "setup": "class ListNode:\n    def __init__(self, val=0, next=None):\n        self.val = val\n        self.next = next\n\n\ndef from_list(items):\n    head = None\n    for v in reversed(items):\n        head = ListNode(v, head)\n    return head\n\n\ndef to_list(head):\n    out = []\n    while head:\n        out.append(head.val)\n        head = head.next\n    return out\n\n\ndef with_loop(items, pos):\n    nodes = [ListNode(v) for v in items]\n    for a, b in zip(nodes, nodes[1:]):\n        a.next = b\n    nodes[-1].next = nodes[pos]\n    return nodes[0]\n",
+   "tests": [
+    {
+     "expr": "kth_from_end(from_list([1, 2, 3, 4]), 1)",
+     "expected": 4
+    },
+    {
+     "expr": "kth_from_end(from_list([1, 2, 3, 4]), 4)",
+     "expected": 1
+    },
+    {
+     "expr": "kth_from_end(from_list([1, 2, 3, 4]), 5)",
+     "expected": null
+    },
+    {
+     "expr": "kth_from_end(from_list([]), 1)",
+     "expected": null
+    },
+    {
+     "expr": "kth_from_end(from_list([9]), 1)",
+     "expected": 9
+    },
+    {
+     "expr": "kth_from_end(from_list([1, 2, 3]), 2)",
+     "expected": 2
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Move a lead pointer `k` nodes ahead, then advance both pointers together. When the lead falls off the end, the trailing pointer is `k` nodes from the end."
+  },
+  {
+   "id": "dsa-ll-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "In the fast/slow pointer loop check, `slow` moves one node per step and `fast` moves two.\nExplain why, if the list contains a loop, the two pointers are guaranteed to land on the\nsame node, and why `fast` cannot jump over `slow` forever.",
+   "model_answer": "If there is no loop, fast reaches None and the search stops. If there is a loop, slow enters it after a finite number of steps, and from then on both pointers are inside the loop for good. Measure the distance from fast forward to slow along the loop. Each step slow moves 1 and fast moves 2, so that distance shrinks by exactly 1 per step. A distance that drops by 1 each time must pass through every value down to 0; it cannot skip from 1 to a negative number. Distance 0 means both are on the same node. So they meet within at most (loop length) steps after slow enters the loop, which makes the whole check O(n) time with O(1) space.",
+   "rubric": [
+    "Without a loop, fast reaches the end and the check stops",
+    "Once slow enters the loop, both pointers stay inside it",
+    "The gap from fast to slow shrinks by exactly one node per step (relative speed 1)",
+    "Shrinking by one means the gap must hit zero; it cannot be jumped over",
+    "They meet within one loop length of steps, so the check is O(n) time and O(1) space"
+   ],
+   "explain": "The key is the relative speed of 1: the gap closes one node at a time, so it reaches zero exactly."
+  }
+ ]
+}

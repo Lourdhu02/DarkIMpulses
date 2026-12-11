@@ -1,0 +1,338 @@
+{
+  "track": "python",
+  "phase": "Phase 3 · Standard library fluency",
+  "order": 9,
+  "title": "Containers and tools",
+  "est_hours": 7,
+  "plan_ref": "python/PLAN.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "py-std-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nfrom collections import Counter\n\nc = Counter(\"abracadabra\")\nprint(c.most_common(2), c[\"z\"])\n```",
+      "options": [
+        "`[('a', 5), ('b', 2)] 0`",
+        "`[('a', 5), ('r', 2)] 0`",
+        "`[('a', 5), ('b', 2)] None`",
+        "It raises `KeyError` for `'z'`"
+      ],
+      "answer": 0,
+      "explain": "Ties in `most_common` keep first-seen order (`b` before `r`). A missing key in a `Counter` reads as 0 without being inserted."
+    },
+    {
+      "id": "py-std-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom collections import defaultdict\n\nd = defaultdict(list)\nd[\"a\"].append(1)\nprint(\"b\" in d, d[\"b\"], \"b\" in d, len(d))\n```",
+      "options": [
+        "`False [] True 2`",
+        "`False [] False 1`",
+        "`True [] True 2`",
+        "It raises `KeyError` for `'b'`"
+      ],
+      "answer": 0,
+      "explain": "Reading a missing key with `[]` calls the factory and **inserts** the result. `in` and `.get()` do not insert."
+    },
+    {
+      "id": "py-std-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom collections import deque\n\nq = deque(maxlen=3)\nfor i in range(5):\n    q.append(i)\nq.appendleft(9)\nprint(list(q))\n```",
+      "options": [
+        "`[9, 2, 3]`",
+        "`[9, 3, 4]`",
+        "`[2, 3, 4]`",
+        "`[9, 2, 3, 4]`"
+      ],
+      "answer": 0,
+      "explain": "A bounded deque drops items from the opposite end: `append` drops from the left, `appendleft` drops from the right."
+    },
+    {
+      "id": "py-std-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom itertools import groupby\n\ndata = \"aabaa\"\nprint([(k, len(list(g))) for k, g in groupby(data)])\n```",
+      "options": [
+        "`[('a', 2), ('b', 1), ('a', 2)]`",
+        "`[('a', 4), ('b', 1)]`",
+        "`[('a', 2), ('b', 1)]`",
+        "`[('a', 4)]`"
+      ],
+      "answer": 0,
+      "explain": "`groupby` groups **consecutive** equal keys only. Sort by the same key first to get one group per key."
+    },
+    {
+      "id": "py-std-05",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nfrom itertools import accumulate, pairwise\n\nprint(list(accumulate([1, 2, 3, 4])), list(pairwise(\"abc\")))\n```",
+      "options": [
+        "`[1, 3, 6, 10] [('a', 'b'), ('b', 'c')]`",
+        "`[1, 3, 6, 10] [('a', 'b'), ('c',)]`",
+        "`[10] [('a', 'b'), ('b', 'c')]`",
+        "`[0, 1, 3, 6] [('a', 'b'), ('b', 'c')]`"
+      ],
+      "answer": 0,
+      "explain": "`accumulate` yields running totals (any binary function can be passed). `pairwise` yields overlapping neighbours."
+    },
+    {
+      "id": "py-std-06",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does this print?\n\n```python\nfrom itertools import batched\n\nprint(list(batched(range(7), 3)))\n```",
+      "options": [
+        "`[(0, 1, 2), (3, 4, 5), (6,)]`",
+        "`[(0, 1, 2), (3, 4, 5)]`",
+        "`[[0, 1, 2], [3, 4, 5], [6]]`",
+        "`[(0, 1, 2), (3, 4, 5), (6, None, None)]`"
+      ],
+      "answer": 0,
+      "explain": "`batched` (3.12+) yields tuples of `n`; the last batch is shorter. In 3.13+ `strict=True` makes a short last batch an error instead."
+    },
+    {
+      "id": "py-std-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport heapq\n\nh = [5, 1, 4]\nheapq.heapify(h)\nheapq.heappush(h, 2)\nprint(heapq.heappop(h), heapq.nsmallest(2, h), h[0])\n```",
+      "options": [
+        "`1 [2, 4] 2`",
+        "`5 [1, 2] 1`",
+        "`1 [1, 2] 2`",
+        "`1 [2, 4] 4`"
+      ],
+      "answer": 0,
+      "explain": "`heapq` is a min-heap on a plain list: `h[0]` is always the smallest item, and `heappop` removes it."
+    },
+    {
+      "id": "py-std-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport bisect\n\nxs = [10, 20, 20, 30]\nprint(bisect.bisect_left(xs, 20), bisect.bisect_right(xs, 20), bisect.bisect(xs, 25))\n```",
+      "options": [
+        "`1 3 3`",
+        "`1 2 3`",
+        "`2 3 3`",
+        "`1 3 2`"
+      ],
+      "answer": 0,
+      "explain": "`bisect_left` gives the first position where the value could go (before equal items), `bisect_right` (same as `bisect`) the position after them."
+    },
+    {
+      "id": "py-std-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom functools import partial, Placeholder\n\npow2 = partial(pow, Placeholder, 2)\nprint(pow2(5), pow2(3))\n```",
+      "options": [
+        "`25 9`",
+        "`32 8`",
+        "`10 6`",
+        "`TypeError`: `partial` cannot skip the first argument"
+      ],
+      "answer": 0,
+      "explain": "New in 3.14: `Placeholder` reserves a positional slot, so `partial(pow, Placeholder, 2)(5)` calls `pow(5, 2)`."
+    },
+    {
+      "id": "py-std-10",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does this print?\n\n```python\nfrom functools import singledispatch\n\n@singledispatch\ndef show(x):\n    return \"obj\"\n\n@show.register\ndef _(x: int):\n    return \"int\"\n\n@show.register\ndef _(x: list):\n    return \"list\"\n\nprint(show(1), show(True), show([]), show(\"s\"))\n```",
+      "options": [
+        "`int int list obj`",
+        "`int obj list obj`",
+        "`int bool list str`",
+        "`obj obj obj obj`"
+      ],
+      "answer": 0,
+      "explain": "`singledispatch` picks the implementation by the type of the first argument, following the MRO. `bool` is a subclass of `int`, so it uses the `int` version."
+    },
+    {
+      "id": "py-std-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nimport heapq\n\nh = [3, 1, 4, 1, 5]\nheapq.heapify_max(h)\nprint(heapq.heappop_max(h), h[0])\n```",
+      "match": "exact",
+      "accept": [
+        "5 4"
+      ],
+      "explain": "Python 3.14 added max-heap functions to `heapq`. Before that, the usual trick was to push negated values into a min-heap."
+    },
+    {
+      "id": "py-std-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```python\nfrom collections import Counter\n\na = Counter(x=3, y=1)\nb = Counter(x=1, y=2)\nprint(sorted((a - b).items()), (a + b)[\"y\"])\n```",
+      "match": "regex",
+      "accept": [
+        "^\\[\\('x', ?2\\)\\],? ?3$"
+      ],
+      "explain": "Counter subtraction drops results that are zero or negative, so `y` disappears. Addition sums counts."
+    },
+    {
+      "id": "py-std-13",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `top_words(text, k)` that returns the `k` most common words as `(word, count)` tuples. Words are lower-cased and split on whitespace. Ties are broken alphabetically. Use `collections.Counter`.",
+      "starter": "def top_words(text, k):\n    return []\n",
+      "solution": "from collections import Counter\n\ndef top_words(text, k):\n    counts = Counter(text.lower().split())\n    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:k]\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "top_words('b a b c a b', 2)",
+          "expected": [
+            [
+              "b",
+              3
+            ],
+            [
+              "a",
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "top_words('Dog cat dog CAT bird', 2)",
+          "expected": [
+            [
+              "cat",
+              2
+            ],
+            [
+              "dog",
+              2
+            ]
+          ]
+        },
+        {
+          "expr": "top_words('', 3)",
+          "expected": []
+        },
+        {
+          "expr": "top_words('x y z', 5)",
+          "expected": [
+            [
+              "x",
+              1
+            ],
+            [
+              "y",
+              1
+            ],
+            [
+              "z",
+              1
+            ]
+          ]
+        },
+        {
+          "expr": "top_words('a a', 0)",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`most_common` breaks ties by first appearance, not alphabetically, so sort with the key `(-count, word)` to get both orders in one pass."
+    },
+    {
+      "id": "py-std-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Write `rle(s)` that run-length encodes a string with `itertools.groupby`: `'aaabcc'` becomes `'a3b1c2'`.",
+      "starter": "def rle(s):\n    return s\n",
+      "solution": "from itertools import groupby\n\ndef rle(s):\n    return \"\".join(f\"{ch}{len(list(g))}\" for ch, g in groupby(s))\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "rle('aaabcc')",
+          "expected": "a3b1c2"
+        },
+        {
+          "expr": "rle('')",
+          "expected": ""
+        },
+        {
+          "expr": "rle('abc')",
+          "expected": "a1b1c1"
+        },
+        {
+          "expr": "rle('aabaa')",
+          "expected": "a2b1a2"
+        },
+        {
+          "expr": "rle('zzzzzzzzzzzz')",
+          "expected": "z12"
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "`groupby` yields one group per run of equal consecutive items, which is exactly run-length encoding."
+    },
+    {
+      "id": "py-std-15",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Write `running_median(xs)` that returns the median after each new item, as floats, in O(log n) per item using two heaps from `heapq`.",
+      "starter": "def running_median(xs):\n    return []\n",
+      "solution": "import heapq\n\ndef running_median(xs):\n    low, high = [], []\n    out = []\n    for x in xs:\n        heapq.heappush(low, -x)\n        heapq.heappush(high, -heapq.heappop(low))\n        if len(high) > len(low):\n            heapq.heappush(low, -heapq.heappop(high))\n        if len(low) > len(high):\n            out.append(float(-low[0]))\n        else:\n            out.append((-low[0] + high[0]) / 2)\n    return out\n",
+      "setup": "",
+      "tests": [
+        {
+          "expr": "running_median([5, 15, 1, 3])",
+          "expected": [
+            5.0,
+            10.0,
+            5.0,
+            4.0
+          ]
+        },
+        {
+          "expr": "running_median([])",
+          "expected": []
+        },
+        {
+          "expr": "running_median([2, 2, 2])",
+          "expected": [
+            2.0,
+            2.0,
+            2.0
+          ]
+        },
+        {
+          "expr": "running_median([1, 2, 3, 4, 5])",
+          "expected": [
+            1.0,
+            1.5,
+            2.0,
+            2.5,
+            3.0
+          ]
+        },
+        {
+          "expr": "running_median([-1, -3])",
+          "expected": [
+            -1.0,
+            -2.0
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Keep the lower half in a max-heap (negated values) and the upper half in a min-heap, with the lower half never smaller. The median sits at the tops."
+    },
+    {
+      "id": "py-std-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "You need (a) a FIFO queue, (b) the next job by priority, and (c) membership tests and range lookups on a list that is read far more often than it changes. Name the standard-library tool for each and explain the cost of the operations that matter.",
+      "model_answer": "(a) `collections.deque`: `append` and `popleft` are O(1); `list.pop(0)` is O(n) because every item shifts. (b) `heapq` on a list: `heappush` and `heappop` are O(log n) and the smallest item is always at index 0; store `(priority, counter, job)` tuples so ties never compare jobs. (c) a sorted list with `bisect`: lookups are O(log n); each insert with `insort` is O(n) because items shift, which is fine when reads dominate. A `set` would give O(1) membership but no ordered range queries.",
+      "rubric": [
+        "`deque` for FIFO: O(1) at both ends",
+        "`list.pop(0)` is O(n), which is why a list is the wrong queue",
+        "`heapq` for priority: O(log n) push and pop, min at index 0",
+        "Tie-breaking tuple like `(priority, counter, item)`",
+        "`bisect` on a sorted list: O(log n) search, O(n) insert"
+      ],
+      "explain": "Picking the container is most of the work."
+    }
+  ]
+}

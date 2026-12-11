@@ -1,0 +1,235 @@
+{
+ "track": "system-design",
+ "phase": "Phase 2 · Classic designs",
+ "order": 10,
+ "title": "Classic designs 1: URL shortener to notification system",
+ "est_hours": 21,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-cls1-01",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A URL shortener's owners want an exact count of every click. Which redirect status fits, and why?",
+   "options": [
+    "302: browsers do not cache it, so every click reaches the service and can be counted",
+    "301: it is permanent, so clicks are counted more accurately",
+    "200 with the long URL in the body",
+    "404, so the browser retries and is counted twice"
+   ],
+   "answer": 0,
+   "explain": "A 301 is cached by browsers, which then skip the shortener entirely: less load, invisible clicks. A 302 costs a request per click but keeps analytics complete. The choice is a requirement, not a detail."
+  },
+  {
+   "id": "sd-cls1-02",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which way of generating short codes needs no coordination per request and no collision check?",
+   "options": [
+    "Each app server takes a block of counter values from a central service and base62-encodes them locally",
+    "Hash the long URL with MD5 and keep the first 7 characters",
+    "Pick 7 random characters",
+    "Ask the database for MAX(id) + 1 on every request"
+   ],
+   "answer": 0,
+   "explain": "Range allocation touches the central service once per block (say 10,000 IDs), and the values are unique by construction; a crash only wastes the rest of a block. Hash truncation and random codes can collide and need check-and-retry; MAX + 1 races and serialises writes."
+  },
+  {
+   "id": "sd-cls1-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A URL shortener creates 100 million links per day. Reads outnumber writes 10 to 1, and peak is\n2 × the average. Using 86,400 seconds per day, what is the peak redirect rate per second?",
+   "match": "number",
+   "accept": [
+    23148
+   ],
+   "tol": 250,
+   "explain": "Writes: 100M / 86,400 ≈ 1,157 /s. Reads: × 10 ≈ 11,574 /s. Peak: × 2 ≈ 23,148 /s. Redirects are the hot path; writes are cheap by comparison."
+  },
+  {
+   "id": "sd-cls1-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Where should click counting happen in a URL shortener?",
+   "options": [
+    "Emit a click event to a log or stream on redirect and aggregate counts asynchronously",
+    "UPDATE a counter row in the database inside each redirect",
+    "Count clicks in the browser and upload them daily",
+    "Recount from web-server access logs on every dashboard view"
+   ],
+   "answer": 0,
+   "explain": "An UPDATE per redirect puts a contended write on the hottest read path and turns popular links into lock hot spots. An append to a stream is cheap, and a consumer aggregates per minute into an OLAP store."
+  },
+  {
+   "id": "sd-cls1-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The shared counter store behind a distributed rate limiter goes down. A common choice is to fail\nopen with a local fallback limit. What does that choice say?",
+   "options": [
+    "Keeping the API available matters more than exact limits for a short time; each gateway still caps traffic with a conservative per-node limit",
+    "Protecting the backend matters more, so all requests are denied",
+    "The limiter should retry the store until it answers",
+    "Limits are unnecessary while the store is down"
+   ],
+   "answer": 0,
+   "explain": "Failing closed turns a limiter outage into a full API outage. Failing open with a local per-node limit keeps service while bounding abuse. Some endpoints, such as login, may still fail closed: decide per endpoint and write it down."
+  },
+  {
+   "id": "sd-cls1-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A rate limiter must handle 1 million counter operations per second. One Redis shard handles about\n100,000 operations per second, and you want shards at most 50% busy. How many shards?",
+   "match": "number",
+   "accept": [
+    20
+   ],
+   "tol": 0,
+   "explain": "Each shard is planned for 50,000 ops/s: 1,000,000 / 50,000 = 20. Headroom covers hot keys, failover and growth; the state itself (about 1 GB) is tiny."
+  },
+  {
+   "id": "sd-cls1-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A key-value store with N = 3 is configured with W = 1 and R = 1. What do you gain and lose?",
+   "options": [
+    "Lowest latency and highest availability, but reads may miss the latest write because read and write sets need not overlap",
+    "Strong consistency at the cost of availability",
+    "Writes are durable on all three replicas before acknowledging",
+    "Reads always contact all three replicas"
+   ],
+   "answer": 0,
+   "explain": "R + W = 2 is not greater than N = 3, so a read can hit a replica the write has not reached yet. That is fine for some data (session hints, caches) and wrong for others; Dynamo-style stores let callers tune it per request."
+  },
+  {
+   "id": "sd-cls1-08",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "During a node failure, a Dynamo-style store accepts writes on a node outside the key's usual\nreplicas and hands them back later (sloppy quorum with hinted handoff). What does this trade away?",
+   "options": [
+    "The guarantee that R + W > N reads see the latest write, since the write may sit on nodes the read does not contact",
+    "Durability: hinted writes are kept only in memory",
+    "Availability of writes during the failure",
+    "Partition tolerance"
+   ],
+   "answer": 0,
+   "explain": "Sloppy quorums keep writes available when preferred replicas are down, but the W acknowledgements may come from stand-ins. Until handoff and anti-entropy finish, a quorum read can still be stale."
+  },
+  {
+   "id": "sd-cls1-09",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A news feed pushes each new post into every follower's feed cache (fan-out on write). Accounts with\n50 million followers break this. What is the usual fix?",
+   "options": [
+    "Hybrid: push posts from normal accounts, but pull posts from very large accounts at read time and merge them in",
+    "Fan out celebrity posts in a single large database transaction",
+    "Drop celebrity posts from feeds",
+    "Switch every account to fan-out on read"
+   ],
+   "answer": 0,
+   "explain": "Pushing one celebrity post means 50M cache writes and a backlog; pulling everything on read makes every feed load slow. The hybrid gives fast reads for the common case and bounded work for celebrity posts."
+  },
+  {
+   "id": "sd-cls1-10",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A social network gets 60 million new posts per day and the average author has 200 followers.\nWith pure fan-out on write, how many feed-cache inserts per second is that on average? Use\n86,400 seconds per day.",
+   "match": "number",
+   "accept": [
+    138889
+   ],
+   "tol": 1500,
+   "explain": "60M × 200 = 12B inserts per day; / 86,400 ≈ 138,889 per second, before peaks and celebrities. Skipping inactive followers cuts this a lot."
+  },
+  {
+   "id": "sd-cls1-11",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "How should a chat system order the messages of one conversation?",
+   "options": [
+    "A per-conversation sequence number assigned by the server (one writer per chat or an atomic counter)",
+    "The sender device's clock",
+    "A single global sequence for every message in the system",
+    "The order in which recipients receive them"
+   ],
+   "answer": 0,
+   "explain": "Device clocks are skewed, and a global sequence is an unnecessary bottleneck: only order within a chat matters. A per-chat sequence also gives clients a resume point after reconnecting."
+  },
+  {
+   "id": "sd-cls1-12",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "When should a chat server acknowledge a message to its sender?",
+   "options": [
+    "After the message is durably stored, so an ack means it will be delivered",
+    "As soon as it arrives in memory, to minimise latency",
+    "After every recipient has read it",
+    "Never: the client assumes success"
+   ],
+   "answer": 0,
+   "explain": "Acking before persisting loses messages on a crash while the sender believes they were sent. Delivery to recipients happens after the write, at least once, with client-side deduplication by message id."
+  },
+  {
+   "id": "sd-cls1-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A marketing campaign enqueues 10 million notifications and one-time passcodes start arriving 20\nminutes late. What design change fixes this?",
+   "options": [
+    "Separate queues and worker pools per priority (and per channel), so bulk sends cannot delay transactional ones",
+    "A faster single queue",
+    "Sending campaigns at night only",
+    "Dropping one-time passcodes during campaigns"
+   ],
+   "answer": 0,
+   "explain": "One shared FIFO puts OTPs behind the campaign. Priority isolation, plus per-channel queues so an SMS provider outage does not block email, keeps the urgent traffic within its 5-second target."
+  },
+  {
+   "id": "sd-cls1-14",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Design the fan-out of a news feed for 300 million daily users, 60 million posts per day, 200\nfollowers on average and a few accounts with 50 million followers. Feed loads must be under 200 ms\nand posts should reach followers within seconds. Explain your choices and failure handling.",
+   "model_answer": "Use a hybrid model. On a new post, the post is stored and an event goes to a queue; fan-out workers read the author's followers and insert the post id into each active follower's feed cache (a capped list of ids, for example the latest 500). Inactive users are skipped and rebuilt on demand. Accounts above a follower threshold are not fanned out; at read time the feed service merges the user's cached list with recent posts from the celebrities they follow. Reads fetch ids, then hydrate posts, authors and counts with multi-gets from caches; ranking takes a few hundred candidates and returns the top 20. Pagination by cursor, not offset. Numbers: about 139K inserts/s on average from fan-out, about 70K feed reads/s at peak, about 1.2 TB of feed cache. Failures: a fan-out backlog is visible as queue lag and does not block posting; a lost feed cache is rebuilt from the graph and posts; viral posts are cached locally as hot keys.",
+   "rubric": [
+    "Fan-out on write via a queue and workers into per-user capped id lists",
+    "Celebrity accounts pulled at read time and merged (hybrid), with the threshold idea",
+    "Skips inactive users; hydration with multi-gets; ranking as a separate step; cursor pagination",
+    "Backs the choice with numbers (insert rate, read rate, cache size)",
+    "Failure handling: backlog, cache rebuild, hot posts"
+   ],
+   "explain": "The celebrity problem is the whole case: quantify it, then show the hybrid that bounds it."
+  },
+  {
+   "id": "sd-cls1-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A chat user's phone loses its connection for 10 minutes and then reconnects to a different chat\nserver. Describe how messages sent in that time reach the phone exactly once from the user's point\nof view, in order.",
+   "model_answer": "Every message is persisted with a per-chat sequence number before the sender gets its ack. While the phone is offline, the session registry shows no live connection, so the message service stores the message and triggers a push notification instead of a socket delivery. On reconnect, the client connects to any chat server (load balanced), which updates the registry, and the client sends, for each chat, the last sequence number it has. The server returns everything after that from the message store, in sequence order, then switches to live delivery. Because delivery is at least once (a message may arrive live and in the sync, or be retried), the client deduplicates by message id and orders by sequence. Read receipts and delivered markers are updated from the client's acks. Reconnects after a server restart use jittered backoff to avoid a reconnect storm.",
+   "rubric": [
+    "Persist with a per-chat sequence before acking the sender",
+    "Offline: store and send a push notification",
+    "Reconnect to any server, update the session registry",
+    "Client sends last seen sequence per chat; server replays newer messages in order",
+    "At-least-once plus client dedup by message id gives exactly-once to the user",
+    "Jittered reconnects"
+   ],
+   "explain": "The sequence number does three jobs: ordering, resume point and gap detection."
+  },
+  {
+   "id": "sd-cls1-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Other teams call a notification service with retries. Workers read from at-least-once queues and\ncall push, SMS and email providers. How do you avoid sending a user the same notification twice,\nand what is the honest guarantee you can give?",
+   "model_answer": "Require an idempotency key from callers (for example event type + entity id + user). The API stores the key with a TTL and rejects or returns the original result for repeats, so caller retries do not create new notifications. Workers may still see a message twice (redelivery after a crash or timeout), so before sending they check and record a send record keyed by notification id and channel, ideally claiming it atomically (insert-if-absent) and marking it sent after the provider accepts. A crash after the provider accepted but before recording can still produce a duplicate, and providers themselves can deliver twice, so exactly-once delivery to a phone is not achievable; the guarantee is effectively once, with duplicates rare and bounded. Where providers accept their own idempotency keys, pass them through. Also enforce per-user frequency caps and preferences at send time.",
+   "rubric": [
+    "Idempotency key from the caller, stored with a TTL, to absorb caller retries",
+    "Worker-side dedup: atomic claim/send record per notification and channel",
+    "Explains the remaining window (crash after provider accept) and provider duplicates",
+    "States the guarantee as effectively once, not exactly once",
+    "Passes idempotency keys to providers where supported; frequency caps"
+   ],
+   "explain": "Every hop that retries needs its own dedup point; the honest answer names the one gap that remains."
+  }
+ ]
+}

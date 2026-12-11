@@ -1,0 +1,230 @@
+{
+  "track": "bash",
+  "phase": "Week 2 · Permissions and processes",
+  "order": 3,
+  "title": "Permissions & users",
+  "est_hours": 3,
+  "plan_ref": "bash/03-permissions-users.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-03-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What is the octal form of the mode `rwxr-xr--`?",
+      "options": [
+        "`745`",
+        "`764`",
+        "`754`",
+        "`654`"
+      ],
+      "answer": 2,
+      "explain": "Owner `rwx` = 4+2+1 = 7, group `r-x` = 4+1 = 5, other `r--` = 4."
+    },
+    {
+      "id": "bash-03-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A file is owned by alice with mode `r--rw-rw-` (466). Alice tries to append to it. What happens?",
+      "options": [
+        "Permission denied: the kernel uses only the owner bits for the owner",
+        "It works, because group and other may write",
+        "It works, because the owner can always write to their own file",
+        "It works only if alice is also in the file's group"
+      ],
+      "answer": 0,
+      "explain": "The kernel picks exactly one class, in the order owner, group, other, and uses only that class's bits. Classes do not add up."
+    },
+    {
+      "id": "bash-03-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In a folder you own, what happens?\n\n```bash\necho data > ro.txt && chmod 400 ro.txt\necho more >> ro.txt\nrm -f ro.txt\n```",
+      "options": [
+        "Both fail",
+        "Both succeed",
+        "The append fails, the `rm` succeeds",
+        "The append succeeds, the `rm` fails"
+      ],
+      "answer": 2,
+      "explain": "Writing needs `w` on the file, which mode 400 removes. Deleting a file needs `w` on the directory, not on the file."
+    },
+    {
+      "id": "bash-03-04",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`box/inner.txt` exists. What happens after removing `x` from the directory?\n\n```bash\nchmod u-x box\nls box\ncat box/inner.txt\n```",
+      "options": [
+        "`ls` fails, `cat` works",
+        "`ls` can still list the name, `cat` fails with Permission denied",
+        "Both fail",
+        "Both work"
+      ],
+      "answer": 1,
+      "explain": "On a directory `r` lists names and `x` lets you reach the entries inside. Without `x` the names are visible but the file cannot be opened."
+    },
+    {
+      "id": "bash-03-05",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which octal mode should a private SSH key or a `.env` file have? Type the three digits.",
+      "match": "exact",
+      "accept": [
+        "600",
+        "0600"
+      ],
+      "explain": "`600` is `rw-------`: only the owner can read and write. ssh refuses a private key others can read."
+    },
+    {
+      "id": "bash-03-06",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that adds the existing user `alice` to the group `docker` without removing her from her other groups (leave out `sudo`).",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?usermod\\s+-a\\s*-?G\\s+docker\\s+alice",
+        "(sudo\\s+)?adduser\\s+alice\\s+docker",
+        "(sudo\\s+)?gpasswd\\s+-a\\s+alice\\s+docker"
+      ],
+      "explain": "`usermod -aG docker alice` appends the group. Without `-a`, `-G` replaces all her extra groups. `adduser alice docker` does the same on Ubuntu."
+    },
+    {
+      "id": "bash-03-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "With `umask 027`, which modes do a new file and a new directory get?",
+      "options": [
+        "File `750`, directory `750`",
+        "File `027`, directory `027`",
+        "File `644`, directory `755`",
+        "File `640`, directory `750`"
+      ],
+      "answer": 3,
+      "explain": "The mask is removed from 666 for files and 777 for directories: 666 minus 027 is 640, 777 minus 027 is 750."
+    },
+    {
+      "id": "bash-03-08",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print? Type the output.\n\n```bash\n( umask 077; touch secret.txt; stat -c '%a' secret.txt )\n```",
+      "match": "exact",
+      "accept": [
+        "600",
+        "0600"
+      ],
+      "explain": "With mask 077 a new file gets 666 minus 077 = 600. The subshell keeps the mask change local."
+    },
+    {
+      "id": "bash-03-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Someone runs `chmod -R 644 project/` to \"fix\" permissions. What breaks?",
+      "options": [
+        "Directories lose `x`, so nobody can enter them or reach the files inside",
+        "Files lose `r`, so they cannot be read",
+        "Nothing breaks; 644 is the normal mode",
+        "The owner of every file changes to root"
+      ],
+      "answer": 0,
+      "explain": "644 has no execute bit, and a directory without `x` cannot be entered. Use `chmod -R u=rwX,go=rX`: capital `X` adds execute only on directories."
+    },
+    {
+      "id": "bash-03-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Why does this fail with Permission denied even though `sudo` is used?\n\n```bash\nsudo echo \"10.0.0.5 gpu\" > /etc/hosts.new\n```",
+      "options": [
+        "`echo` is a builtin and `sudo` cannot run builtins",
+        "The redirection is done by your own shell, not by root",
+        "`sudo` drops write access to `/etc` by default",
+        "The file does not exist yet, and root may only overwrite existing files"
+      ],
+      "answer": 1,
+      "explain": "Your shell opens the output file before `sudo` starts. Pipe into a root process instead: `echo ... | sudo tee /etc/hosts.new`."
+    },
+    {
+      "id": "bash-03-11",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does the sticky bit on a directory such as `/tmp` (mode `1777`) do?",
+      "options": [
+        "New files inherit the directory's group",
+        "Programs in it run as the directory's owner",
+        "Files in it are kept in memory for faster access",
+        "Only a file's owner can delete it, although everyone can write in the directory"
+      ],
+      "answer": 3,
+      "explain": "Sticky on a directory limits deletion to the file's owner. Group inheritance is setgid; running as the owner is setuid."
+    },
+    {
+      "id": "bash-03-12",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A team folder has mode `2775` and group `ml`. What does the leading `2` give you?",
+      "options": [
+        "Only members of `ml` can delete files",
+        "New files created inside get the group `ml` instead of the creator's primary group",
+        "Files inside are executable for the group",
+        "The folder can hold at most two levels of subfolders"
+      ],
+      "answer": 1,
+      "explain": "`2000` is setgid. On a directory it makes new entries inherit the directory's group, which is what a shared folder needs."
+    },
+    {
+      "id": "bash-03-13",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Which command should you use to edit `/etc/sudoers`, because it checks the syntax before saving?",
+      "match": "exact",
+      "accept": [
+        "visudo",
+        "sudo visudo"
+      ],
+      "explain": "`visudo` validates the file before installing it. A syntax error in sudoers can lock you out of sudo."
+    },
+    {
+      "id": "bash-03-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "What does this print? Type the output.\n\n```bash\ntouch f && chmod u=rw,go=r f && stat -c '%a' f\n```",
+      "match": "exact",
+      "accept": [
+        "644",
+        "0644"
+      ],
+      "explain": "`u=rw` is 6, and `go=r` sets group and other to 4 each: 644."
+    },
+    {
+      "id": "bash-03-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "An admin runs `sudo usermod -G docker alice`. Alice can no longer use sudo, and in her open terminal `docker ps` still says permission denied. Explain both effects and what should have been done.",
+      "model_answer": "`-G` without `-a` replaces the whole list of supplementary groups, so alice was removed from every other extra group, including `sudo`. The correct command is `sudo usermod -aG docker alice`, which appends. Docker still fails in her open shell because group membership is read at login: a running session keeps its old groups, and `id` shows the new one only after she logs out and in again (on WSL, after `wsl --shutdown`). Membership of `docker` is also root-equivalent, so it should be given with care.",
+      "rubric": [
+        "`-G` without `-a` replaces all supplementary groups",
+        "She lost the `sudo` group that way",
+        "The right form is `usermod -aG docker alice`",
+        "Group changes only reach new login sessions",
+        "Check with `id` after logging in again (or `wsl --shutdown` on WSL)"
+      ],
+      "explain": "Always `-aG`, and log in again."
+    },
+    {
+      "id": "bash-03-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Describe how the kernel decides whether a process may open a file, and what that means for an owner whose bits are weaker than the \"other\" bits.",
+      "model_answer": "The kernel compares the process's UID and groups with the file's owner, group and mode. If the UID is 0 (root) access is allowed for almost everything. Otherwise, if the UID equals the file's owner, only the owner bits are used. If not, and the file's group is one of the process's groups, only the group bits are used. Otherwise the other bits are used. Exactly one class applies, so an owner with `r--` cannot write even when other has `rw-`.",
+      "rubric": [
+        "Root (UID 0) skips almost all checks",
+        "Owner match: the owner bits are used",
+        "Else group match: the group bits are used",
+        "Else: the other bits are used",
+        "Only one class applies; the classes do not add up"
+      ],
+      "explain": "Order: root, owner, group, other."
+    }
+  ]
+}

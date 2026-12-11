@@ -1,0 +1,266 @@
+{
+ "track": "system-design",
+ "phase": "Phase 0 · Framework and estimation",
+ "order": 2,
+ "title": "GPU and LLM numbers: weights, KV cache, tokens and GPUs",
+ "est_hours": 3.5,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-gpu-01",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "How much memory do the weights of a 7-billion-parameter model take at fp16? Answer in GB\n(10^9 bytes).",
+   "match": "number",
+   "accept": [
+    14
+   ],
+   "tol": 0.1,
+   "explain": "fp16 and bf16 use 2 bytes per parameter: 7 × 10^9 × 2 = 14 GB. int8 halves that to 7 GB and int4 halves it again to 3.5 GB, plus a little for scales."
+  },
+  {
+   "id": "sd-gpu-02",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "While an LLM server runs, which part of GPU memory grows with the number of concurrent requests\nand with their context length?",
+   "options": [
+    "The KV cache",
+    "The model weights",
+    "The CUDA kernels",
+    "The tokenizer vocabulary"
+   ],
+   "answer": 0,
+   "explain": "Weights are fixed once loaded. The KV cache stores keys and values for every layer and every token of every live sequence, so it scales with batch × context and is what limits concurrency."
+  },
+  {
+   "id": "sd-gpu-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Llama 3.1 8B (32 layers, 8 key/value heads, head dimension 128), with the KV cache in bf16. How many KiB (1 KiB = 1,024 bytes) of KV cache does one token\ntake?",
+   "match": "number",
+   "accept": [
+    128
+   ],
+   "tol": 0,
+   "explain": "2 (K and V) × 32 layers × 8 heads × 128 × 2 bytes = 131,072 bytes = 128 KiB. The 32 query heads do not matter: only key/value heads are cached."
+  },
+  {
+   "id": "sd-gpu-04",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Llama 3.1 70B has 80 layers, 8 key/value heads and head dimension 128. With a bf16 KV cache, how\nmany KiB does one token take?",
+   "match": "number",
+   "accept": [
+    320
+   ],
+   "tol": 0,
+   "explain": "2 × 80 × 8 × 128 × 2 bytes = 327,680 bytes = 320 KiB. A 4,400-token request then holds about 1.4 GB of KV."
+  },
+  {
+   "id": "sd-gpu-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Llama 3.1 8B (32 layers, 8 key/value heads, head dimension 128), bf16 KV cache. 100 requests are live at once, each with 4,000 tokens of context. How\nmuch KV cache do they hold in total, in GiB (2^30 bytes)? Answer to one decimal place.",
+   "match": "number",
+   "accept": [
+    48.8
+   ],
+   "tol": 0.15,
+   "explain": "128 KiB × 4,000 × 100 = 51,200,000 KiB ≈ 48.8 GiB. That is more than half of an 80 GB GPU on top of about 16 GB of weights."
+  },
+  {
+   "id": "sd-gpu-06",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "After weights and activations, a GPU has 50 GiB left for KV cache. Llama 3.1 8B (32 layers, 8 key/value heads, head dimension 128), bf16 KV. How many\nrequests of 1,250 tokens each (prompt plus output) fit at once? Answer as a whole number of\nrequests.",
+   "match": "number",
+   "accept": [
+    327
+   ],
+   "tol": 0,
+   "explain": "Per request: 1,250 × 128 KiB = 160,000 KiB. 50 GiB = 52,428,800 KiB. 52,428,800 / 160,000 = 327.68, so 327 whole requests. An fp8 KV cache would roughly double that."
+  },
+  {
+   "id": "sd-gpu-07",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "At peak, 350 requests per second arrive, each producing 250 output tokens. A benchmark says one\nGPU sustains 2,500 output tokens per second at the latency target. How many GPUs are needed at\npeak, before any headroom?",
+   "match": "number",
+   "accept": [
+    35
+   ],
+   "tol": 0,
+   "explain": "350 × 250 = 87,500 output tokens/s; / 2,500 = 35 GPUs. Then add headroom and spares per zone. Note the throughput figure must be measured at the latency target, not at maximum batch."
+  },
+  {
+   "id": "sd-gpu-08",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "During decode, every step reads all the weights from GPU memory once. The weights take 16.1 GB\nand memory bandwidth is 3.35 TB/s. What is the lower bound on one decode step, in milliseconds?\nAnswer to one decimal place.",
+   "match": "number",
+   "accept": [
+    4.8
+   ],
+   "tol": 0.1,
+   "explain": "16.1 × 10^9 / 3.35 × 10^12 ≈ 0.0048 s ≈ 4.8 ms per step, whatever the batch size. That is about 200 tokens/s for one stream, and why batching many streams into each step is nearly free."
+  },
+  {
+   "id": "sd-gpu-09",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "A GPU costs $2.50 per hour and produces 2,500 output tokens per second when busy. On average it\nis busy 50% of the time. What does one million output tokens cost, in dollars? Answer to two\ndecimal places.",
+   "match": "number",
+   "accept": [
+    0.56
+   ],
+   "tol": 0.01,
+   "explain": "Busy for a full hour it makes 2,500 × 3,600 = 9M tokens, so $2.50 / 9 ≈ $0.28 per million. At 50% utilisation the same hour makes 4.5M tokens: $0.56 per million. Utilisation matters as much as speed."
+  },
+  {
+   "id": "sd-gpu-10",
+   "type": "short",
+   "difficulty": 3,
+   "prompt": "Prefill costs about 2 × parameters FLOPs per prompt token. A model with 8.03 billion parameters\nreceives a 4,000-token prompt on a GPU that delivers 500 TFLOP/s effective. About how many\nmilliseconds does the prefill take? Answer to the nearest millisecond.",
+   "match": "number",
+   "accept": [
+    128
+   ],
+   "tol": 2,
+   "explain": "2 × 8.03 × 10^9 × 4,000 ≈ 6.4 × 10^13 FLOPs; / 5 × 10^14 FLOP/s ≈ 128 ms. Prefill is compute bound and sets most of the time to first token for long prompts."
+  },
+  {
+   "id": "sd-gpu-11",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does running 64 sequences in one decode step cost little more time than running 1?",
+   "options": [
+    "Decode is limited by reading the weights from memory; that read is shared by every sequence in the step",
+    "The GPU runs 64 copies of the model in parallel with separate weights",
+    "Each sequence only uses 1/64 of the layers",
+    "The KV cache is not read during decode"
+   ],
+   "answer": 0,
+   "explain": "For a single sequence, each step does little arithmetic per byte of weights read, so the GPU waits on memory. Adding sequences adds arithmetic on the same weight read until compute or KV reads become the limit. KV reads do grow with batch and context, which is why the gain is not unlimited."
+  },
+  {
+   "id": "sd-gpu-12",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "Which phase mostly sets time to first token (TTFT), and which sets inter-token latency (ITL)?",
+   "options": [
+    "TTFT: queueing plus prefill of the prompt. ITL: the decode step",
+    "TTFT: the decode step. ITL: prefill",
+    "Both are set only by network latency",
+    "TTFT: loading the weights. ITL: tokenisation"
+   ],
+   "answer": 0,
+   "explain": "The first token appears after the whole prompt is processed (prefill), plus any time waiting for a slot. Every later token costs one decode step. The two have different bottlenecks and need separate SLOs."
+  },
+  {
+   "id": "sd-gpu-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Llama 3.1 8B uses 32 query heads but only 8 key/value heads (grouped-query attention). Compared\nwith the same model using 32 key/value heads, what happens to the KV cache?",
+   "options": [
+    "It is 4 × smaller, so about 4 × more tokens fit in the same memory",
+    "It is 32 × smaller",
+    "It is the same size; only the weights shrink",
+    "It is 4 × larger, because queries are grouped"
+   ],
+   "answer": 0,
+   "explain": "KV size is proportional to the number of key/value heads: 32 / 8 = 4. Weights shrink only a little (the K and V projections), but the cache, which limits concurrency, shrinks by 4."
+  },
+  {
+   "id": "sd-gpu-14",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `kv_bytes(layers, kv_heads, head_dim, bytes_per_value, tokens, batch=1)`: total KV cache\nbytes for `batch` sequences of `tokens` tokens each (K and V for every layer and head).\n\nExample: `kv_bytes(32, 8, 128, 2, 1)` is `131072`.",
+   "starter": "def kv_bytes(layers, kv_heads, head_dim, bytes_per_value, tokens, batch=1):\n    pass\n",
+   "solution": "def kv_bytes(layers, kv_heads, head_dim, bytes_per_value, tokens, batch=1):\n    return 2 * layers * kv_heads * head_dim * bytes_per_value * tokens * batch\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "kv_bytes(32, 8, 128, 2, 1)",
+     "expected": 131072
+    },
+    {
+     "expr": "kv_bytes(80, 8, 128, 2, 1)",
+     "expected": 327680
+    },
+    {
+     "expr": "kv_bytes(32, 8, 128, 2, 8192)",
+     "expected": 1073741824
+    },
+    {
+     "expr": "kv_bytes(32, 8, 128, 1, 4000, 100)",
+     "expected": 26214400000
+    },
+    {
+     "expr": "kv_bytes(28, 2, 128, 2, 2000)",
+     "expected": 57344000
+    },
+    {
+     "expr": "kv_bytes(32, 8, 128, 2, 0, 50)",
+     "expected": 0
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "The factor 2 is for keys and values. Everything else multiplies: per token it is 2 × layers × KV heads × head_dim × bytes, then × context × batch. A full 8K context of Llama 3.1 8B is exactly 1 GiB."
+  },
+  {
+   "id": "sd-gpu-15",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `max_requests(gpu_gb, weights_gb, overhead_gb, kv_bytes_per_token, tokens_per_request)`:\nhow many whole requests fit in the KV room left on one GPU after weights and a fixed overhead.\nGB means 10^9 bytes. If nothing is left, return 0.\n\nExample: `max_requests(80, 16.1, 3, 131072, 1250)` is `371`.",
+   "starter": "def max_requests(gpu_gb, weights_gb, overhead_gb, kv_bytes_per_token, tokens_per_request):\n    pass\n",
+   "solution": "def max_requests(gpu_gb, weights_gb, overhead_gb, kv_bytes_per_token, tokens_per_request):\n    room = (gpu_gb - weights_gb - overhead_gb) * 10**9\n    if room <= 0:\n        return 0\n    return int(room // (kv_bytes_per_token * tokens_per_request))\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "max_requests(80, 16.1, 3, 131072, 1250)",
+     "expected": 371
+    },
+    {
+     "expr": "max_requests(80, 16.1, 3, 65536, 1250)",
+     "expected": 743
+    },
+    {
+     "expr": "max_requests(80, 141.2, 3, 327680, 4400)",
+     "expected": 0
+    },
+    {
+     "expr": "max_requests(80, 76, 4, 131072, 100)",
+     "expected": 0
+    },
+    {
+     "expr": "max_requests(24, 16.1, 2, 131072, 8192)",
+     "expected": 5
+    },
+    {
+     "expr": "max_requests(80, 3.1, 2, 28672, 2000)",
+     "expected": 1306
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Room = total - weights - overhead; requests = room / (bytes per token × tokens per request), rounded down. A 70B model in bf16 does not fit on one 80 GB GPU at all, which is the point of the third test."
+  },
+  {
+   "id": "sd-gpu-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "You must decide how many GPUs to serve Llama 3.1 8B (32 layers, 8 key/value heads, head dimension 128) in bf16 with 1,000 input and 250 output tokens per\nrequest at 350 requests per second peak. Lay out the memory and throughput maths you would do,\nin order, and say which number usually decides the GPU count.",
+   "model_answer": "Weights: 8.03B × 2 B ≈ 16.1 GB. KV per token: 2 × 32 × 8 × 128 × 2 B = 128 KiB; per request 1,250 tokens ≈ 164 MB. KV room on an 80 GB GPU: about 80 × 0.9 − 16 − a few GB of activations ≈ 50 GB, roughly 300 requests at once. Concurrency needed: Little's law, 350 req/s × ~10 s per request ≈ 3,500 live sequences. Throughput: 350 × 250 = 87,500 output tokens/s; with a measured ~2,500 tokens/s per GPU at the ITL target that is 35 GPUs, i.e. about 100 live sequences each, well inside the KV room. So throughput at the latency SLO decides the count here, while KV memory would decide it for long contexts. Add headroom and N+1 per zone, and check the decode floor (16 GB / 3.35 TB/s ≈ 5 ms per step) against the ITL target.",
+   "rubric": [
+    "Weights = parameters × bytes per parameter",
+    "KV per token = 2 × layers × KV heads × head_dim × bytes, then × tokens per request",
+    "KV room per GPU and the number of requests that fit",
+    "Concurrency from Little's law and throughput from output tokens/s ÷ per-GPU tokens/s at the SLO",
+    "Says which limit binds (throughput here, KV for long contexts) and adds headroom/spares"
+   ],
+   "explain": "Memory says how many sequences a GPU can hold; throughput at the latency target says how many GPUs you need. Compute both and the larger wins."
+  }
+ ]
+}

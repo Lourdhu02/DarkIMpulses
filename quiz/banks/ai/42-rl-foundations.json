@@ -1,0 +1,328 @@
+{
+ "track": "ai",
+ "phase": "Phase 5 · Post-training and RL",
+ "order": 42,
+ "title": "RL foundations: returns, policy gradients, PPO, GAE",
+ "est_hours": 12,
+ "plan_ref": "ai/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 35,
+ "draw": 11,
+ "questions": [
+  {
+   "id": "ai-p5-rl-01",
+   "type": "code",
+   "difficulty": 1,
+   "prompt": "Write `returns(rewards, gamma)`: the discounted return G_t = r_t + gamma r_{t+1} + gamma^2 r_{t+2} + ... for every step of one finished episode.",
+   "starter": "def returns(rewards, gamma):\n    pass\n",
+   "solution": "def returns(rewards, gamma):\n    out = []\n    g = 0.0\n    for r in reversed(rewards):\n        g = r + gamma * g\n        out.append(g)\n    return out[::-1]\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "returns([1.0, 1.0, 1.0], 0.5)",
+     "expected": [
+      1.75,
+      1.5,
+      1.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "returns([0.0, 0.0, 1.0], 0.9)",
+     "expected": [
+      0.81,
+      0.9,
+      1.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "returns([], 0.9)",
+     "expected": [],
+     "tol": 1e-09
+    },
+    {
+     "expr": "returns([2.0], 0.0)",
+     "expected": [
+      2.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "returns([1.0, -1.0, 2.0], 1.0)",
+     "expected": [
+      2.0,
+      1.0,
+      2.0
+     ],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Computing backwards, G_t = r_t + gamma G_{t+1}, is O(T) instead of O(T^2). With gamma = 0 each return is just the immediate reward."
+  },
+  {
+   "id": "ai-p5-rl-02",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "A reward of 1 arrives at every step forever, with discount 0.9. What is the return from step 0?",
+   "match": "number",
+   "accept": [
+    10.0
+   ],
+   "tol": 1e-09,
+   "explain": "Geometric series: 1 / (1 - 0.9) = 10. Discounting keeps infinite-horizon returns finite; 1/(1 - gamma) is the effective horizon."
+  },
+  {
+   "id": "ai-p5-rl-03",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which expression is the REINFORCE (score-function) estimate of the policy gradient?",
+   "options": [
+    "Σ_t ∇θ π(a_t|s_t) G_t",
+    "Σ_t ∇θ log π(a_t|s_t) G_t",
+    "Σ_t ∇θ G_t",
+    "Σ_t log π(a_t|s_t) ∇θ G_t"
+   ],
+   "answer": 1,
+   "explain": "The log-derivative trick ∇π = π ∇log π turns the gradient of an expectation into an expectation of ∇log π times the return, which can be estimated from samples without differentiating the environment."
+  },
+  {
+   "id": "ai-p5-rl-04",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does subtracting a state-dependent baseline b(s) from the return leave the policy-gradient estimate unbiased?",
+   "options": [
+    "Because b(s) is small",
+    "Because E over a ~ π of ∇log π(a|s) b(s) = b(s) ∇ Σ_a π(a|s) = b(s) ∇1 = 0",
+    "Because the baseline is learned",
+    "It does not; it trades bias for variance"
+   ],
+   "answer": 1,
+   "explain": "The baseline term has zero expectation, so only variance changes. The best simple choice is close to the value function, which turns G_t - b(s_t) into an advantage estimate."
+  },
+  {
+   "id": "ai-p5-rl-05",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A softmax policy has logits [1, 0, 0] and action 0 is sampled. What is the derivative of log π(a=0) with respect to the logit of action 0? Give 4 decimals.",
+   "match": "number",
+   "accept": [
+    0.4238831152
+   ],
+   "tol": 0.0001,
+   "explain": "∂ log softmax_a / ∂ z_j = 1[j = a] - π_j. π_0 = e / (e + 2) = 0.5761, so the derivative is 0.4239. For the other logits it is -π_j."
+  },
+  {
+   "id": "ai-p5-rl-06",
+   "type": "code",
+   "difficulty": 3,
+   "prompt": "Write `gae(rewards, values, last_value, gamma, lam)`. `values[t]` is V(s_t) for t = 0..T-1 and `last_value` is V(s_T) (0 for a terminal state). With δ_t = r_t + γ V(s_{t+1}) - V(s_t), return the advantages A_t = δ_t + γλ A_{t+1}.",
+   "starter": "def gae(rewards, values, last_value, gamma, lam):\n    pass\n",
+   "solution": "def gae(rewards, values, last_value, gamma, lam):\n    adv = [0.0] * len(rewards)\n    a = 0.0\n    for t in reversed(range(len(rewards))):\n        nxt = values[t + 1] if t + 1 < len(values) else last_value\n        delta = rewards[t] + gamma * nxt - values[t]\n        a = delta + gamma * lam * a\n        adv[t] = a\n    return adv\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "gae([1.0, 1.0], [0.0, 0.0], 0.0, 1.0, 1.0)",
+     "expected": [
+      2.0,
+      1.0
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "gae([1.0, 1.0], [0.5, 0.5], 0.0, 0.9, 0.0)",
+     "expected": [
+      0.95,
+      0.5
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "gae([0.0, 0.0, 1.0], [0.2, 0.4, 0.6], 0.0, 0.99, 0.95)",
+     "expected": [
+      0.7322731,
+      0.5702,
+      0.4
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "gae([1.0], [2.0], 3.0, 0.5, 0.9)",
+     "expected": [
+      0.5
+     ],
+     "tol": 1e-09
+    },
+    {
+     "expr": "gae([], [], 0.0, 0.99, 0.95)",
+     "expected": [],
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "With λ = 0 the advantage is the one-step TD error; with λ = 1 and zero values it is the discounted return. The bootstrap value only enters the last δ (Schulman et al. 2015, *High-Dimensional Continuous Control Using Generalized Advantage Estimation*)."
+  },
+  {
+   "id": "ai-p5-rl-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "In GAE, how does λ trade bias against variance?",
+   "options": [
+    "λ = 0 gives the Monte Carlo return; λ = 1 gives the TD error",
+    "λ = 0 gives the one-step TD error (low variance, biased by the value estimate); λ = 1 gives return minus value (unbiased, high variance)",
+    "λ has no effect on bias",
+    "λ only scales the learning rate"
+   ],
+   "answer": 1,
+   "explain": "Small λ trusts the critic after one step; large λ sums more real rewards. Values around 0.95 are common."
+  },
+  {
+   "id": "ai-p5-rl-08",
+   "type": "code",
+   "difficulty": 2,
+   "prompt": "Write `ppo_objective(ratios, advantages, eps=0.2)`: the mean over samples of `min(r * A, clip(r, 1 - eps, 1 + eps) * A)` (the quantity to maximise).",
+   "starter": "def ppo_objective(ratios, advantages, eps=0.2):\n    pass\n",
+   "solution": "def ppo_objective(ratios, advantages, eps=0.2):\n    tot = 0.0\n    for r, a in zip(ratios, advantages):\n        c = min(max(r, 1 - eps), 1 + eps)\n        tot += min(r * a, c * a)\n    return tot / len(ratios)\n",
+   "setup": "",
+   "tests": [
+    {
+     "expr": "ppo_objective([1.0], [2.0])",
+     "expected": 2.0,
+     "tol": 1e-09
+    },
+    {
+     "expr": "ppo_objective([1.5], [2.0])",
+     "expected": 2.4,
+     "tol": 1e-09
+    },
+    {
+     "expr": "ppo_objective([0.5], [-1.0])",
+     "expected": -0.8,
+     "tol": 1e-09
+    },
+    {
+     "expr": "ppo_objective([0.5], [1.0])",
+     "expected": 0.5,
+     "tol": 1e-09
+    },
+    {
+     "expr": "ppo_objective([1.5, 0.7], [-1.0, -2.0], 0.1)",
+     "expected": -1.65,
+     "tol": 1e-09
+    }
+   ],
+   "time_limit_s": 5,
+   "explain": "Clipping only ever removes incentive: with A > 0 the objective stops rising above 1 + eps, with A < 0 it stops rising below 1 - eps. The min keeps the unclipped value when it is worse (Schulman et al. 2017)."
+  },
+  {
+   "id": "ai-p5-rl-09",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "PPO clipped objective for one sample with ratio 0.5, advantage -1 and ε = 0.2. What is its value?",
+   "match": "number",
+   "accept": [
+    -0.8
+   ],
+   "tol": 1e-09,
+   "explain": "Unclipped: -0.5. Clipped ratio 0.8 gives -0.8. The min is -0.8, a constant in θ, so this sample gives no gradient pushing the ratio further down."
+  },
+  {
+   "id": "ai-p5-rl-10",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why does PPO clip the probability ratio?",
+   "options": [
+    "To normalise rewards",
+    "To keep each update close to the policy that collected the data, so several epochs of minibatch updates on the same samples do not move the policy too far",
+    "To make the value function converge",
+    "To replace the discount factor"
+   ],
+   "answer": 1,
+   "explain": "The importance ratio is only trustworthy near 1. Clipping is a cheap substitute for TRPO's KL trust region; Schulman et al. 2017 found ε = 0.2 worked best among the values they tried."
+  },
+  {
+   "id": "ai-p5-rl-11",
+   "type": "short",
+   "difficulty": 1,
+   "prompt": "TD error with reward 1, discount 0.9, V(s') = 2 and V(s) = 2.5. Give 2 decimals.",
+   "match": "number",
+   "accept": [
+    0.3
+   ],
+   "tol": 1e-09,
+   "explain": "δ = r + γ V(s') - V(s) = 1 + 1.8 - 2.5 = 0.3: the step went better than the critic expected."
+  },
+  {
+   "id": "ai-p5-rl-12",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Which method is on-policy?",
+   "options": [
+    "Q-learning",
+    "REINFORCE: its gradient is an expectation under the current policy, so data from an older policy needs importance weighting",
+    "DQN with a replay buffer",
+    "Offline behaviour cloning"
+   ],
+   "answer": 1,
+   "explain": "PPO is also on-policy but tolerates slightly stale data thanks to the ratio and clipping. Q-learning learns the greedy policy's values from any behaviour data."
+  },
+  {
+   "id": "ai-p5-rl-13",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "In an MDP, what does the discount factor γ < 1 do?",
+   "options": [
+    "Makes rewards negative",
+    "Weights near-term rewards more than distant ones and keeps infinite-horizon returns finite",
+    "Sets the learning rate",
+    "Controls exploration"
+   ],
+   "answer": 1,
+   "explain": "A reward k steps ahead is weighted by γ^k (Sutton and Barto, chapter 3)."
+  },
+  {
+   "id": "ai-p5-rl-14",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Why is an entropy bonus often added to the policy objective?",
+   "options": [
+    "To reduce memory use",
+    "To discourage the policy from collapsing early onto a few actions, keeping exploration going",
+    "To make the value function unbiased",
+    "To clip the ratio"
+   ],
+   "answer": 1,
+   "explain": "Entropy of the action distribution falls as the policy commits. A small bonus slows that collapse; too large a bonus keeps the policy random."
+  },
+  {
+   "id": "ai-p5-rl-15",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A policy-gradient agent gets a reward only at the end of long episodes and learns very slowly, with noisy gradients. Which change most directly reduces the variance?",
+   "options": [
+    "Increase the learning rate",
+    "Add a learned value baseline (actor-critic with advantages, for example GAE)",
+    "Remove discounting",
+    "Use a larger network"
+   ],
+   "answer": 1,
+   "explain": "The return's variance grows with episode length. A baseline removes the part of the return predictable from the state; bootstrapping with λ < 1 trades a little bias for much less variance."
+  },
+  {
+   "id": "ai-p5-rl-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Derive the policy-gradient theorem in its REINFORCE form for episodic tasks, and explain why rewards before time t can be dropped from the term multiplying ∇log π(a_t|s_t).",
+   "model_answer": "J(θ) = E_τ~πθ [R(τ)], with p(τ) = p(s_0) Π π(a_t|s_t) p(s_{t+1}|s_t, a_t). ∇J = Σ_τ ∇p(τ) R(τ) = Σ_τ p(τ) ∇log p(τ) R(τ). The dynamics do not depend on θ, so ∇log p(τ) = Σ_t ∇log π(a_t|s_t). Hence ∇J = E[Σ_t ∇log π(a_t|s_t) R(τ)]. For the term at time t, rewards earned before t are already determined given the history up to s_t, and E[∇log π(a_t|s_t) | history] = 0, so their contribution has zero expectation; only the reward-to-go G_t remains, which lowers variance. The same argument allows subtracting any baseline b(s_t). The estimator is the sample average of Σ_t ∇log π(a_t|s_t)(G_t - b(s_t)).",
+   "rubric": [
+    "Write J as an expectation over trajectories and apply the log-derivative trick",
+    "Dynamics terms vanish from ∇log p(τ) because they do not depend on θ",
+    "Past rewards drop out because E[∇log π(a_t|s_t)] = 0 given the past (causality)",
+    "Baseline subtraction by the same zero-expectation argument",
+    "Final Monte Carlo estimator with reward-to-go"
+   ],
+   "explain": "Every later method (actor-critic, PPO, GRPO) starts from this estimator and changes only what multiplies ∇log π."
+  }
+ ]
+}

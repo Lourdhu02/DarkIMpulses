@@ -1,0 +1,227 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 2: Intermediate",
+  "order": 5,
+  "title": "Dates, strings, JSONB and arrays",
+  "est_hours": 11,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-type-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does `SELECT date_trunc('month', timestamp '2026-03-17 14:05:00');` return?",
+      "options": [
+        "`2026-03-01 00:00:00`",
+        "`2026-03-17 00:00:00`",
+        "`2026-03-31 23:59:59`",
+        "`3`"
+      ],
+      "answer": 0,
+      "explain": "`date_trunc` keeps the value's type and zeroes every field below the given unit. It is the usual key for \"per month\" grouping."
+    },
+    {
+      "id": "pg-type-02",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "2026-12-11 is a Friday. What does `SELECT extract(dow FROM date '2026-12-11');` return?",
+      "match": "number",
+      "accept": [
+        5
+      ],
+      "explain": "`dow` counts from Sunday = 0 to Saturday = 6. `isodow` counts Monday = 1 to Sunday = 7."
+    },
+    {
+      "id": "pg-type-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What are the result types of `date '2026-03-01' - date '2026-02-01'` and of `timestamp '2026-03-01' - timestamp '2026-02-01'`?",
+      "options": [
+        "`integer` (28) and `interval` (28 days)",
+        "Both `interval`",
+        "Both `integer`",
+        "`interval` and `integer`"
+      ],
+      "answer": 0,
+      "explain": "Subtracting dates gives a number of days; subtracting timestamps gives an `interval`."
+    },
+    {
+      "id": "pg-type-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does a `timestamptz` (`timestamp with time zone`) column actually store?",
+      "options": [
+        "An absolute instant, kept internally in UTC and shown in the session's `TimeZone` setting",
+        "The local time plus the name of the zone it was written in",
+        "The local time only, with no zone",
+        "A text value including the offset"
+      ],
+      "answer": 0,
+      "explain": "Input with an offset or zone is converted to UTC; output is converted to the session time zone. The original zone is not stored. `timestamp` without time zone stores a wall-clock reading with no zone."
+    },
+    {
+      "id": "pg-type-05",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "`ts` is a `timestamptz`. What type does `ts AT TIME ZONE 'Asia/Kolkata'` return?",
+      "options": [
+        "`timestamp without time zone`: the wall-clock time in Kolkata",
+        "`timestamptz` shifted by +05:30",
+        "`text`",
+        "`interval`"
+      ],
+      "answer": 0,
+      "explain": "`timestamptz AT TIME ZONE z` gives the local time in `z` as a plain `timestamp`. The reverse, `timestamp AT TIME ZONE z`, interprets a wall-clock time as being in `z` and returns `timestamptz`."
+    },
+    {
+      "id": "pg-type-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does `SELECT date '2026-01-31' + interval '1 month';` return?",
+      "options": [
+        "`2026-02-28 00:00:00`",
+        "`2026-03-03 00:00:00`",
+        "`2026-03-02`",
+        "An error: February has no 31st"
+      ],
+      "answer": 0,
+      "explain": "Adding months keeps the day of month but clamps it to the last day of the target month. The result of `date + interval` is a `timestamp`."
+    },
+    {
+      "id": "pg-type-07",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does `SELECT split_part('2026-12-11', '-', 2);` return?",
+      "match": "exact",
+      "accept": [
+        "12",
+        "'12'"
+      ],
+      "explain": "`split_part(text, delimiter, n)` returns the n-th field, counting from 1. Negative `n` counts from the end."
+    },
+    {
+      "id": "pg-type-08",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "For one group, which call returns a PostgreSQL array of all `title` values?",
+      "options": [
+        "`array_agg(title)`",
+        "`string_agg(title)`",
+        "`array(title)`",
+        "`unnest(title)`"
+      ],
+      "answer": 0,
+      "explain": "`array_agg` collects values into an array; `string_agg(expr, delimiter)` concatenates text with a delimiter. Both accept `ORDER BY` inside the call."
+    },
+    {
+      "id": "pg-type-09",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`doc` is `jsonb` holding `{\"user\": {\"name\": \"Ana\", \"age\": 31}}`. Which expression returns the **text** `Ana`?",
+      "options": [
+        "`doc->'user'->>'name'`",
+        "`doc->'user'->'name'`",
+        "`doc->>'user'->>'name'`",
+        "`doc['user.name']`"
+      ],
+      "answer": 0,
+      "explain": "`->` returns `jsonb` (so `\"Ana\"` with quotes), `->>` returns `text`. `doc->>'user'` is already text, and text has no `->>` operator. `#>> '{user,name}'` is a path alternative."
+    },
+    {
+      "id": "pg-type-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which query finds rows whose `jsonb` column `doc` has `\"vip\"` in its `tags` array, and can use a GIN index on `doc`?",
+      "options": [
+        "`WHERE doc @> '{\"tags\": [\"vip\"]}'`",
+        "`WHERE doc->>'tags' LIKE '%vip%'`",
+        "`WHERE doc->'tags' = '\"vip\"'`",
+        "`WHERE 'vip' IN (doc->'tags')`"
+      ],
+      "answer": 0,
+      "explain": "`@>` tests containment and is supported by both GIN operator classes for `jsonb` (`jsonb_ops` and the smaller `jsonb_path_ops`). The `LIKE` on text is fragile and cannot use that index."
+    },
+    {
+      "id": "pg-type-11",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which statement about `json` and `jsonb` is correct?",
+      "options": [
+        "`jsonb` stores a parsed binary form: it drops whitespace, does not keep key order, keeps only the last of duplicate keys, and can be indexed",
+        "`json` is faster to query because it is parsed once",
+        "`jsonb` keeps the exact input text",
+        "Only `json` supports the `->` operator"
+      ],
+      "answer": 0,
+      "explain": "`json` stores the input text and reparses it on each use. `jsonb` is slightly slower to write and much faster to process. Prefer `jsonb` unless you must keep the exact text."
+    },
+    {
+      "id": "pg-type-12",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does `SELECT (ARRAY[10, 20, 30])[1];` return?",
+      "match": "number",
+      "accept": [
+        10
+      ],
+      "explain": "PostgreSQL arrays are 1-based by default. An out-of-range subscript returns `NULL`, not an error."
+    },
+    {
+      "id": "pg-type-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "An application passes a list of ids as one array parameter `$1`. Which filter is correct?",
+      "options": [
+        "`WHERE id = ANY($1)`",
+        "`WHERE id IN $1`",
+        "`WHERE id IN ($1)`",
+        "`WHERE $1 @> id`"
+      ],
+      "answer": 0,
+      "explain": "`= ANY(array)` compares against every element. `IN (...)` expects a list of expressions or a subquery; `IN ($1)` compares `id` with the whole array."
+    },
+    {
+      "id": "pg-type-14",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "How many rows does `SELECT * FROM unnest(ARRAY[[1, 2], [3, 4]]);` return?",
+      "match": "number",
+      "accept": [
+        4
+      ],
+      "explain": "`unnest` expands every element of a multidimensional array in storage order, not one row per sub-array. `WITH ORDINALITY` adds a position column."
+    },
+    {
+      "id": "pg-type-15",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does `SELECT regexp_replace('a-b-c', '-', '+');` return?",
+      "options": [
+        "`a+b-c`",
+        "`a+b+c`",
+        "`+`",
+        "`a-b-c`"
+      ],
+      "answer": 0,
+      "explain": "Without the `'g'` flag, `regexp_replace` replaces only the first match. `regexp_replace('a-b-c', '-', '+', 'g')` replaces all."
+    },
+    {
+      "id": "pg-type-16",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "A table records when users place orders from many countries. Should `ordered_at` be `timestamp` or `timestamptz`, and how do you produce a daily report in each user's local time?",
+      "model_answer": "Use `timestamptz`. It stores an absolute instant (internally UTC), so values from different zones compare and sort correctly, and conversions happen on input and output according to the session `TimeZone`. A plain `timestamp` stores a wall-clock reading without saying which zone it belongs to, so it becomes ambiguous as soon as more than one zone is involved, and daylight-saving changes make some local times repeat or not exist. For local reports, convert at query time: `date_trunc('day', ordered_at AT TIME ZONE u.tz)` groups by the user's local day, where `u.tz` is an IANA name such as `Europe/Paris` stored per user. Keep the session time zone at UTC on servers so results do not depend on client settings.",
+      "rubric": [
+        "Choose `timestamptz` because it stores an absolute instant",
+        "`timestamp` is ambiguous across zones and daylight saving",
+        "Display and arithmetic follow the session `TimeZone` setting",
+        "Convert with `AT TIME ZONE` (IANA zone names) for local reporting",
+        "Group by `date_trunc('day', ...)` on the converted local time"
+      ],
+      "explain": "Store instants; convert only for presentation."
+    }
+  ]
+}

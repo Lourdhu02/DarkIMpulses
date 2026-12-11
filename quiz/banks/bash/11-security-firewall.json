@@ -1,0 +1,227 @@
+{
+  "track": "bash",
+  "phase": "Week 6 · Security and logs",
+  "order": 11,
+  "title": "Security & firewall",
+  "est_hours": 3,
+  "plan_ref": "bash/11-security-firewall.md",
+  "pass_mark": 80,
+  "time_limit_min": 20,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "bash-11-01",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You are logged in to a fresh cloud server over SSH. Which order is safe?",
+      "options": [
+        "`sudo ufw enable`, then `sudo ufw allow OpenSSH`",
+        "`sudo ufw default deny incoming`, `sudo ufw enable`, then `sudo ufw limit OpenSSH`",
+        "`sudo ufw default deny incoming`, `sudo ufw limit OpenSSH`, then `sudo ufw enable`",
+        "`sudo ufw enable` alone: ufw allows SSH by default"
+      ],
+      "answer": 2,
+      "explain": "Enabling ufw with a deny default before SSH is allowed locks you out. Allow, check, then enable."
+    },
+    {
+      "id": "bash-11-02",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What does `sudo ufw limit ssh` do that `sudo ufw allow ssh` does not?",
+      "options": [
+        "It allows SSH only from the local network",
+        "It allows SSH but blocks an IP that opens 6 or more connections within 30 seconds",
+        "It limits each SSH session to 30 minutes",
+        "It allows only key-based logins"
+      ],
+      "answer": 1,
+      "explain": "`limit` is allow plus rate limiting, a cheap brake on password guessing."
+    },
+    {
+      "id": "bash-11-03",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\necho a > a.bin; echo b > b.bin\nsha256sum a.bin b.bin > SHA256SUMS\necho x >> b.bin\nsha256sum -c SHA256SUMS; echo \"rc=$?\"\n```",
+      "options": [
+        "`a.bin: OK`, `b.bin: OK`, `rc=0`",
+        "`a.bin: OK`, `b.bin: FAILED`, a warning that 1 computed checksum did NOT match, `rc=1`",
+        "`a.bin: OK`, `b.bin: FAILED`, `rc=0`",
+        "Only `rc=1`: `-c` is silent"
+      ],
+      "answer": 1,
+      "explain": "Appending to `b.bin` changed its hash. `sha256sum -c` reports each file, warns about the mismatch and exits 1."
+    },
+    {
+      "id": "bash-11-04",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "You checked `sha256sum -c SHA256SUMS` and it passed. What does `gpg --verify SHA256SUMS.gpg SHA256SUMS` add?",
+      "options": [
+        "Nothing; it repeats the hash check",
+        "It proves the hash list itself was signed by the vendor's key, so an attacker did not swap both file and hashes",
+        "It decrypts the download",
+        "It checks that the file is not a virus"
+      ],
+      "answer": 1,
+      "explain": "The hash proves the file is intact. The signature proves the hash list came from the vendor."
+    },
+    {
+      "id": "bash-11-05",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "What does this print?\n\n```bash\n(umask 077; echo k > s.env); stat -c '%A %n' s.env\n```",
+      "options": [
+        "`-rw-r--r-- s.env`",
+        "`-rwx------ s.env`",
+        "`-rw------- s.env`",
+        "`----rwxrwx s.env`"
+      ],
+      "answer": 2,
+      "explain": "New files start from 666; umask 077 removes all group and other bits, leaving 600. The subshell keeps the umask change local."
+    },
+    {
+      "id": "bash-11-06",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "Your hardening file sets `PasswordAuthentication no`, but `sudo sshd -T` still shows `passwordauthentication yes`. The file is `/etc/ssh/sshd_config.d/99-hardening.conf` and the image also has `50-cloud-init.conf`. Why?",
+      "options": [
+        "sshd reads only `sshd_config`, never the `.d` folder",
+        "Drop-in files load in name order and the first value wins, so `50-cloud-init.conf` set it first; rename yours `00-...`",
+        "The last value wins and `99` is last, so sshd needs a reboot",
+        "`sshd -T` shows defaults, not the effective config"
+      ],
+      "answer": 1,
+      "explain": "For sshd the first value read wins. A cloud image's `50-cloud-init.conf` may set `PasswordAuthentication yes`; a `00-` prefix makes yours load first."
+    },
+    {
+      "id": "bash-11-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A container started with `-p 8888:8888` is reachable from the internet although ufw denies incoming traffic. Why, and what is the fix?",
+      "options": [
+        "ufw only filters UDP; use `ufw deny 8888/tcp`",
+        "Docker writes its own iptables rules that bypass ufw; publish as `127.0.0.1:8888:8888` instead",
+        "The container runs as root; add `--user`",
+        "ufw needs a reboot after Docker starts"
+      ],
+      "answer": 1,
+      "explain": "Published Docker ports skip ufw. Binding to `127.0.0.1` keeps the port private; reach it with an SSH tunnel."
+    },
+    {
+      "id": "bash-11-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Given these `ss -tulpn` lines (columns trimmed), what does the audit command print besides the header?\n\n```text\ntcp LISTEN 0 128 127.0.0.1:8888 0.0.0.0:*\ntcp LISTEN 0 128 0.0.0.0:22     0.0.0.0:*\ntcp LISTEN 0 128 [::1]:6006     [::]:*\ntcp LISTEN 0 128 0.0.0.0:8000   0.0.0.0:*\n```\n\n```bash\nawk 'NR==1 || $5 !~ /^(127\\.0\\.0\\.1|\\[::1\\])/'\n```",
+      "options": [
+        "The `8888` and `6006` lines",
+        "The `22` and `8000` lines",
+        "Only the `22` line",
+        "All four lines"
+      ],
+      "answer": 1,
+      "explain": "The filter drops listeners bound to localhost. `0.0.0.0` means all interfaces, so 22 and 8000 are reachable from outside and must be expected."
+    },
+    {
+      "id": "bash-11-09",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "Type the command that shows ufw's state, default policies and rules.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?ufw\\s+status(\\s+verbose)?"
+      ],
+      "explain": "`sudo ufw status verbose`. `status numbered` adds rule numbers for deletion."
+    },
+    {
+      "id": "bash-11-10",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that tests the sshd configuration for syntax errors before you reload it.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?(/usr/sbin/)?sshd\\s+-t"
+      ],
+      "explain": "`sudo sshd -t` prints nothing when the config is valid. Run it, then `sudo systemctl reload ssh`, with a second session open."
+    },
+    {
+      "id": "bash-11-11",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the command that shows failures and banned IPs for fail2ban's SSH jail.",
+      "match": "regex",
+      "accept": [
+        "(sudo\\s+)?fail2ban-client\\s+status\\s+sshd"
+      ],
+      "explain": "`sudo fail2ban-client status sshd`. `set sshd unbanip ADDR` lifts a ban."
+    },
+    {
+      "id": "bash-11-12",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Type the bash command that reads a token into the variable `HF_TOKEN` without echoing it and without the token landing in history.",
+      "match": "regex",
+      "accept": [
+        "read\\s+(-rs|-sr|-r\\s+-s|-s\\s+-r)(p\\s*('[^']*'|\"[^\"]*\"))?(\\s+-p\\s*('[^']*'|\"[^\"]*\"))?\\s+HF_TOKEN(\\s*(&&|;)\\s*export\\s+HF_TOKEN)?",
+        "read\\s+-rsp\\s*('[^']*'|\"[^\"]*\")\\s+HF_TOKEN(\\s*(&&|;)\\s*export\\s+HF_TOKEN)?"
+      ],
+      "explain": "`read -rs HF_TOKEN`: `-s` hides input, `-r` keeps backslashes. Add `export HF_TOKEN` for child processes."
+    },
+    {
+      "id": "bash-11-13",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "A token was committed in `.env`. You run `git rm --cached .env` and add `.env` to `.gitignore`. What is still required?",
+      "options": [
+        "Nothing; the token is gone",
+        "`chmod 600 .env`",
+        "Rotate the token: it is still in the repository history",
+        "Run `history -c`"
+      ],
+      "answer": 2,
+      "explain": "`git rm --cached` stops tracking from now on; earlier commits still contain the secret. Treat it as leaked and rotate it."
+    },
+    {
+      "id": "bash-11-14",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "On Ubuntu 26.04, `last` says command not found. Why?",
+      "options": [
+        "Login records are disabled in WSL",
+        "26.04 dropped `last`/`lastb` from util-linux; `sudo apt install wtmpdb` brings `last` back",
+        "`last` needs sudo",
+        "It was renamed `lastlog2`"
+      ],
+      "answer": 1,
+      "explain": "The `wtmpdb` package provides `last`. For failed logins use the SSH journal or `/var/log/auth.log`."
+    },
+    {
+      "id": "bash-11-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "You must give a teammate access to JupyterLab on a GPU server. Explain how to do it without opening any port besides SSH, and why it is safer than `--ip 0.0.0.0`.",
+      "model_answer": "Start Jupyter bound to loopback: `jupyter lab --no-browser --ip 127.0.0.1 --port 8888`, ideally inside tmux. The teammate runs `ssh -N -L 8888:localhost:8888 user@server` and opens `http://localhost:8888` with the token. The firewall keeps its default deny; only SSH is open, rate-limited and key-only. With `0.0.0.0` the port listens on every interface, so anyone who reaches the host (or a misconfigured firewall or Docker rule) can hit Jupyter, which executes code. With a tunnel, only someone holding an SSH key can reach it.",
+      "rubric": [
+        "Bind Jupyter to `127.0.0.1`, not `0.0.0.0`",
+        "Reach it with `ssh -N -L 8888:localhost:8888 user@server`",
+        "The firewall stays default deny; only SSH is open",
+        "Access then requires an SSH key, and Jupyter runs arbitrary code if exposed"
+      ],
+      "explain": "Small surface: everything except SSH binds to localhost and is reached through a tunnel."
+    },
+    {
+      "id": "bash-11-16",
+      "type": "explain",
+      "difficulty": 2,
+      "prompt": "Write the lines of an sshd drop-in file that make a server keys-only, with no root login and one allowed user `alice`, and the commands to apply it safely.",
+      "model_answer": "Create `/etc/ssh/sshd_config.d/00-hardening.conf` with `PasswordAuthentication no`, `KbdInteractiveAuthentication no`, `PermitRootLogin no`, `PubkeyAuthentication yes`, `AllowUsers alice`. Keep a second SSH session open. Run `sudo sshd -t && sudo systemctl reload ssh`, then confirm with `sudo sshd -T | grep -Ei 'passwordauthentication|permitrootlogin'`. The `00-` prefix makes it load before files such as `50-cloud-init.conf`, because the first value wins.",
+      "rubric": [
+        "`PasswordAuthentication no` (and `KbdInteractiveAuthentication no`)",
+        "`PermitRootLogin no` and `AllowUsers alice`",
+        "File named `00-...` in `sshd_config.d` because the first value wins",
+        "`sshd -t` before `systemctl reload ssh`, with a second session open",
+        "Confirm with `sshd -T`"
+      ],
+      "explain": "Test, reload, verify, and never close your only session while changing SSH."
+    }
+  ]
+}

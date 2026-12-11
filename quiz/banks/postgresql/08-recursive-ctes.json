@@ -1,0 +1,476 @@
+{
+  "track": "postgresql",
+  "phase": "Phase 3: Interview-hard SQL",
+  "order": 8,
+  "title": "Recursive CTEs",
+  "est_hours": 6,
+  "plan_ref": "postgresql/ROADMAP.md",
+  "pass_mark": 80,
+  "time_limit_min": 25,
+  "draw": 10,
+  "questions": [
+    {
+      "id": "pg-rec-01",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "What are the two parts of a recursive CTE, and when does the recursion stop?",
+      "options": [
+        "A non-recursive anchor term, then `UNION [ALL]` and a recursive term; it stops when an iteration adds no new rows",
+        "Two recursive terms joined by `JOIN`; it stops after 100 levels",
+        "An anchor term only; PostgreSQL repeats it until `LIMIT`",
+        "A recursive term then an anchor; it stops when the anchor returns `NULL`"
+      ],
+      "answer": 0,
+      "explain": "PostgreSQL evaluates the anchor into a working table, then repeatedly runs the recursive term against the latest working table until it is empty."
+    },
+    {
+      "id": "pg-rec-02",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "In a recursive CTE over a graph that has a cycle, what is the effect of using `UNION` instead of `UNION ALL`?",
+      "options": [
+        "Rows that duplicate earlier result rows are discarded, which stops the loop if the repeated rows are identical",
+        "Nothing: both always terminate",
+        "`UNION` is not allowed in recursive CTEs",
+        "`UNION` makes the query depth-first"
+      ],
+      "answer": 0,
+      "explain": "If each row carries a growing column (a path or depth), repeated nodes are no longer identical rows and `UNION` does not help; then you need explicit cycle checks or the `CYCLE` clause."
+    },
+    {
+      "id": "pg-rec-03",
+      "type": "short",
+      "difficulty": 1,
+      "prompt": "What does this return?\n\n```sql\nWITH RECURSIVE n(x) AS (\n  SELECT 1\n  UNION ALL\n  SELECT x * 2 FROM n WHERE x < 100\n)\nSELECT max(x) FROM n;\n```",
+      "match": "number",
+      "accept": [
+        128
+      ],
+      "explain": "The condition is checked on the previous row: 64 < 100 still produces 128, and 128 produces nothing. The sequence is 1, 2, 4, ..., 128."
+    },
+    {
+      "id": "pg-rec-04",
+      "type": "short",
+      "difficulty": 2,
+      "prompt": "Same query as above. How many rows does `SELECT count(*) FROM n` return?",
+      "match": "number",
+      "accept": [
+        8
+      ],
+      "explain": "1, 2, 4, 8, 16, 32, 64, 128: eight rows."
+    },
+    {
+      "id": "pg-rec-05",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "How do you stop a recursive walk over `edges(src, dst)` from looping forever on a cycle in PostgreSQL?",
+      "options": [
+        "Carry the visited nodes in an array and skip a node already in it (`WHERE NOT e.dst = ANY(path)`), or use the `CYCLE` clause",
+        "Add `ORDER BY` inside the recursive term",
+        "Use `UNION ALL`",
+        "Add `DISTINCT` in the anchor"
+      ],
+      "answer": 0,
+      "explain": "A path array (`ARRAY[src]`, then `path || dst`) records the route; the `CYCLE id SET is_cycle USING path` clause does the same bookkeeping for you."
+    },
+    {
+      "id": "pg-rec-06",
+      "type": "mcq",
+      "difficulty": 1,
+      "prompt": "Which is the simplest way in PostgreSQL to produce the integers 1 to 10, or every day of a month?",
+      "options": [
+        "`generate_series(1, 10)` or `generate_series(start, stop, interval '1 day')`",
+        "A recursive CTE is the only way",
+        "`range(1, 10)`",
+        "`SELECT 1 TO 10`"
+      ],
+      "answer": 0,
+      "explain": "`generate_series` is a set-returning function for numbers and timestamps. A recursive CTE is the portable equivalent."
+    },
+    {
+      "id": "pg-rec-07",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Walking an org chart from the CEO down, how do you return each person's level?",
+      "options": [
+        "Select `1 AS depth` in the anchor and `parent.depth + 1` in the recursive term",
+        "Use `row_number()` in the anchor",
+        "Count rows with `count(*)` in the recursive term",
+        "Use `level` like a pseudo-column"
+      ],
+      "answer": 0,
+      "explain": "Carry a counter column through the recursion. It also lets you stop at a maximum depth with `WHERE depth < n`."
+    },
+    {
+      "id": "pg-rec-08",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "Which of these is **not** allowed in the recursive term of a PostgreSQL recursive CTE?",
+      "options": [
+        "An aggregate function such as `count(*)`",
+        "A join with another table",
+        "A `WHERE` condition",
+        "Arithmetic on columns of the CTE"
+      ],
+      "answer": 0,
+      "explain": "The recursive term must reference the CTE once and may not aggregate over it. Aggregate in the outer query instead."
+    },
+    {
+      "id": "pg-rec-09",
+      "type": "mcq",
+      "difficulty": 3,
+      "prompt": "What does `SEARCH BREADTH FIRST BY id SET ordercol` add to a recursive CTE in PostgreSQL?",
+      "options": [
+        "A column you can `ORDER BY` to get rows in breadth-first order",
+        "It changes the recursion from depth-first to breadth-first execution",
+        "It removes duplicate ids",
+        "It limits recursion to one level"
+      ],
+      "answer": 0,
+      "explain": "PostgreSQL's evaluation order is not something to rely on; `SEARCH DEPTH FIRST` or `BREADTH FIRST` computes an ordering column, and the outer query sorts by it."
+    },
+    {
+      "id": "pg-rec-10",
+      "type": "mcq",
+      "difficulty": 2,
+      "prompt": "`categories(id, parent_id)`. You need every ancestor of category 42. In the recursive term, how do you join?",
+      "options": [
+        "`JOIN categories c ON c.id = anc.parent_id`",
+        "`JOIN categories c ON c.parent_id = anc.id`",
+        "`JOIN categories c ON c.id = anc.id`",
+        "`CROSS JOIN categories c`"
+      ],
+      "answer": 0,
+      "explain": "Going up, the next row is the current row's parent. Going down (descendants) is `c.parent_id = cur.id`. Swapping them is the most common bug."
+    },
+    {
+      "id": "pg-rec-11",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "Return every direct or indirect report of the employee with `id = 1`, as `id`, `name` and `depth` (1 for direct reports). Order by `depth`, then `id`.\n\n```sql\nCREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\nINSERT INTO staff VALUES\n  (1, 'CEO', NULL), (2, 'CTO', 1), (3, 'CFO', 1), (4, 'Dev', 2), (5, 'Ops', 2), (6, 'Jr', 4), (7, 'Acct', 3);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        WITH RECURSIVE reports AS (\n            SELECT id, name, 1 AS depth FROM staff WHERE boss_id = 1\n            UNION ALL\n            SELECT s.id, s.name, r.depth + 1 FROM staff s JOIN reports r ON s.boss_id = r.id\n        )\n        SELECT id, name, depth FROM reports ORDER BY depth, id\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\\nINSERT INTO staff VALUES\\n  (1, 'CEO', NULL), (2, 'CTO', 1), (3, 'CFO', 1), (4, 'Dev', 2), (5, 'Ops', 2), (6, 'Jr', 4), (7, 'Acct', 3);\\n\", 'alone': \"CREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\\nINSERT INTO staff VALUES (1, 'CEO', NULL), (2, 'Other', NULL);\\n\", 'chain': \"CREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\\nINSERT INTO staff VALUES (1, 'A', NULL), (5, 'B', 1), (3, 'C', 5), (2, 'D', 3), (9, 'E', 7), (7, 'F', NULL);\\n\", 'empty': 'CREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              2,
+              "CTO",
+              1
+            ],
+            [
+              3,
+              "CFO",
+              1
+            ],
+            [
+              4,
+              "Dev",
+              2
+            ],
+            [
+              5,
+              "Ops",
+              2
+            ],
+            [
+              7,
+              "Acct",
+              2
+            ],
+            [
+              6,
+              "Jr",
+              3
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'alone')",
+          "expected": []
+        },
+        {
+          "expr": "run(query(), 'chain')",
+          "expected": [
+            [
+              5,
+              "B",
+              1
+            ],
+            [
+              3,
+              "C",
+              2
+            ],
+            [
+              2,
+              "D",
+              3
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "The anchor finds direct reports; each iteration finds the reports of the previous level and adds one to the depth."
+    },
+    {
+      "id": "pg-rec-12",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "For every employee return `id` and `path`: the names from the top boss down to the employee joined by `' > '` (for example `CEO > CTO > Dev`). Top bosses have `boss_id` `NULL`. Order by `id`.\n\n```sql\nCREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\nINSERT INTO staff VALUES\n  (1, 'CEO', NULL), (2, 'CTO', 1), (3, 'CFO', 1), (4, 'Dev', 2), (5, 'Ops', 2), (6, 'Jr', 4), (7, 'Acct', 3);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        WITH RECURSIVE tree AS (\n            SELECT id, name AS path FROM staff WHERE boss_id IS NULL\n            UNION ALL\n            SELECT s.id, t.path || ' > ' || s.name FROM staff s JOIN tree t ON s.boss_id = t.id\n        )\n        SELECT id, path FROM tree ORDER BY id\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\\nINSERT INTO staff VALUES\\n  (1, 'CEO', NULL), (2, 'CTO', 1), (3, 'CFO', 1), (4, 'Dev', 2), (5, 'Ops', 2), (6, 'Jr', 4), (7, 'Acct', 3);\\n\", 'alone': \"CREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\\nINSERT INTO staff VALUES (1, 'CEO', NULL), (2, 'Other', NULL);\\n\", 'chain': \"CREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\\nINSERT INTO staff VALUES (1, 'A', NULL), (5, 'B', 1), (3, 'C', 5), (2, 'D', 3), (9, 'E', 7), (7, 'F', NULL);\\n\", 'empty': 'CREATE TABLE staff (id int PRIMARY KEY, name text, boss_id int);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              1,
+              "CEO"
+            ],
+            [
+              2,
+              "CEO > CTO"
+            ],
+            [
+              3,
+              "CEO > CFO"
+            ],
+            [
+              4,
+              "CEO > CTO > Dev"
+            ],
+            [
+              5,
+              "CEO > CTO > Ops"
+            ],
+            [
+              6,
+              "CEO > CTO > Dev > Jr"
+            ],
+            [
+              7,
+              "CEO > CFO > Acct"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'alone')",
+          "expected": [
+            [
+              1,
+              "CEO"
+            ],
+            [
+              2,
+              "Other"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'chain')",
+          "expected": [
+            [
+              1,
+              "A"
+            ],
+            [
+              2,
+              "A > B > C > D"
+            ],
+            [
+              3,
+              "A > B > C"
+            ],
+            [
+              5,
+              "A > B"
+            ],
+            [
+              7,
+              "F"
+            ],
+            [
+              9,
+              "F > E"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'empty')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Start from the roots and append the child's name to the parent's path at each step. `||` is standard string concatenation."
+    },
+    {
+      "id": "pg-rec-13",
+      "type": "code",
+      "difficulty": 3,
+      "prompt": "Return the distinct airports (`dst`) reachable from `'A'` in **at most two** flights, excluding `'A'` itself. Order by airport.\n\n```sql\nCREATE TABLE flights (src text, dst text);\nINSERT INTO flights VALUES ('A', 'B'), ('B', 'C'), ('C', 'D'), ('A', 'E'), ('E', 'C'), ('B', 'A'), ('F', 'A');\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        WITH RECURSIVE hops AS (\n            SELECT dst, 1 AS legs FROM flights WHERE src = 'A'\n            UNION ALL\n            SELECT f.dst, h.legs + 1 FROM flights f JOIN hops h ON f.src = h.dst WHERE h.legs < 2\n        )\n        SELECT DISTINCT dst FROM hops WHERE dst <> 'A' ORDER BY dst\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': \"CREATE TABLE flights (src text, dst text);\\nINSERT INTO flights VALUES ('A', 'B'), ('B', 'C'), ('C', 'D'), ('A', 'E'), ('E', 'C'), ('B', 'A'), ('F', 'A');\\n\", 'loop': \"CREATE TABLE flights (src text, dst text);\\nINSERT INTO flights VALUES ('A', 'B'), ('B', 'A');\\n\", 'far': \"CREATE TABLE flights (src text, dst text);\\nINSERT INTO flights VALUES ('A', 'Z'), ('Z', 'Y'), ('Y', 'X'), ('A', 'Y');\\n\", 'none': \"CREATE TABLE flights (src text, dst text);\\nINSERT INTO flights VALUES ('Q', 'R');\\n\"}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              "B"
+            ],
+            [
+              "C"
+            ],
+            [
+              "E"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'loop')",
+          "expected": [
+            [
+              "B"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'far')",
+          "expected": [
+            [
+              "X"
+            ],
+            [
+              "Y"
+            ],
+            [
+              "Z"
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'none')",
+          "expected": []
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "A leg counter bounds the recursion, so cycles such as `A > B > A` cannot loop forever. `DISTINCT` removes destinations reached by several routes."
+    },
+    {
+      "id": "pg-rec-14",
+      "type": "code",
+      "difficulty": 2,
+      "prompt": "`sales` has one row per day with sales, but some days are missing. Return every `day` from the smallest to the largest day in the table, with `amount` 0 for days without sales. Order by `day`.\n\n```sql\nCREATE TABLE sales (day int PRIMARY KEY, amount int);\nINSERT INTO sales VALUES (3, 10), (4, 5), (7, 2), (8, 9);\n```\n\nReturn the query as a string from `query()`. It is also run against other rows in the same tables, and it is checked in SQLite, so use standard SQL only.",
+      "starter": "def query():\n    return \"\"\"\n        SELECT 1\n    \"\"\"\n",
+      "solution": "def query():\n    return \"\"\"\n        WITH RECURSIVE days(day) AS (\n            SELECT min(day) FROM sales\n            UNION ALL\n            SELECT day + 1 FROM days WHERE day < (SELECT max(day) FROM sales)\n        )\n        SELECT d.day, coalesce(s.amount, 0) AS amount\n        FROM days d LEFT JOIN sales s ON s.day = d.day\n        ORDER BY d.day\n    \"\"\"\n",
+      "setup": "import sqlite3\n\nDATA = {'main': 'CREATE TABLE sales (day int PRIMARY KEY, amount int);\\nINSERT INTO sales VALUES (3, 10), (4, 5), (7, 2), (8, 9);\\n', 'one': 'CREATE TABLE sales (day int PRIMARY KEY, amount int);\\nINSERT INTO sales VALUES (5, 1);\\n', 'full': 'CREATE TABLE sales (day int PRIMARY KEY, amount int);\\nINSERT INTO sales VALUES (1, 1), (2, 2), (3, 3);\\n', 'wide': 'CREATE TABLE sales (day int PRIMARY KEY, amount int);\\nINSERT INTO sales VALUES (10, 4), (14, 6);\\n'}\n\ndef run(sql, data='main'):\n    con = sqlite3.connect(':memory:')\n    con.executescript(DATA[data])\n    rows = con.execute(sql).fetchall()\n    con.close()\n    return [list(r) for r in rows]\n",
+      "tests": [
+        {
+          "expr": "run(query())",
+          "expected": [
+            [
+              3,
+              10
+            ],
+            [
+              4,
+              5
+            ],
+            [
+              5,
+              0
+            ],
+            [
+              6,
+              0
+            ],
+            [
+              7,
+              2
+            ],
+            [
+              8,
+              9
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'one')",
+          "expected": [
+            [
+              5,
+              1
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'full')",
+          "expected": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              2
+            ],
+            [
+              3,
+              3
+            ]
+          ]
+        },
+        {
+          "expr": "run(query(), 'wide')",
+          "expected": [
+            [
+              10,
+              4
+            ],
+            [
+              11,
+              0
+            ],
+            [
+              12,
+              0
+            ],
+            [
+              13,
+              0
+            ],
+            [
+              14,
+              6
+            ]
+          ]
+        }
+      ],
+      "time_limit_s": 5,
+      "explain": "Generate the complete series, then left join the facts onto it. In PostgreSQL `generate_series(min, max)` does the generating step in one call."
+    },
+    {
+      "id": "pg-rec-15",
+      "type": "explain",
+      "difficulty": 3,
+      "prompt": "Explain step by step how PostgreSQL evaluates `WITH RECURSIVE`, why a recursive query can run forever, and two ways to prevent it.",
+      "model_answer": "First the non-recursive (anchor) term runs; its rows go into the result and into a working table (with `UNION`, duplicates are removed). Then the recursive term runs with the self-reference replaced by the working table only, not the whole result so far; its output is added to the result and becomes the next working table. This repeats until an iteration produces no rows. It never ends if every iteration keeps producing rows: a cycle in the data (A > B > A) or a generator with no stopping condition. Prevent it with a stopping condition in the recursive term (`WHERE depth < 10`, `WHERE n < 100`), by tracking visited nodes in a path array and excluding them, with the `CYCLE` clause, or with `UNION` when repeated rows are exact duplicates. A `LIMIT` in the outer query can stop it in PostgreSQL but is fragile.",
+      "rubric": [
+        "Anchor runs first and seeds the working table",
+        "The recursive term sees only the previous iteration's rows",
+        "Stops when an iteration produces no rows",
+        "Infinite when the data has cycles or there is no stopping condition",
+        "Prevent with a depth or value limit, a visited-path check or `CYCLE`, or `UNION` for identical rows"
+      ],
+      "explain": "Iterate until nothing new appears; make sure something stops it."
+    }
+  ]
+}

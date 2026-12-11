@@ -1,0 +1,231 @@
+{
+ "track": "system-design",
+ "phase": "Phase 2 · Classic designs",
+ "order": 11,
+ "title": "Classic designs 2: web crawler to payments ledger",
+ "est_hours": 21,
+ "plan_ref": "system-design/PLAN.md",
+ "pass_mark": 80,
+ "time_limit_min": 45,
+ "draw": 10,
+ "questions": [
+  {
+   "id": "sd-cls2-01",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "How does a web crawler's URL frontier enforce \"at most 1 request per second per host\" while still\nfetching thousands of pages per second?",
+   "options": [
+    "Back queues, one per host, each owned by one worker that waits between fetches; priority front queues feed them",
+    "A single global queue with a 1-second sleep after every fetch",
+    "Random ordering of URLs so hosts rarely repeat",
+    "Fetching each host's pages in parallel as fast as possible"
+   ],
+   "answer": 0,
+   "explain": "Per-host queues make politeness local to one owner, and many hosts in parallel give the overall rate. Front queues decide which URLs matter most; back queues decide when a host may be hit again."
+  },
+  {
+   "id": "sd-cls2-02",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A crawler must fetch 1 billion pages per 30-day month. What average fetch rate is that, in pages\nper second? Use 86,400 seconds per day.",
+   "match": "number",
+   "accept": [
+    386
+   ],
+   "tol": 4,
+   "explain": "1,000,000,000 / 2,592,000 ≈ 386 pages/s; at a 2× peak, about 800. At 1 request per second per host, that needs hundreds of hosts in flight at any moment."
+  },
+  {
+   "id": "sd-cls2-03",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "The same crawler stores every fetched page raw: 1 billion pages per month at 500 KB (500,000\nbytes) each, kept for 5 years. How much storage is that, in PB (10^15 bytes), before compression?",
+   "match": "number",
+   "accept": [
+    30.0
+   ],
+   "tol": 0.1,
+   "explain": "1B × 500 KB = 500 TB per month; × 60 months = 30 PB. Compression and storing only extracted text change this a lot, which makes it a good clarifying question."
+  },
+  {
+   "id": "sd-cls2-04",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "A crawler checks \"seen this URL?\" with a Bloom filter. What is the effect of its false positives?",
+   "options": [
+    "A few new URLs are wrongly treated as seen and skipped; no URL is ever fetched twice because of the filter",
+    "Some URLs are fetched twice",
+    "The crawler crashes when the filter is full",
+    "Seen URLs are occasionally reported as new"
+   ],
+   "answer": 0,
+   "explain": "Bloom filters never give false negatives, so a seen URL is always recognised. False positives skip some new pages, an acceptable loss for a crawler that saves the memory of an exact set of billions of URLs."
+  },
+  {
+   "id": "sd-cls2-05",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "What makes trie-based autocomplete fast enough for under 100 ms per keystroke?",
+   "options": [
+    "Each trie node stores its precomputed top-k completions, so a lookup is just walking the prefix",
+    "Walking the whole subtree under the prefix on every request",
+    "Sorting all queries by popularity on each keystroke",
+    "Storing the trie in a relational database"
+   ],
+   "answer": 0,
+   "explain": "Walking a subtree under a short prefix such as \"a\" would touch millions of nodes. Precomputing top-k per node during the offline build makes the online cost O(prefix length), at the price of memory and rebuilds."
+  },
+  {
+   "id": "sd-cls2-06",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "Autocomplete: 10 million daily users, 10 searches each, about 20 characters typed per search with one\nrequest per character, peak 2 × average. What is the peak request rate per second? Use 86,400\nseconds per day.",
+   "match": "number",
+   "accept": [
+    46296
+   ],
+   "tol": 500,
+   "explain": "10M × 10 × 20 = 2B requests per day; / 86,400 ≈ 23,148 /s; × 2 ≈ 46,296 /s. Client-side debounce and caching of recent prefixes cut this sharply."
+  },
+  {
+   "id": "sd-cls2-07",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "The autocomplete trie is rebuilt daily from query logs. How should the new version go live?",
+   "options": [
+    "Build it offline as a new version, load it alongside the old one, then switch traffic atomically; keep the old one to roll back",
+    "Update the live trie node by node while serving",
+    "Stop the service during the rebuild",
+    "Rebuild it on each server at midnight in place"
+   ],
+   "answer": 0,
+   "explain": "Building in place exposes half-updated data and long locks. Versioned build-and-swap makes the change atomic and reversible; if the build job fails, the previous version keeps serving."
+  },
+  {
+   "id": "sd-cls2-08",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "A file-sync service splits files into chunks and uploads only changed chunks. Why prefer\ncontent-defined chunking over fixed 4 MB chunks?",
+   "options": [
+    "With fixed offsets, inserting one byte near the start shifts every later chunk, so all of them look new; content-defined boundaries move with the content",
+    "Content-defined chunks are always smaller",
+    "Fixed-size chunks cannot be hashed",
+    "Content-defined chunking avoids storing metadata"
+   ],
+   "answer": 0,
+   "explain": "A rolling hash picks boundaries from the bytes themselves, so an insertion only changes the chunks around it. Deduplication and delta uploads keep working for edits in the middle of large files."
+  },
+  {
+   "id": "sd-cls2-09",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "In a file-sync service, in which order are chunk uploads and the metadata commit done, and why?",
+   "options": [
+    "Upload chunks to blob storage first, then commit the file version in the metadata database; garbage-collect chunks no version references",
+    "Commit metadata first so other devices see the file immediately",
+    "Write both at the same time in parallel",
+    "Store the chunks inside the metadata database to keep them consistent"
+   ],
+   "answer": 0,
+   "explain": "Metadata pointing at missing chunks would break downloads on other devices. Chunks first, metadata last means a crash leaves only orphan chunks, which a background job can remove safely."
+  },
+  {
+   "id": "sd-cls2-10",
+   "type": "short",
+   "difficulty": 2,
+   "prompt": "A video platform serves 8 million views per day, each 15 minutes at an average of 4 Mbps. What is\nthe average egress in Gbps? Use 86,400 seconds per day.",
+   "match": "number",
+   "accept": [
+    333.3
+   ],
+   "tol": 4,
+   "explain": "8M × 900 s × 4 × 10^6 bits / 86,400 s ≈ 333 Gbps on average. Egress, not storage or transcoding, drives the cost, which is why the CDN and its hit rate are the core of the design."
+  },
+  {
+   "id": "sd-cls2-11",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "What makes adaptive bitrate streaming adapt?",
+   "options": [
+    "The video is cut into short segments encoded at several bitrates, and the player picks the rendition for each next segment from its measured throughput and buffer",
+    "The server re-encodes the video live for each viewer",
+    "The CDN lowers the bitrate when it is busy",
+    "The player downloads the highest quality and drops frames"
+   ],
+   "answer": 0,
+   "explain": "HLS and DASH manifests list the renditions; switching per segment lets the player react within seconds. Segment length trades startup time and switching speed against encoding efficiency."
+  },
+  {
+   "id": "sd-cls2-12",
+   "type": "mcq",
+   "difficulty": 3,
+   "prompt": "A job worker pauses for 40 seconds (garbage collection), its lease expires, and the job is given to\nanother worker. Then the first worker wakes up and tries to write its result. What prevents damage?",
+   "options": [
+    "A fencing token: each lease carries an increasing number, and the store rejects writes with a number older than the latest it has seen",
+    "Making the lease longer than any possible pause",
+    "Having the worker check the time before writing",
+    "Running every job twice and comparing results"
+   ],
+   "answer": 0,
+   "explain": "No lease length is safe against arbitrary pauses, and a time check can be followed by another pause. The storage side must reject the stale writer, which is what fencing tokens do."
+  },
+  {
+   "id": "sd-cls2-13",
+   "type": "mcq",
+   "difficulty": 2,
+   "prompt": "Thousands of cron jobs are scheduled at the top of each hour, causing 50 × normal load for a few\nseconds. Which change spreads the load without breaking jobs that need exact times?",
+   "options": [
+    "Add a random delay (jitter) within an allowed window to jobs that do not need an exact start, and enqueue slightly ahead",
+    "Run every job at a random time of day",
+    "Reject jobs scheduled for the top of the hour",
+    "Double the worker fleet permanently"
+   ],
+   "answer": 0,
+   "explain": "Most \"hourly\" jobs only need to run once an hour, not at :00:00. Letting owners declare a tolerance window, and pre-enqueueing, flattens the spike; per-team quotas keep one team from starving others."
+  },
+  {
+   "id": "sd-cls2-14",
+   "type": "mcq",
+   "difficulty": 1,
+   "prompt": "How should a payments ledger store amounts?",
+   "options": [
+    "As integers in the currency's minor unit (cents), with the currency stored alongside",
+    "As floating-point numbers in major units",
+    "As strings formatted for display",
+    "As floats rounded to two decimals on every write"
+   ],
+   "answer": 0,
+   "explain": "Binary floating point cannot represent 0.10 exactly, and sums drift. Integers in minor units (or a decimal type) are exact; the currency matters because minor units differ (JPY has none)."
+  },
+  {
+   "id": "sd-cls2-15",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "Describe the core of a payments-style ledger that never loses or double-counts money: how a\npayment request becomes entries, how retries and duplicate webhooks are handled, and how errors\nare caught.",
+   "model_answer": "Requests carry an idempotency key; the server stores key → result in the same transaction as the effect, so a retry returns the stored result instead of paying twice. A payment moves through a state machine (created, pending, succeeded, failed, refunded). Each money movement is a double-entry transaction: debit and credit entries (and fee legs) in integer minor units that sum to zero, written atomically in a relational database with serialisable isolation or careful row locks. Entries are append-only; corrections are new reversing entries, never edits. Balances are derived from entries or updated in the same transaction. External processors confirm asynchronously; webhooks are deduplicated by event id and drive state transitions idempotently; on a timeout the state is unknown, so query the processor or retry with the same key, never blindly. Events go out through an outbox. Daily reconciliation compares the ledger with processor and bank reports, and mismatches go to a review queue.",
+   "rubric": [
+    "Idempotency key stored atomically with the effect",
+    "Double-entry: entries sum to zero, written in one transaction, integer minor units",
+    "Append-only: corrections are new entries",
+    "Webhook dedup and the unknown-state-after-timeout rule",
+    "Outbox for events and reconciliation against external reports"
+   ],
+   "explain": "At 116 payments per second scale is easy; the design is about making every failure leave the books balanced."
+  },
+  {
+   "id": "sd-cls2-16",
+   "type": "explain",
+   "difficulty": 3,
+   "prompt": "A distributed job scheduler is asked to guarantee that every job runs exactly once. Explain why\nthat cannot be promised literally, and what the scheduler and job owners do instead.",
+   "model_answer": "Workers and networks fail between \"job done\" and \"recorded as done\": if the scheduler hears nothing, it cannot tell whether the job ran, so it must either retry (risking a second run) or not (risking none). Queues are therefore at-least-once. The scheduler hands out work with leases and heartbeats; if a lease expires the job is retried elsewhere, and fencing tokens stop a zombie worker from committing after it lost the lease. Job owners make jobs idempotent (upserts keyed by run id, checking whether the output for this scheduled time already exists), so a second run has no extra effect. Retries use backoff and a maximum attempt count, then a dead-letter queue and an alert. Missed runs during an outage need an explicit catch-up policy (run once, run all, skip). The promise becomes: at least once, never twice concurrently, with effectively-once results when jobs are idempotent.",
+   "rubric": [
+    "Explains the unknown outcome after a failure, forcing retry-or-not",
+    "At-least-once via leases, heartbeats and retries",
+    "Fencing tokens against zombie workers",
+    "Idempotent jobs keyed by run id give effectively-once results",
+    "Retry limits, dead-letter queue, and a catch-up policy for missed runs"
+   ],
+   "explain": "\"Exactly once\" in an interview answer is a red flag unless it is immediately qualified."
+  }
+ ]
+}
