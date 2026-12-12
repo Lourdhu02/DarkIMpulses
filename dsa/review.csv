@@ -1,1 +1,3 @@
 id,name,pattern,difficulty,first_solved,last_review,next_review,step,assisted
+1,two-sum,arrays-hashing,easy,2026-12-11,2026-12-11,2026-12-12,1,yes
+217,contains-duplicate,arrays-hashing,easy,2026-12-12,2026-12-12,2026-12-13,1,yes

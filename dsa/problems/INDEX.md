@@ -31,9 +31,9 @@ Premium on LeetCode: 252, 253, 261, 269, 271, 286, 323. The same problems are fr
 
 | ☐ | # | Problem | Level | B75 |
 |---|---|---|---|---|
-| ☐ | 217 | [Contains Duplicate](https://leetcode.com/problems/contains-duplicate/) | Easy | B75 |
+| ☑ | 217 | [Contains Duplicate](https://leetcode.com/problems/contains-duplicate/) | Easy | B75 |
 | ☐ | 242 | [Valid Anagram](https://leetcode.com/problems/valid-anagram/) | Easy | B75 |
-| ☐ | 1 | [Two Sum](https://leetcode.com/problems/two-sum/) | Easy | B75 |
+| ☑ | 1 | [Two Sum](https://leetcode.com/problems/two-sum/) | Easy | B75 |
 | ☐ | 49 | [Group Anagrams](https://leetcode.com/problems/group-anagrams/) | Medium | B75 |
 | ☐ | 347 | [Top K Frequent Elements](https://leetcode.com/problems/top-k-frequent-elements/) | Medium | B75 |
 | ☐ | 238 | [Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) | Medium | B75 |

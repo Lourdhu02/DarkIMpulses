@@ -4,16 +4,24 @@ Fill each entry before starting the pattern, from memory. Update it after every 
 
 ## 01 · Arrays & hashing
 
-**Signals** (what in a problem statement points here):
+**Signals** (what in a problem statement points here): "have I seen this before?", "find the pair", "any repeat", lookups inside a loop.
 
 **Skeleton** (write from memory):
 
 ```python
+seen = set()
+for x in nums:
+    if x in seen:
+        return True
+    seen.add(x)
+return False
 ```
 
-**Trap**:
+Need extra info per item (like its position)? Use a dict `value -> info` instead of a set.
 
-**Problems** (ids):
+**Trap**: write before look, so an item matches itself. A list as the notebook turns O(n) into O(n²).
+
+**Problems** (ids): 1, 217
 
 ## 02 · Two pointers
 
