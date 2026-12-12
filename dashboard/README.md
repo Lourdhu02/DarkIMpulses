@@ -1,11 +1,20 @@
 # Learning dashboard
 
 A local study tracker and proctored quiz app for this repo. Python standard library on the server,
-plain HTML, CSS and JavaScript in the browser. Nothing is fetched from the internet.
+a Next.js app in `dashboard/web` for the browser, exported to static files that the Python server
+serves. Nothing is fetched from the internet at run time.
 
 ## Run
 
-From the repo root:
+Build the UI once, and again after changing anything in `dashboard/web`:
+
+```bash
+cd dashboard/web
+npm install
+npm run build
+```
+
+Then from the repo root:
 
 ```bash
 python dashboard/app.py
@@ -20,6 +29,8 @@ Open http://127.0.0.1:8765. The server binds to 127.0.0.1 only. Stop it with Ctr
 | `DASH_DATA_DIR=<dir>` | Keep sessions, settings and attempts in another folder (attempts go to `<dir>/results`) |
 | `QUIZ_BANKS_DIR`, `QUIZ_RESULTS_DIR`, `ADOPTXP_ROOT` | Override the bank folder, the attempts folder or the repo root |
 | `DASH_VERBOSE=1` | Log every request |
+| `DASH_UI_DIR=<dir>` | Serve the UI from another folder (default `dashboard/web/out`) |
+| `DASH_DEV_ORIGIN=<origin>` | Also accept API writes from this origin, for the dev server |
 
 Tests:
 
@@ -27,11 +38,39 @@ Tests:
 python -m unittest discover dashboard/tests
 ```
 
+## Working on the UI
+
+Run the API and the Next.js dev server side by side:
+
+```bash
+DASH_DEV_ORIGIN=http://localhost:3000 python dashboard/app.py
+cd dashboard/web && npm run dev
+```
+
+Open http://localhost:3000. The dev server forwards `/api/*` to `DASH_API` (default
+`http://127.0.0.1:8765`). Before committing, run `npx tsc --noEmit`, `npm run lint` and `npm run build`.
+
+Stack: Next.js (App Router, static export), React, Tailwind CSS, shadcn/ui on Radix, Recharts,
+TanStack Query, cmdk, react-markdown. Type is Inter and JetBrains Mono. The design is Swiss and
+monochrome: white page, black and greys only, square corners, no shadows. Status uses glyphs
+(■ passed, × failed, ◩ re-check, ◧ in progress, □ not started) instead of colour.
+
+| Path | Holds |
+|---|---|
+| `web/src/app/` | One folder per page |
+| `web/src/components/` | Views per page, the shell, charts, shared Swiss parts and `ui/` (shadcn) |
+| `web/src/lib/` | API client, query hooks, types and formatters |
+
+Routes that need an id use the query string (`/track/?name=`, `/quiz/?topic=`, `/result/?id=`) so the
+whole app exports as static files.
+
 ## Pages
 
-- **Today**: study timer, minutes against the daily target, streak, due reviews, quizzes due for a re-check, next topic per track.
-- **Tracks**: mastery and hours per track; each track lists its phases and topics with status, best score, attempts, time and a quiz button.
-- **Analytics**: 26-week heatmap, hours per track per week, score trend, skill radar, accuracy by difficulty and by type, weakest topics, pace projection, violations.
+Press Ctrl+K anywhere (except during a quiz) to jump to a page, start or stop the timer, or open any track or quiz.
+
+- **Today**: study timer, minutes against the daily target, streak, due reviews, quizzes due for a re-check, next topic per track, problems solved, a 26-week heatmap and a 14-day chart against the target.
+- **Tracks**: mastery and hours per track; each track lists its phases and topics with status, best score, attempts, time and a quiz button, plus the problems solved in that track.
+- **Analytics**: year heatmap, hours per track per week, score trend, skill radar, accuracy by difficulty and by type, weakest topics, pace projection, violations.
 - **History**: sessions (add, edit, delete) and every quiz attempt with its review.
 - **Health**: banks found per track and every bank warning.
 - **Settings**: daily targets, cooldown, re-check intervals.
@@ -50,7 +89,7 @@ python -m unittest discover dashboard/tests
 
 Due reviews are read from whichever of these exist: `dsa/review.csv`, `system-design/review.csv`,
 `postgresql/review.csv`, `bash/review.csv` (column `next_review`) and `ai/rebuild.csv`,
-`python/rebuild.csv` (column `next_rebuild`). A row is due when its date is today or earlier.
+`python/rebuild.csv` (column `next_rebuild`). A row is due when its date is today or earlier. Every row with a `first_*` date (first_solved, first_done, first_built) also counts as solved and is listed under Problems solved.
 
 All files are UTF-8. A day counts towards the streak once it has a minute of study or a finished quiz.
 

@@ -410,6 +410,27 @@ class Tracking(Base):
 
     def test_missing_review_files_are_fine(self):
         self.assertEqual(self.store.due_reviews(date(2026, 3, 2)), [])
+        self.assertEqual(self.store.practice_log(date(2026, 3, 2))["items"], [])
+
+    def test_practice_log_lists_every_solved_row(self):
+        (self.root / "dsa").mkdir()
+        (self.root / "bash").mkdir()
+        (self.root / "dsa" / "review.csv").write_text(
+            "id,name,pattern,difficulty,first_solved,last_review,next_review,step,assisted\n"
+            "1,two-sum,arrays-hashing,easy,2026-02-01,2026-02-20,2026-03-01,2,yes\n"
+            "217,contains-duplicate,arrays-hashing,easy,2026-02-03,2026-02-03,2026-03-09,1,no\n"
+            "9,not started,x,easy,,,,,\n", encoding="utf-8")
+        (self.root / "bash" / "review.csv").write_text(
+            "id,file,first_done,last_review,next_review,step,score\n"
+            "b1,backup.sh,2026-02-02,2026-02-02,2026-02-09,1,80\n", encoding="utf-8")
+        items = self.store.practice_log(date(2026, 3, 2))["items"]
+        self.assertEqual([i["id"] for i in items], ["217", "b1", "1"])
+        two = items[2]
+        self.assertEqual((two["track"], two["group"], two["difficulty"], two["step"], two["assisted"], two["due"]),
+                         ("dsa", "arrays-hashing", "easy", 2, True, True))
+        self.assertFalse(items[0]["due"])
+        self.assertIsNone(items[1]["assisted"])
+        self.assertEqual(items[1]["name"], "backup.sh")
 
     def test_timer_survives_and_records_session(self):
         t0 = NOW

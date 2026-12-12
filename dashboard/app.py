@@ -16,7 +16,7 @@ from store import AppError, Store
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
-STATIC = Path(__file__).resolve().parent / "static"
+HERE = Path(__file__).resolve().parent
 MAX_BODY = 2 * 1024 * 1024
 TYPES = {
     ".html": "text/html; charset=utf-8",
@@ -25,8 +25,18 @@ TYPES = {
     ".svg": "image/svg+xml",
     ".json": "application/json",
     ".ico": "image/x-icon",
+    ".png": "image/png",
+    ".txt": "text/plain; charset=utf-8",
+    ".woff": "font/woff",
+    ".woff2": "font/woff2",
+    ".webmanifest": "application/manifest+json",
 }
-CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+
+
+def ui_root():
+    return Path(os.environ.get("DASH_UI_DIR") or HERE / "web" / "out").resolve()
 
 
 def build_routes(store, engine):
@@ -65,6 +75,7 @@ def build_routes(store, engine):
         ("GET", r"/api/track/([a-z-]+)", lambda m, q, b: stats.track_detail(store, engine, m.group(1))),
         ("GET", r"/api/analytics", lambda m, q, b: stats.analytics(store, engine)),
         ("GET", r"/api/health", lambda m, q, b: stats.health(store)),
+        ("GET", r"/api/practice", lambda m, q, b: store.practice_log()),
         ("GET", r"/api/settings", lambda m, q, b: store.settings()),
         ("PUT", r"/api/settings", lambda m, q, b: store.save_settings(b)),
         ("GET", r"/api/timer", lambda m, q, b: store.timer()),
@@ -127,6 +138,9 @@ def make_handler(store, engine):
         def _guard(self):
             allowed_hosts = {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
             allowed_origins = {"http://" + h for h in allowed_hosts}
+            dev_origin = os.environ.get("DASH_DEV_ORIGIN")
+            if dev_origin:
+                allowed_origins.add(dev_origin.rstrip("/"))
             if self.headers.get("Host", "") not in allowed_hosts:
                 self._error(403, "forbidden", "unexpected Host header")
                 return False
@@ -177,11 +191,29 @@ def make_handler(store, engine):
                 self._error(404, "not_found", "no such endpoint")
 
         def _static(self, path):
-            rel = "index.html" if path in ("/", "/index.html") else path.removeprefix("/static/")
-            if path not in ("/", "/index.html") and not path.startswith("/static/"):
+            root = ui_root()
+            if not (root / "index.html").is_file():
+                return self._send(503, b"The dashboard UI is not built. Run: cd dashboard/web && npm run build",
+                                  "text/plain; charset=utf-8")
+            target = (root / path.lstrip("/")).resolve()
+            if not target.is_relative_to(root):
                 return self._error(404, "not_found", "not found")
-            target = (STATIC / rel).resolve()
-            if not target.is_relative_to(STATIC) or not target.is_file():
+            if not target.exists() and target.name.startswith("__next.") and target.suffix == ".txt":
+                parts = target.stem.removeprefix("__next.").split(".")
+                if len(parts) > 1:
+                    segment = target.parent / ("__next." + parts[0]) / "/".join(parts[1:])
+                    target = segment.with_name(segment.name + ".txt").resolve()
+                    if not target.is_relative_to(root):
+                        return self._error(404, "not_found", "not found")
+            if target.is_dir():
+                target = target / "index.html"
+            elif not target.is_file() and not target.suffix:
+                html = target.with_suffix(".html")
+                target = html if html.is_file() else target / "index.html"
+            if not target.is_file():
+                page = root / "404.html"
+                if page.is_file():
+                    return self._send(404, page.read_bytes(), TYPES[".html"])
                 return self._error(404, "not_found", "not found")
             self._send(200, target.read_bytes(), TYPES.get(target.suffix.lower(), "application/octet-stream"))
 
