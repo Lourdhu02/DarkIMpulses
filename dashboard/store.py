@@ -455,17 +455,45 @@ class Store:
         bank["questions"] = questions
         return bank
 
+    def _review_rows(self, rel):
+        try:
+            with (self.root / rel).open(encoding="utf-8-sig", newline="") as fh:
+                return list(csv.DictReader(fh))
+        except (OSError, csv.Error, UnicodeDecodeError):
+            return []
+
+    def practice_log(self, today=None):
+        today = today or date.today()
+        items = []
+        for rel, date_col, name_col, label in REVIEW_SOURCES:
+            for row in self._review_rows(rel):
+                row = {k.strip(): (v or "").strip() for k, v in row.items() if k}
+                first_col = next((k for k in row if k.startswith("first_")), None)
+                first = _iso_or_none(row.get(first_col)) if first_col else None
+                if not first:
+                    continue
+                last_col = next((k for k in row if k.startswith("last_")), None)
+                nxt = _iso_or_none(row.get(date_col))
+                step = row.get("step", "")
+                assisted = row.get("assisted", "").lower()
+                items.append({
+                    "track": rel.split("/")[0], "source": rel, "kind": label,
+                    "id": row.get("id", ""), "name": row.get(name_col) or row.get("id", ""),
+                    "group": row.get("pattern") or row.get("phase") or "",
+                    "difficulty": row.get("difficulty", ""),
+                    "first": first, "last": _iso_or_none(row.get(last_col)) if last_col else None,
+                    "next": nxt, "due": bool(nxt) and nxt <= today.isoformat(),
+                    "step": int(step) if step.isdigit() else None,
+                    "assisted": True if assisted in ("yes", "y", "true", "1") else False if assisted in ("no", "n", "false", "0") else None,
+                })
+        items.sort(key=lambda r: (r["first"], r["source"], r["name"]), reverse=True)
+        return {"today": today.isoformat(), "items": items}
+
     def due_reviews(self, today=None):
         today = today or date.today()
         due = []
         for rel, date_col, name_col, label in REVIEW_SOURCES:
-            path = self.root / rel
-            try:
-                with path.open(encoding="utf-8-sig", newline="") as fh:
-                    rows = list(csv.DictReader(fh))
-            except (OSError, csv.Error, UnicodeDecodeError):
-                continue
-            for row in rows:
+            for row in self._review_rows(rel):
                 raw = (row.get(date_col) or "").strip()[:10]
                 try:
                     when = date.fromisoformat(raw)
@@ -479,6 +507,13 @@ class Store:
                     })
         due.sort(key=lambda r: (r["due"], r["source"], r["name"]))
         return due
+
+
+def _iso_or_none(raw):
+    try:
+        return date.fromisoformat((raw or "").strip()[:10]).isoformat()
+    except ValueError:
+        return None
 
 
 def _num_in(value, low, high, name):
