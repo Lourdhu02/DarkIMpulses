@@ -2,7 +2,13 @@
  "track": "postgresql",
  "items": {
   "postgresql-s01": {
-   "status": "not_started",
+   "status": "done",
+   "first_done": "2026-12-14",
+   "last_review": "2026-12-14",
+   "next_review": "2026-12-17",
+   "step": 2,
+   "assisted": 1,
+   "minutes": 17,
    "updated": "2026-12-14T21:31:14"
   }
  }
