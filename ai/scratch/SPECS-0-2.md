@@ -16,7 +16,7 @@ versions differ, check the signature in your version before writing the test.
 3. Write `<name>.py` until the tests pass. No looking at reference implementations while you do this.
 4. Do the measurement the item asks for. Record the numbers and one or two sentences on what surprised
    you in `notes/phaseK.md`, under a heading with the item id.
-5. Add a row to `../rebuild.csv` (see below) and tick the item in the progress list.
+5. Press Done on the item in the dashboard (Work, AI).
 
 Running tests, from `ai/scratch/`:
 
@@ -63,7 +63,7 @@ why before loosening it, and write the reason in the test as a comment.
 
 ## Rebuild log
 
-When an item passes all its tests, add one row to `../rebuild.csv`:
+When an item passes all its tests, press Done on it in the dashboard. It comes back as a review after 1, 3, 7, 14, 30 and 60 days.
 
 ```text
 id,name,phase,first_built,last_rebuild,next_rebuild,step,minutes

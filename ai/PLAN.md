@@ -40,7 +40,6 @@ flowchart LR
 ai/
   PLAN.md
   cards.md                 flashcards: Q :: A, one per line, tagged by phase
-  rebuild.csv              implementations due for a blank-file rebuild
   scratch/                 from-scratch implementations, one folder per phase
   papers/                  one note per paper: question, method, result, critique
   projects/                one folder per trained model, with README results
@@ -55,7 +54,7 @@ ai/
 | 10–50 | The phase's work: derive, implement, train |
 | 50–60 | Write 2–5 new cards and log what you learned |
 
-Twice a week, swap the middle block for a **blank-file rebuild** of something due in `rebuild.csv`.
+Twice a week, swap the middle block for a **blank-file rebuild** of something the dashboard shows as review due.
 Once a week, read one paper (three passes) and write its note.
 
 ---

@@ -10,7 +10,7 @@ numbers to assume. The answer material is folded away.
 3. Design the whole case: requirements, estimates, API, data, high level, deep dives, failure modes.
 4. Only when the timer ends, open "Check after you design" and compare.
 5. Write every gap into "What I missed" in your case doc, in your own words.
-6. Add the case to `review.csv` for a re-design after 3, 7, 14, 30 and 60 days. Re-design from a
+6. Press Done on the case in the dashboard; it comes back for a re-design after 1, 3, 7, 14, 30 and 60 days. Re-design from a
    blank page, not from your old doc.
 
 The check lists are not the only right answers. If your design differs, you should be able to

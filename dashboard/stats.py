@@ -114,13 +114,30 @@ def overview(store, engine, now=None):
             phase.pop("topics")
     recheck.sort(key=lambda x: x["recheck_on"])
     _, warnings = store.banks()
+    warnings = warnings + store.work.items()[1]
+    moti = store.motivation
+    active = active_days(sessions, attempts)
+    for d in store.work.done_days():
+        active.add(d)
+    streak_state = moti.streak(active, today, settings["week_days"])
+    plan = moti.plan(today)
+    if plan:
+        try:
+            plan["item"] = store.work._slim(store.work.item(plan["item"], today))
+        except AppError:
+            plan = None
     return {
         "today": {"date": today.isoformat(), "minutes": round(by_day.get(today.isoformat(), 0), 1),
-                  "target": target_for(today, settings), "streak": streak(sessions, attempts, today),
-                  "longest_streak": longest_streak(sessions, attempts),
-                  "week_minutes": round(week_minutes, 1)},
+                  "target": target_for(today, settings), "streak": streak_state["days"],
+                  "longest_streak": streak_state["longest"],
+                  "week_minutes": round(week_minutes, 1), "blocks": store.blocks_today(now)},
+        "streak": streak_state,
+        "score": moti.score(today),
+        "assisted": moti.assisted_ratio(),
+        "plan": plan,
+        "week_plan": moti.week_plan(today),
         "timer": store.timer(now),
-        "due_reviews": store.due_reviews(today),
+        "due_reviews": store.work.due_reviews(today),
         "recheck": recheck,
         "tracks": tracks,
         "warnings": len(warnings),
@@ -152,9 +169,9 @@ def health(store):
                 kinds[q["type"]] += 1
         tracks.append({"track": track, "topics": len(mine), "questions": sum(kinds.values()),
                        "types": kinds, "est_hours": round(sum(b["est_hours"] for b in mine), 1)})
-    return {"tracks": tracks, "warnings": warnings, "demo": store.demo,
-            "paths": {"banks": str(store.banks_dir), "sessions": str(store.sessions_path),
-                      "attempts": str(store.attempts_path)}}
+    _, work_warnings = store.work.items()
+    return {"tracks": tracks, "warnings": warnings + work_warnings, "demo": store.demo,
+            "paths": {"banks": str(store.banks_dir), "database": str(store.db_path)}}
 
 
 def analytics(store, engine, now=None):

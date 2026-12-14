@@ -1,14 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { format } from "date-fns";
 import { Menu } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { fmtClock, pad, trackName } from "@/lib/format";
+import { fmtCountdown, pad, trackName } from "@/lib/format";
 import { useLiveTimer } from "@/hooks/use-live-timer";
+import { useAuth, useLogout, useOverview, useSettings, useWorkItem } from "@/lib/queries";
+import { toast } from "sonner";
+import { Mark } from "@/components/brand/mark";
+import { Wordmark } from "@/components/brand/wordmark";
 import { CommandPalette } from "./command-palette";
 import { NAV } from "./nav";
 
@@ -39,34 +43,114 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+function blocksGlyphs(done: number, every: number) {
+  const total = Math.max(1, every || 1);
+  const filled = done % total;
+  const show = done > 0 && filled === 0 ? total : filled;
+  return "■".repeat(show) + "□".repeat(Math.max(0, total - show));
+}
+
 function TimerBlock() {
-  const { timer, elapsed } = useLiveTimer();
-  if (!timer?.active) {
+  const { timer, remaining, overtime } = useLiveTimer();
+  const overview = useOverview();
+  const settings = useSettings();
+  const item = useWorkItem(timer?.item ?? "");
+  const today = overview.data?.today;
+  const active = !!timer?.active;
+  const isBreak = active && timer?.phase === "break";
+  const running = !!timer?.running;
+  const every = timer?.long_break_every ?? settings.data?.long_break_every ?? 4;
+  const blocks = timer?.blocks_today ?? today?.blocks ?? 0;
+  const goal = today ? `${Math.round(today.minutes)} / ${today.target} min` : null;
+  const glyphs = (
+    <span className="font-mono" aria-label={`${blocks} of ${every} blocks today`}>
+      {blocksGlyphs(blocks, every)}
+    </span>
+  );
+
+  if (!active) {
     return (
       <div className="border-t border-foreground pt-3">
-        <div className="label-caps">Session</div>
-        <div className="mt-2 font-mono text-2xl text-[var(--ash)]">00:00:00</div>
-        <div className="mt-1 text-xs text-muted-foreground">No session running</div>
+        <div className="label-caps">Focus</div>
+        <div className="mt-2 font-mono text-2xl tabular-nums text-[var(--ash)]">
+          {fmtCountdown((settings.data?.focus_min ?? 25) * 60)}
+        </div>
+        <div className="mt-1 text-xs text-muted-foreground">No block running</div>
+        <div className="mt-2 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+          {glyphs}
+          {goal && <span className="font-mono tabular-nums">{goal}</span>}
+        </div>
       </div>
     );
   }
+
+  const label = isBreak
+    ? remaining <= 0
+      ? "Break over"
+      : timer?.plan && settings.data && timer.plan === settings.data.long_break_min * 60 && settings.data.long_break_min !== settings.data.break_min
+        ? "Long break"
+        : "Break"
+    : !running
+      ? "Paused"
+      : overtime
+        ? "Overtime"
+        : "Focus";
+  const clock = remaining < 0 ? `+${fmtCountdown(-remaining)}` : fmtCountdown(remaining);
+  const what = isBreak ? "Back to work after this" : timer?.item ? (item.data?.title ?? timer.item) : trackName(timer?.track);
+
   return (
     <Link href="/" className="block border-t border-foreground pt-3">
       <div className="label-caps flex items-center gap-2">
-        <span className={cn("h-1.5 w-1.5 bg-foreground", timer.running && "animate-pulse")} />
-        {timer.running ? "Recording" : "Paused"}
+        <span className={cn("h-1.5 w-1.5 bg-foreground", running && "animate-pulse")} />
+        {label}
       </div>
-      <div className="mt-2 font-mono text-2xl tabular-nums">{fmtClock(elapsed)}</div>
-      <div className="mt-1 text-xs text-muted-foreground">{trackName(timer.track)}</div>
+      <div className={cn("mt-2 font-mono text-2xl tabular-nums", !running && !isBreak && "text-[var(--graphite)]")}>{clock}</div>
+      <div className="mt-1 truncate text-xs text-muted-foreground">{what}</div>
+      <div className="mt-2 flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
+        {glyphs}
+        {goal && <span className="font-mono tabular-nums">{goal}</span>}
+      </div>
     </Link>
+  );
+}
+
+function UserBlock() {
+  const router = useRouter();
+  const auth = useAuth();
+  const logout = useLogout();
+  const user = auth.data?.user;
+  if (!user) return null;
+  const signOut = () =>
+    logout.mutate(undefined, {
+      onSuccess: () => {
+        toast.success("Signed out");
+        router.replace("/login/");
+      },
+      onError: (err) => toast.error(err instanceof Error ? err.message : "Request failed"),
+    });
+  return (
+    <div className="flex items-baseline justify-between gap-3 border-t border-border pt-3 text-sm">
+      <span className="truncate font-medium">{user.name}</span>
+      <button
+        type="button"
+        onClick={signOut}
+        disabled={logout.isPending}
+        className="shrink-0 text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+      >
+        Sign out
+      </button>
+    </div>
   );
 }
 
 function Brand() {
   return (
-    <Link href="/" className="block">
-      <div className="text-[1.375rem] font-bold leading-none tracking-[-0.04em]">Practice</div>
-      <div className="mt-1 text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">Index of work</div>
+    <Link href="/" className="flex items-center gap-3">
+      <Mark size={30} />
+      <span>
+        <Wordmark className="block text-[1.25rem] font-bold leading-none tracking-[-0.04em]" />
+        <span className="mt-1 block text-[0.6875rem] uppercase tracking-[0.08em] text-muted-foreground">Index of work</span>
+      </span>
     </Link>
   );
 }
@@ -93,6 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex flex-col gap-6">
           <TimerBlock />
+          <UserBlock />
           <div className="font-mono text-[0.6875rem] uppercase tracking-[0.06em] text-muted-foreground">{today}</div>
         </div>
       </aside>

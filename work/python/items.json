@@ -1,0 +1,1036 @@
+{
+  "track": "python",
+  "title": "Python · from working knowledge to fluency without help",
+  "source": [
+    "python/DRILLS.md",
+    "python/build/SPECS.md",
+    "python/PLAN.md"
+  ],
+  "phases": [
+    {
+      "key": "00",
+      "title": "Tooling",
+      "note": "uv, pytest, ruff, the debugger, REPL habits, tracebacks and docs without a browser."
+    },
+    {
+      "key": "01",
+      "title": "Core language from memory",
+      "note": "Data model and mutability, slicing, comprehensions and strings, exceptions, context managers and files."
+    },
+    {
+      "key": "02",
+      "title": "Functions and objects in depth",
+      "note": "Closures, decorators, iterators, generators, dunder methods, dataclasses, properties, descriptors, ABC and Protocol."
+    },
+    {
+      "key": "03",
+      "title": "Standard library fluency",
+      "note": "collections, itertools, functools, heapq, bisect, re, datetime, json, argparse, logging and subprocess."
+    },
+    {
+      "key": "04",
+      "title": "Typing and quality",
+      "note": "Type hints and generics, pytest fixtures and parametrisation, hypothesis."
+    },
+    {
+      "key": "05",
+      "title": "Concurrency and performance",
+      "note": "GIL, threading, multiprocessing, asyncio, measuring and the vectorisation mindset."
+    },
+    {
+      "key": "06",
+      "title": "Packaging and projects",
+      "note": "pyproject.toml, src layout, uv project commands, CLI entry points and the textkit capstone."
+    }
+  ],
+  "items": [
+    {
+      "id": "python-01",
+      "order": 1,
+      "phase": "00",
+      "type": "drill",
+      "title": "mean and its tests",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write `mean(xs)` that raises `ValueError` on an empty list, and a test file with two tests: one normal case, one for the error. Run `pytest -q`.",
+      "hint": "",
+      "check": "The last line reads `2 passed`, and the error test uses `pytest.raises(ValueError)`.",
+      "file": "python/drills/d01.py",
+      "template": "",
+      "quiz": "python/01-tooling.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-02",
+      "order": 2,
+      "phase": "00",
+      "type": "drill",
+      "title": "Reading a traceback",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write a script where the module calls `f()`, `f` calls `g()`, and `g` evaluates `1 / 0`. Before running, write the last line of the traceback and the order of the frames.",
+      "hint": "",
+      "check": "Frames are listed `<module>`, then `f`, then `g`; the last line is `ZeroDivisionError: division by zero`.",
+      "file": "python/drills/d02.py",
+      "template": "",
+      "quiz": "python/01-tooling.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-03",
+      "order": 3,
+      "phase": "00",
+      "type": "drill",
+      "title": "Stepping with pdb",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write `total = 0`, then a loop over `range(5)` whose body is `breakpoint()` followed by `total += i`. Using only `c` and `p`, print `i` and `total` at the third stop. Leave with `q`.",
+      "hint": "",
+      "check": "At the third stop `p i, total` shows `(2, 1)`.",
+      "file": "python/drills/d03.py",
+      "template": "",
+      "quiz": "python/01-tooling.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-04",
+      "order": 4,
+      "phase": "00",
+      "type": "drill",
+      "title": "Docs from the terminal",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Without a browser, find the full signature of `str.split` and the default value of `maxsplit`.",
+      "hint": "",
+      "check": "`help(str.split)` shows `split(self, /, sep=None, maxsplit=-1)`.",
+      "file": "python/drills/d04.py",
+      "template": "",
+      "quiz": "python/01-tooling.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-05",
+      "order": 5,
+      "phase": "01",
+      "type": "drill",
+      "title": "Mutable default argument",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write `append_to(x, acc=[])` that appends and returns `acc`. Call it with 1, then with 2, and predict the second result. Then fix it and repeat.",
+      "hint": "",
+      "check": "Buggy: the second call returns `[1, 2]`. Fixed with `acc=None`: it returns `[2]`.",
+      "file": "python/drills/d05.py",
+      "template": "",
+      "quiz": "python/02-data-model-names-mutability.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-06",
+      "order": 6,
+      "phase": "01",
+      "type": "drill",
+      "title": "Slicing a string",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "From `s = \"abcdefgh\"`, using slices only, print: the reverse, every second character, the last three, and everything but the first and last.",
+      "hint": "",
+      "check": "`hgfedcba aceg fgh bcdefg`",
+      "file": "python/drills/d06.py",
+      "template": "",
+      "quiz": "python/03-slicing-comprehensions-unpacking-strings.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-07",
+      "order": 7,
+      "phase": "01",
+      "type": "drill",
+      "title": "Dict comprehension of word lengths",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "With one comprehension, build a dict of word to length for the words longer than 3 letters in `\"the quick brown fox jumps\"`.",
+      "hint": "",
+      "check": "`{'quick': 5, 'brown': 5, 'jumps': 5}`",
+      "file": "python/drills/d07.py",
+      "template": "",
+      "quiz": "python/03-slicing-comprehensions-unpacking-strings.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-08",
+      "order": 8,
+      "phase": "01",
+      "type": "drill",
+      "title": "Star unpacking and dict merge",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Unpack `range(6)` into `first`, `mid` and `last` in one statement and print them. Then merge `{\"a\": 1, \"b\": 2}` and `{\"b\": 3, \"c\": 4}` so the right side wins.",
+      "hint": "",
+      "check": "`0 [1, 2, 3, 4] 5` and `{'a': 1, 'b': 3, 'c': 4}`",
+      "file": "python/drills/d08.py",
+      "template": "",
+      "quiz": "python/03-slicing-comprehensions-unpacking-strings.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-09",
+      "order": 9,
+      "phase": "01",
+      "type": "drill",
+      "title": "f-string format specs",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "With f-strings only, print: `3.14159` right-aligned in width 10 with 2 decimals, `1234567` with thousands separators, `0.256` as a percentage with 1 decimal, and `255` as hex with the `0x` prefix zero-padded to width 6.",
+      "hint": "",
+      "check": "`'      3.14'`, `1,234,567`, `25.6%`, `0x00ff`",
+      "file": "python/drills/d09.py",
+      "template": "",
+      "quiz": "python/03-slicing-comprehensions-unpacking-strings.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-10",
+      "order": 10,
+      "phase": "01",
+      "type": "drill",
+      "title": "Chained custom exception",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write `parse_int(s)` that converts with `int` and, on failure, raises your own `ParseError` chained from the original error. Catch it and print the type name of its `__cause__`.",
+      "hint": "",
+      "check": "`ValueError`, and the traceback (if left uncaught) says \"The above exception was the direct cause of the following exception\".",
+      "file": "python/drills/d10.py",
+      "template": "",
+      "quiz": "python/04-exceptions-context-managers-files.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-11",
+      "order": 11,
+      "phase": "01",
+      "type": "drill",
+      "title": "Tag context manager",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write a class-based context manager `Tag(name)` that prints `` on entry and `` on exit. Nest `Tag(\"a\")` around `Tag(\"b\")` around `print(\"hi\")`. Then raise inside the inner block and check that both closing tags still print.",
+      "hint": "",
+      "check": "Four tag lines around `hi`: `<a> <b> hi </b> </a>`; with the exception both closing tags print before the traceback.",
+      "file": "python/drills/d11.py",
+      "template": "",
+      "quiz": "python/04-exceptions-context-managers-files.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-12",
+      "order": 12,
+      "phase": "01",
+      "type": "drill",
+      "title": "pathlib and tempfile",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "With `pathlib` and `tempfile`, write three lines to `notes.txt` in a temporary directory, read them back, and print the line count, the suffix and the stem.",
+      "hint": "",
+      "check": "`3 .txt notes`",
+      "file": "python/drills/d12.py",
+      "template": "",
+      "quiz": "python/04-exceptions-context-managers-files.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-b01",
+      "order": 13,
+      "phase": "01",
+      "type": "build",
+      "title": "Timer context manager",
+      "difficulty": "",
+      "minutes": 25,
+      "links": [],
+      "body": "File: `timer.py`.\n\nInterface:\n\n```python\nclass Timer:\n    def __init__(self, label: str = \"\", clock: Callable[[], float] = time.perf_counter, sink: Callable[[str], None] | None = None) -> None: ...\n    elapsed: float | None\n\ndef timed(label: str = \"\", clock: Callable[[], float] = time.perf_counter) -> ContextManager[dict[str, float]]: ...\n```\n\nBehaviour:\n\n- `with Timer(\"load\") as t:` measures the block. After the block, `t.elapsed` is the duration in seconds.\n- `elapsed` is `None` before the first use and while the block is still running.\n- If `sink` is given, it is called exactly once on exit with one line that contains the label and the duration to 3 decimals.\n- `timed` does the same job as a generator-based context manager and yields a dict that gets an `\"elapsed\"` key on exit.\n\nEdge cases:\n\n- An exception inside the block: the time is still recorded, the sink is still called, and the exception is **not** swallowed.\n- The same `Timer` used twice: the second use overwrites `elapsed`.\n- Nested timers with different labels do not interfere.\n\nHow to test: pass a fake clock that returns values from a list, so durations are exact. Use `pytest.raises` for the exception case.\n\nDone when: both forms pass the same tests, and you can say in one sentence what `__exit__` must return for the exception to propagate.",
+      "hint": "",
+      "check": "Done when: both forms pass the same tests, and you can say in one sentence what `__exit__` must return for the exception to propagate.",
+      "file": "python/build/timer.py",
+      "template": "",
+      "quiz": "python/04-exceptions-context-managers-files.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-13",
+      "order": 14,
+      "phase": "02",
+      "type": "drill",
+      "title": "Closure counter",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write `make_counter()` that returns a function which returns 1, 2, 3… on successive calls, with no global and no class. Make two counters `a` and `b` and print `a()`, `a()`, `b()`.",
+      "hint": "",
+      "check": "`1 2 1`, using `nonlocal`.",
+      "file": "python/drills/d13.py",
+      "template": "",
+      "quiz": "python/05-closures-decorators.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-14",
+      "order": 15,
+      "phase": "02",
+      "type": "drill",
+      "title": "Late binding in lambdas",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Build `fs = [lambda: i for i in range(3)]` and predict `[f() for f in fs]`. Then change one thing so it gives 0, 1, 2.",
+      "hint": "",
+      "check": "`[2, 2, 2]`; with `lambda i=i: i` it is `[0, 1, 2]`.",
+      "file": "python/drills/d14.py",
+      "template": "",
+      "quiz": "python/05-closures-decorators.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-15",
+      "order": 16,
+      "phase": "02",
+      "type": "drill",
+      "title": "count_calls decorator",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write a decorator `count_calls` that keeps the number of calls in a `calls` attribute on the wrapper and preserves the function's name. Decorate `greet`, call it 3 times, print `greet.calls` and `greet.__name__`.",
+      "hint": "",
+      "check": "`3 greet`, with `functools.wraps`.",
+      "file": "python/drills/d15.py",
+      "template": "",
+      "quiz": "python/05-closures-decorators.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-16",
+      "order": 17,
+      "phase": "02",
+      "type": "drill",
+      "title": "Infinite fib generator",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write an infinite generator `fib()` and print its first 10 values without writing a loop counter.",
+      "hint": "",
+      "check": "`[0, 1, 1, 2, 3, 5, 8, 13, 21, 34]` via `itertools.islice`.",
+      "file": "python/drills/d16.py",
+      "template": "",
+      "quiz": "python/06-iterators-generators.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-17",
+      "order": 18,
+      "phase": "02",
+      "type": "drill",
+      "title": "Vec with dunder methods",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write `Vec(x, y)` with `__repr__`, `__eq__`, `__add__` and `__abs__`. Print `Vec(1, 2) + Vec(3, 4)`, `abs(Vec(3, 4))` and `Vec(1, 2) == Vec(1, 2)`.",
+      "hint": "",
+      "check": "`Vec(4, 6) 5.0 True`",
+      "file": "python/drills/d17.py",
+      "template": "",
+      "quiz": "python/07-dunder-methods-dataclasses.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-18",
+      "order": 19,
+      "phase": "02",
+      "type": "drill",
+      "title": "Sortable dataclass",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write a dataclass `Card(rank: int, suit: str)` that can be sorted. Sort `Card(3, \"s\")`, `Card(1, \"h\")`, `Card(2, \"d\")` and print the ranks. Then try to add a field `tags: list = []` and read the error.",
+      "hint": "",
+      "check": "`[1, 2, 3]` with `order=True`; the list default raises `ValueError` and wants `field(default_factory=list)`.",
+      "file": "python/drills/d18.py",
+      "template": "",
+      "quiz": "python/07-dunder-methods-dataclasses.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-19",
+      "order": 20,
+      "phase": "02",
+      "type": "drill",
+      "title": "Temperature properties",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write `Temperature` with a `celsius` property that rejects values below -273.15 with `ValueError`, and a read-only `fahrenheit` property. Print `Temperature(100).fahrenheit`, then try to assign to it.",
+      "hint": "",
+      "check": "`212.0`, then `AttributeError` (the property has no setter).",
+      "file": "python/drills/d19.py",
+      "template": "",
+      "quiz": "python/08-properties-descriptors-abc-protocol.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-20",
+      "order": 21,
+      "phase": "02",
+      "type": "drill",
+      "title": "Abstract Shape",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write an abstract base class `Shape` with an abstract `area`, and a `Square` subclass. Try `Shape()`, then print `Square(2).area()`.",
+      "hint": "",
+      "check": "`TypeError: Can't instantiate abstract class Shape…`, then `4`.",
+      "file": "python/drills/d20.py",
+      "template": "",
+      "quiz": "python/08-properties-descriptors-abc-protocol.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-b02",
+      "order": 22,
+      "phase": "02",
+      "type": "build",
+      "title": "Retry decorator with backoff",
+      "difficulty": "",
+      "minutes": 35,
+      "links": [],
+      "body": "File: `retry.py`.\n\nInterface:\n\n```python\ndef retry(\n    times: int = 3,\n    *,\n    exceptions: type[BaseException] | tuple[type[BaseException], ...] = Exception,\n    delay: float = 0.1,\n    backoff: float = 2.0,\n    max_delay: float | None = None,\n    sleep: Callable[[float], None] = time.sleep,\n    on_retry: Callable[[int, BaseException, float], None] | None = None,\n) -> Callable[[Callable[P, R]], Callable[P, R]]: ...\n```\n\nBehaviour:\n\n- `times` is the total number of attempts, including the first.\n- After a failed attempt that will be retried, wait `delay`, then `delay * backoff`, then `delay * backoff ** 2`, capped at `max_delay` if given.\n- Only exceptions listed in `exceptions` trigger a retry. Anything else propagates at once.\n- When every attempt fails, the **last** exception propagates unchanged.\n- `on_retry(attempt_number, exception, next_delay)` is called before each wait.\n- The wrapped function keeps its `__name__`, `__doc__` and signature metadata.\n\nEdge cases:\n\n- `times=1`: no retry, no sleep.\n- `times < 1`: `ValueError` when the decorator is created, not when the function is called.\n- Success on the last allowed attempt returns the value and does not sleep afterwards.\n- Positional and keyword arguments are passed through on every attempt.\n- `KeyboardInterrupt` is never retried with the default `exceptions`.\n\nHow to test: a fake `sleep` that appends to a list; a function that fails a set number of times using a counter. Assert the exact list of delays.\n\nDone when: the delay list for `times=4, delay=1, backoff=2, max_delay=3` matches what you computed on paper first.",
+      "hint": "",
+      "check": "Done when: the delay list for `times=4, delay=1, backoff=2, max_delay=3` matches what you computed on paper first.",
+      "file": "python/build/retry.py",
+      "template": "",
+      "quiz": "python/05-closures-decorators.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-b03",
+      "order": 23,
+      "phase": "02",
+      "type": "build",
+      "title": "lru_cache",
+      "difficulty": "",
+      "minutes": 40,
+      "links": [],
+      "body": "File: `lru.py`.\n\nInterface:\n\n```python\ndef lru_cache(maxsize: int | None = 128) -> Callable[[Callable[..., R]], Callable[..., R]]: ...\n```\n\nThe decorated function also has `cache_info()` returning a named tuple `(hits, misses, maxsize, currsize)` and `cache_clear()`.\n\nBehaviour:\n\n- Results are cached by the call's arguments, positional and keyword.\n- When the cache is full, the **least recently used** entry is evicted. A hit counts as a use.\n- `maxsize=None`: no eviction. `maxsize=0`: nothing is stored, every call is a miss.\n- Lookup, insert and eviction are all O(1).\n\nEdge cases:\n\n- Unhashable arguments raise `TypeError`, as the oracle does.\n- A function that returns `None`: the `None` is cached and the second call is a hit.\n- A function that raises: nothing is cached.\n- `f(1, 2)` and `f(a=1, b=2)` may be separate entries, as in the oracle. Decide, then write the test that pins it.\n- Recursive functions (Fibonacci) work and show the expected hit and miss counts.\n\nHow to test: run the same random sequence of calls through your decorator and through `functools.lru_cache` with the same `maxsize`; compare return values and `cache_info()` after every call. Count real calls with a counter inside the function.\n\nDone when: 1,000 random calls with `maxsize` 1, 2, 8 and `None` give `cache_info()` identical to the oracle, and you can explain your eviction data structure without looking at it.",
+      "hint": "",
+      "check": "Done when: 1,000 random calls with `maxsize` 1, 2, 8 and `None` give `cache_info()` identical to the oracle, and you can explain your eviction data structure without looking at it.",
+      "file": "python/build/lru.py",
+      "template": "",
+      "quiz": "python/05-closures-decorators.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-b04",
+      "order": 24,
+      "phase": "02",
+      "type": "build",
+      "title": "Lazy pipeline",
+      "difficulty": "",
+      "minutes": 30,
+      "links": [],
+      "body": "File: `pipeline.py`.\n\nInterface:\n\n```python\ndef read_lines(path: str | Path) -> Iterator[str]: ...\ndef grep(pattern: str, lines: Iterable[str]) -> Iterator[str]: ...\ndef take(n: int, items: Iterable[T]) -> Iterator[T]: ...\ndef batched(items: Iterable[T], size: int) -> Iterator[tuple[T, ...]]: ...\ndef window(items: Iterable[T], size: int) -> Iterator[tuple[T, ...]]: ...\ndef pipe(source: Iterable[Any], *stages: Callable[[Iterable[Any]], Iterable[Any]]) -> Iterator[Any]: ...\n```\n\nBehaviour:\n\n- Every function is lazy: nothing is read or computed until a consumer asks for the next item.\n- `read_lines` yields lines without their newline and closes the file when it is exhausted **or** when the generator is closed early.\n- `grep` keeps lines where the regular expression is found anywhere in the line.\n- `batched` yields tuples of `size` items; the last one may be shorter.\n- `window` yields overlapping tuples of exactly `size` items.\n- `pipe(source, f, g)` is `g(f(source))`, still lazy.\n\nEdge cases:\n\n- An infinite source (`itertools.count()`) with `take(5, …)` at the end must finish.\n- `take(0, …)` consumes nothing from its input.\n- `batched` and `window` with `size < 1`: `ValueError`, raised when the first item is requested (say why it cannot be earlier without extra work, or do the extra work).\n- `window` on an input shorter than `size` yields nothing.\n- Empty input everywhere.\n\nHow to test: a counting source that records how many items were pulled, to prove laziness. Oracles: `itertools.islice`, `itertools.batched`, `itertools.pairwise` for `size=2`.\n\nDone when: a pipeline over a 1 GB file would use constant memory, and you can point at the line that makes that true.",
+      "hint": "",
+      "check": "Done when: a pipeline over a 1 GB file would use constant memory, and you can point at the line that makes that true.",
+      "file": "python/build/pipeline.py",
+      "template": "",
+      "quiz": "python/06-iterators-generators.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-b05",
+      "order": 25,
+      "phase": "02",
+      "type": "build",
+      "title": "Record class factory",
+      "difficulty": "",
+      "minutes": 40,
+      "links": [],
+      "body": "File: `record.py`.\n\nInterface:\n\n```python\ndef record(typename: str, fields: str | Sequence[str], *, defaults: Sequence[Any] = ()) -> type: ...\n```\n\nBehaviour of the returned class, for `Point = record(\"Point\", \"x y\")`:\n\n- `Point(1, 2)`, `Point(x=1, y=2)` and `Point(1, y=2)` all work; fields are attributes.\n- Immutable: assigning or deleting a field raises `AttributeError`.\n- `repr` is `Point(x=1, y=2)`.\n- Equal when the type and all fields are equal; hashable; usable as a dict key.\n- Iterable and unpackable (`x, y = p`), supports `len` and integer indexing.\n- `p._replace(x=5)` returns a new object; `p._asdict()` returns a dict in field order.\n- `Point._fields` is a tuple of the names.\n- `defaults` apply to the rightmost fields.\n\nEdge cases:\n\n- Too few, too many, duplicate or unknown arguments: `TypeError` with a message that names the problem.\n- Invalid field names (not identifiers, keywords, duplicates, leading underscore): `ValueError` at creation time.\n- `fields` given as `\"x, y\"`, `\"x y\"` or `[\"x\", \"y\"]`.\n- Instances have no per-instance `__dict__`.\n- A record is not equal to a plain tuple with the same values. This differs from the oracle on purpose: write the test that shows the difference.\n\nHow to test: build the same type with `collections.namedtuple` and compare `repr`, `_fields`, `_asdict()`, unpacking and error types across a table of inputs.\n\nDone when: every dunder you wrote has a test that fails if you delete it.",
+      "hint": "",
+      "check": "Done when: every dunder you wrote has a test that fails if you delete it.",
+      "file": "python/build/record.py",
+      "template": "",
+      "quiz": "python/07-dunder-methods-dataclasses.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-b06",
+      "order": 26,
+      "phase": "02",
+      "type": "build",
+      "title": "Mini dataclass decorator",
+      "difficulty": "",
+      "minutes": 45,
+      "links": [],
+      "body": "File: `minidc.py`.\n\nInterface:\n\n```python\ndef dataclass(cls: type | None = None, *, eq: bool = True, order: bool = False, frozen: bool = False) -> Any: ...\ndef field(*, default: Any = MISSING, default_factory: Callable[[], Any] | Any = MISSING) -> Any: ...\n```\n\nBehaviour:\n\n- Fields come from the class annotations, in definition order.\n- Generates `__init__` (positional or keyword, with defaults), `__repr__` (`Name(a=1, b=2)`), and `__eq__` when `eq=True`.\n- `order=True` adds `<`, `<=`, `>`, `>=`, comparing fields as a tuple.\n- `frozen=True` makes assignment and deletion raise an error after `__init__`, and makes instances hashable.\n- `default_factory` is called once per instance.\n- Works both as `@dataclass` and as `@dataclass(order=True)`.\n- If the class defines `__post_init__`, it is called at the end of `__init__`.\n\nEdge cases:\n\n- A field without a default after a field with one: `TypeError` when the class is decorated.\n- A `list`, `dict` or `set` literal as a default: `ValueError` when the class is decorated, as in the oracle.\n- Comparing with a different class: `==` is `False`, ordering raises `TypeError`.\n- Inheritance: fields of a decorated base class come first.\n- Annotations are read without being forced to evaluate forward references that do not exist yet (see `annotationlib` in 3.14, or read only the names).\n\nHow to test: define the same class under your decorator and under `dataclasses.dataclass`; compare `repr`, equality, ordering, and the exception types across a table of cases.\n\nDone when: you can explain two ways to generate `__init__` (building source text against a generic function that loops over the fields) and why you chose yours.",
+      "hint": "",
+      "check": "Done when: you can explain two ways to generate `__init__` (building source text against a generic function that loops over the fields) and why you chose yours.",
+      "file": "python/build/minidc.py",
+      "template": "",
+      "quiz": "python/07-dunder-methods-dataclasses.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-21",
+      "order": 27,
+      "phase": "03",
+      "type": "drill",
+      "title": "Counter most_common",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Print the two most common letters of `\"mississippi\"` with their counts.",
+      "hint": "",
+      "check": "`[('i', 4), ('s', 4)]` from `Counter(...).most_common(2)`.",
+      "file": "python/drills/d21.py",
+      "template": "",
+      "quiz": "python/09-containers-and-tools.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-22",
+      "order": 28,
+      "phase": "03",
+      "type": "drill",
+      "title": "defaultdict grouping",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Group `[\"apple\", \"avocado\", \"banana\", \"blueberry\", \"cherry\"]` by first letter into a dict of lists, with no `if key in` test.",
+      "hint": "",
+      "check": "`{'a': ['apple', 'avocado'], 'b': ['banana', 'blueberry'], 'c': ['cherry']}` via `defaultdict(list)`.",
+      "file": "python/drills/d22.py",
+      "template": "",
+      "quiz": "python/09-containers-and-tools.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-23",
+      "order": 29,
+      "phase": "03",
+      "type": "drill",
+      "title": "Run-length encoding with groupby",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Run-length encode `\"aaabbbcca\"` into a list of `(char, count)` pairs with `itertools`.",
+      "hint": "",
+      "check": "`[('a', 3), ('b', 3), ('c', 2), ('a', 1)]` via `groupby`.",
+      "file": "python/drills/d23.py",
+      "template": "",
+      "quiz": "python/09-containers-and-tools.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-24",
+      "order": 30,
+      "phase": "03",
+      "type": "drill",
+      "title": "Dates with one regex",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "With one regular expression, extract every date in `\"due 2026-12-11, done 2027-01-05\"` as a tuple of three ints.",
+      "hint": "",
+      "check": "`[(2026, 12, 11), (2027, 1, 5)]`",
+      "file": "python/drills/d24.py",
+      "template": "",
+      "quiz": "python/10-text-time-data-processes.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-25",
+      "order": 31,
+      "phase": "03",
+      "type": "drill",
+      "title": "Days between dates",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Print the number of days from 10 December 2026 to 1 March 2027, and the weekday name of the second date.",
+      "hint": "",
+      "check": "`81 Monday`",
+      "file": "python/drills/d25.py",
+      "template": "",
+      "quiz": "python/10-text-time-data-processes.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-26",
+      "order": 32,
+      "phase": "03",
+      "type": "drill",
+      "title": "JSON with datetime",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Serialise `{\"when\": datetime(2026, 12, 10, 9, 30)}` to JSON without converting the value by hand first.",
+      "hint": "",
+      "check": "`{\"when\": \"2026-12-10T09:30:00\"}` using `default=`.",
+      "file": "python/drills/d26.py",
+      "template": "",
+      "quiz": "python/10-text-time-data-processes.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-27",
+      "order": 33,
+      "phase": "03",
+      "type": "drill",
+      "title": "argparse parser",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write an `argparse` parser with a positional `name` and an integer option `--times` that defaults to 1. Print `parse_args([\"bob\", \"--times\", \"2\"])`.",
+      "hint": "",
+      "check": "`Namespace(name='bob', times=2)`",
+      "file": "python/drills/d27.py",
+      "template": "",
+      "quiz": "python/10-text-time-data-processes.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-28",
+      "order": 34,
+      "phase": "03",
+      "type": "drill",
+      "title": "subprocess.run",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "From Python, run a second Python process that prints `6 * 7`. Capture its output as text and print the output's `repr` and the return code.",
+      "hint": "",
+      "check": "`'42\\n' 0` with `subprocess.run([sys.executable, \"-c\", ...], capture_output=True, text=True)`.",
+      "file": "python/drills/d28.py",
+      "template": "",
+      "quiz": "python/10-text-time-data-processes.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-b07",
+      "order": 35,
+      "phase": "03",
+      "type": "build",
+      "title": "JSON pretty-printer",
+      "difficulty": "",
+      "minutes": 45,
+      "links": [],
+      "body": "File: `pjson.py`.\n\nInterface:\n\n```python\ndef dumps(obj: Any, *, indent: int | None = None, sort_keys: bool = False, ensure_ascii: bool = True) -> str: ...\n```\n\nBehaviour:\n\n- Supports `dict`, `list`, `tuple`, `str`, `int`, `float`, `bool`, `None`, nested to any depth.\n- `indent=None`: one line, separators `\", \"` and `\": \"`. `indent=n`: one item per line, separator `\",\"` at line ends, as the oracle prints.\n- Strings are escaped: quote, backslash, the control characters, and non-ASCII as `\\uXXXX` when `ensure_ascii=True`.\n- `sort_keys=True` sorts keys at every level.\n\nEdge cases:\n\n- Empty `dict` and `list` print as `{}` and `[]` even with an indent.\n- `bool` is checked before `int` (say why).\n- `float(\"nan\")` and infinities: match the oracle's default output.\n- Dict keys that are `int`, `float`, `bool` or `None` become strings as in the oracle; any other key type is a `TypeError`.\n- An unsupported value type is a `TypeError` that names the type.\n- A circular reference raises `ValueError` and does not recurse forever.\n- Characters outside the Basic Multilingual Plane with `ensure_ascii=True`.\n\nHow to test: for a table of objects and for each combination of options, assert `pjson.dumps(x, **opts) == json.dumps(x, **opts)`. Then add a hypothesis test with a recursive strategy in phase 4.\n\nDone when: the outputs are byte-for-byte equal to `json.dumps` on your whole table, and `json.loads` of your output gives back the input.",
+      "hint": "",
+      "check": "Done when: the outputs are byte-for-byte equal to `json.dumps` on your whole table, and `json.loads` of your output gives back the input.",
+      "file": "python/build/pjson.py",
+      "template": "",
+      "quiz": "python/10-text-time-data-processes.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-b08",
+      "order": 36,
+      "phase": "03",
+      "type": "build",
+      "title": "wc and grep clone",
+      "difficulty": "",
+      "minutes": 45,
+      "links": [],
+      "body": "File: `textkit.py`, run as `python textkit.py wc …` and `python textkit.py grep …`.\n\nInterface:\n\n```text\ntextkit wc   [-l] [-w] [-c] [FILE ...]\ntextkit grep [-i] [-n] [-v] [-c] PATTERN [FILE ...]\n```\n\n```python\ndef main(argv: Sequence[str] | None = None) -> int: ...\n```\n\nBehaviour:\n\n- Built with `argparse` subcommands. `main` returns the exit code and never calls `sys.exit` itself.\n- `wc`: lines, words and bytes per file, in that order; the flags choose which columns; with several files, a `total` row.\n- `grep`: prints matching lines; `-i` ignore case, `-n` prefix the line number, `-v` invert, `-c` print only the count. With several files, each line is prefixed with the file name.\n- No `FILE`: read standard input.\n- Exit codes: `wc` returns 0; `grep` returns 0 if any line matched and 1 if none did; 2 for a missing file or an invalid pattern.\n- Error messages go to standard error, results to standard output.\n\nEdge cases:\n\n- A file with no trailing newline; an empty file; a file with only blank lines.\n- A missing file among good ones: report it, keep going, exit code 2 at the end.\n- A pattern that is not a valid regular expression.\n- `-c` counts bytes, not characters: test with non-ASCII text.\n- Files that are not valid UTF-8 must not crash `wc -c`.\n\nHow to test: call `main([...])` directly with `tmp_path` files and `capsys`; one `subprocess.run` smoke test of the real command line. Compare `wc` numbers with `len(data.splitlines())`, `len(data.split())` and `len(raw_bytes)`.\n\nDone when: `python textkit.py --help` and both subcommand helps read well, and every exit code has a test.",
+      "hint": "",
+      "check": "Done when: `python textkit.py --help` and both subcommand helps read well, and every exit code has a test.",
+      "file": "python/build/textkit.py",
+      "template": "",
+      "quiz": "python/10-text-time-data-processes.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-b09",
+      "order": 37,
+      "phase": "03",
+      "type": "build",
+      "title": "Logging setup",
+      "difficulty": "",
+      "minutes": 30,
+      "links": [],
+      "body": "File: `logsetup.py`.\n\nInterface:\n\n```python\ndef setup_logging(level: str | int = \"INFO\", *, logfile: str | Path | None = None, json_format: bool = False, stream: TextIO | None = None) -> None: ...\n```\n\nBehaviour:\n\n- Configures the **root** logger once: one stream handler (standard error by default), plus a rotating file handler when `logfile` is given.\n- Text format: time, level, logger name, message. JSON format: one JSON object per line with the keys `time`, `level`, `logger`, `message`, and `exc` when there is exception information.\n- Modules get their logger with `logging.getLogger(__name__)` and never configure handlers themselves.\n- Calling `setup_logging` a second time replaces the handlers. It never adds duplicates.\n\nEdge cases:\n\n- An unknown level name: `ValueError`.\n- `logger.exception(...)` inside an `except` block includes the traceback in both formats.\n- A message with `%s` arguments is formatted lazily: prove with an object whose `__str__` counts its calls that a suppressed `DEBUG` message is never formatted.\n- Non-ASCII messages are written to the file as UTF-8.\n- A noisy library logger can be set to `WARNING` without touching the root level.\n\nHow to test: pass an `io.StringIO` as `stream`; parse JSON lines with `json.loads`; use the `caplog` fixture for levels; count `logging.getLogger().handlers` after two calls.\n\nDone when: you can draw the path of one record on paper: logger → level check → parent loggers → handlers → formatter.",
+      "hint": "",
+      "check": "Done when: you can draw the path of one record on paper: logger → level check → parent loggers → handlers → formatter.",
+      "file": "python/build/logsetup.py",
+      "template": "",
+      "quiz": "python/10-text-time-data-processes.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-29",
+      "order": 38,
+      "phase": "04",
+      "type": "drill",
+      "title": "Generic first with mypy",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write a generic `first` that returns the first item of a list, using the `def first[T]` syntax. Add the line `n = first([1, 2]) + \"a\"` and run mypy. Predict the number of errors and the line.",
+      "hint": "",
+      "check": "One error on that line: `Unsupported operand types for + (\"int\" and \"str\")`.",
+      "file": "python/drills/d29.py",
+      "template": "",
+      "quiz": "python/11-type-hints-generics.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-30",
+      "order": 39,
+      "phase": "04",
+      "type": "drill",
+      "title": "Structural Protocol",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write a runtime-checkable `Protocol` called `Quacks` with a `quack` method, and a `Duck` class that does **not** inherit from it. Print `isinstance(Duck(), Quacks)` and `isinstance(3, Quacks)`.",
+      "hint": "",
+      "check": "`True False`",
+      "file": "python/drills/d30.py",
+      "template": "",
+      "quiz": "python/11-type-hints-generics.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-31",
+      "order": 40,
+      "phase": "04",
+      "type": "drill",
+      "title": "Parametrized palindrome test",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write `is_palindrome(s)` that ignores case and spaces, and one parametrized test with 5 rows, including the empty string. Run `pytest -q`.",
+      "hint": "",
+      "check": "`5 passed`: one test function, five test cases.",
+      "file": "python/drills/d31.py",
+      "template": "",
+      "quiz": "python/12-pytest-hypothesis.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-32",
+      "order": 41,
+      "phase": "04",
+      "type": "drill",
+      "title": "Fixture setup and scope",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write a fixture that prints `setup`, yields a list, then prints `teardown`. Use it in two tests and run `pytest -s -q`. Predict how many times each word prints. Then change the scope to `module` and predict again.",
+      "hint": "",
+      "check": "Function scope: each word prints twice. Module scope: each prints once.",
+      "file": "python/drills/d32.py",
+      "template": "",
+      "quiz": "python/12-pytest-hypothesis.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-b10",
+      "order": 42,
+      "phase": "04",
+      "type": "build",
+      "title": "Fixture exercise",
+      "difficulty": "",
+      "minutes": 40,
+      "links": [],
+      "body": "Files: `inventory.py` and `test_inventory.py`, plus `conftest.py`. Plain pytest, no plugins.\n\nThe code under test:\n\n```python\nclass Inventory:\n    def __init__(self, path: Path) -> None: ...\n    def add(self, name: str, qty: int = 1) -> None: ...\n    def remove(self, name: str, qty: int = 1) -> None: ...\n    def count(self, name: str) -> int: ...\n    def save(self) -> None: ...\n    @classmethod\n    def load(cls, path: Path) -> \"Inventory\": ...\n```\n\nBehaviour: quantities are stored per name; `save` writes JSON to `path`; `load` reads it back; removing more than is\nin stock raises `ValueError`; a name whose quantity reaches 0 disappears; `qty < 1` raises `ValueError`.\n\nWhat the tests must contain:\n\n- A fixture built on `tmp_path` that returns an empty `Inventory`.\n- A second fixture that depends on the first and returns a stocked `Inventory`.\n- A `yield` fixture whose teardown you can prove ran (and ran even when the test failed).\n- One fixture with `scope=\"module\"` and a test that shows it was created once.\n- One `@pytest.mark.parametrize` table with at least 6 rows and `ids`.\n- `pytest.raises(..., match=...)` for both error paths.\n- `monkeypatch` used once (for example to make `save` fail) and `capsys` or `caplog` used once.\n- A fixture moved into `conftest.py` and used without an import.\n\nEdge cases to cover: a save and load round trip; loading a missing file; loading invalid JSON; removing the last unit; names that differ only by case.\n\nHow to test the tests: break `Inventory` in five small ways, one at a time (off-by-one, wrong exception, no save). Each break must turn at least one test red.\n\nDone when: `pytest -q` is green, `pytest --setup-show` shows the fixture order you predicted, and all five deliberate bugs are caught.",
+      "hint": "",
+      "check": "Done when: `pytest -q` is green, `pytest --setup-show` shows the fixture order you predicted, and all five deliberate bugs are caught.",
+      "file": "python/build/inventory.py",
+      "template": "",
+      "quiz": "python/12-pytest-hypothesis.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-33",
+      "order": 43,
+      "phase": "05",
+      "type": "drill",
+      "title": "Threads and sleep",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Start 4 threads that each `time.sleep(0.2)`, join them, and print the total elapsed time measured with `perf_counter`.",
+      "hint": "",
+      "check": "About `0.2` seconds, not 0.8: sleeping releases the GIL.",
+      "file": "python/drills/d33.py",
+      "template": "",
+      "quiz": "python/13-concurrency-performance.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-34",
+      "order": 44,
+      "phase": "05",
+      "type": "drill",
+      "title": "Locked shared counter",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Have 4 threads each add 1 to a shared counter 100,000 times, protected by a lock. Print the counter.",
+      "hint": "",
+      "check": "`400000`, every run.",
+      "file": "python/drills/d34.py",
+      "template": "",
+      "quiz": "python/13-concurrency-performance.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-35",
+      "order": 45,
+      "phase": "05",
+      "type": "drill",
+      "title": "ThreadPoolExecutor map",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "With `ThreadPoolExecutor`, square the numbers 0–4 where each task sleeps a random few milliseconds. Print the list of results.",
+      "hint": "",
+      "check": "`[0, 1, 4, 9, 16]`: `map` keeps input order whatever the finish order.",
+      "file": "python/drills/d35.py",
+      "template": "",
+      "quiz": "python/13-concurrency-performance.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-36",
+      "order": 46,
+      "phase": "05",
+      "type": "drill",
+      "title": "asyncio gather",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Write a coroutine `work(n)` that awaits `asyncio.sleep(0.1)` and returns `n * 2`. Run three of them at once and print the results and the elapsed time.",
+      "hint": "",
+      "check": "`[2, 4, 6]` in about 0.1 seconds with `asyncio.gather`.",
+      "file": "python/drills/d36.py",
+      "template": "",
+      "quiz": "python/13-concurrency-performance.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-37",
+      "order": 47,
+      "phase": "05",
+      "type": "drill",
+      "title": "timeit list against set",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "With `python -m timeit` and a `-s` setup, compare `999 in xs` when `xs` is a list of 1,000 ints and when it is a set. Predict the rough ratio first.",
+      "hint": "",
+      "check": "The set lookup is more than 100 times faster: microseconds against tens of nanoseconds.",
+      "file": "python/drills/d37.py",
+      "template": "",
+      "quiz": "python/13-concurrency-performance.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-b11",
+      "order": 48,
+      "phase": "05",
+      "type": "build",
+      "title": "Thread-pool map",
+      "difficulty": "",
+      "minutes": 40,
+      "links": [],
+      "body": "File: `pool.py`.\n\nInterface:\n\n```python\ndef pmap(fn: Callable[[T], R], items: Iterable[T], *, workers: int = 4, timeout: float | None = None) -> list[R]: ...\n\nclass Pool:\n    def __init__(self, workers: int = 4) -> None: ...\n    def submit(self, fn: Callable[..., R], /, *args: Any, **kwargs: Any) -> Future[R]: ...\n    def shutdown(self, wait: bool = True) -> None: ...\n    def __enter__(self) -> \"Pool\": ...\n    def __exit__(self, *exc: object) -> None: ...\n```\n\nBuild it with `threading.Thread` and `queue.Queue` only. `concurrent.futures.Future` may be used as the result holder; `ThreadPoolExecutor` may not.\n\nBehaviour:\n\n- `pmap` returns results in **input order**, whatever order the work finished in.\n- At most `workers` calls run at the same time.\n- If a call raises, `pmap` raises that exception after the pool has shut down cleanly. No thread is left running.\n- `Pool` used as a context manager shuts down on exit and waits for queued work.\n\nEdge cases:\n\n- Empty input returns `[]` and starts no work.\n- `workers < 1`: `ValueError`.\n- More workers than items.\n- `submit` after `shutdown`: `RuntimeError`.\n- `timeout` exceeded: `TimeoutError`.\n- A shared counter updated by the workers is correct only with a lock: write the test that shows the race without one (it may need many iterations) and the fix.\n\nHow to test: compare with `list(ThreadPoolExecutor(n).map(fn, items))`. Prove the concurrency limit with a function that records the maximum number of simultaneous calls under a lock. Prove the speed-up with `time.sleep(0.05)` tasks: 8 tasks on 4 workers take about 0.1 s, not 0.4 s.\n\nDone when: the tests pass 20 times in a row, and you can say why this gives a speed-up for sleeping tasks and none for a pure-Python CPU loop on the default build.",
+      "hint": "",
+      "check": "Done when: the tests pass 20 times in a row, and you can say why this gives a speed-up for sleeping tasks and none for a pure-Python CPU loop on the default build.",
+      "file": "python/build/pool.py",
+      "template": "",
+      "quiz": "python/13-concurrency-performance.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-b12",
+      "order": 49,
+      "phase": "05",
+      "type": "build",
+      "title": "Rate-limited fetch simulator",
+      "difficulty": "",
+      "minutes": 45,
+      "links": [],
+      "body": "File: `fetchsim.py`. No network: the \"server\" is a coroutine.\n\nInterface:\n\n```python\nasync def fake_fetch(url: str, *, latency: float = 0.05, fail: bool = False) -> str: ...\n\nclass RateLimiter:\n    def __init__(self, rate: int, per: float = 1.0) -> None: ...\n    async def acquire(self) -> None: ...\n\nasync def fetch_all(\n    urls: Sequence[str],\n    *,\n    concurrency: int = 5,\n    limiter: RateLimiter | None = None,\n    retries: int = 2,\n    timeout: float = 1.0,\n    fetch: Callable[[str], Awaitable[str]] = fake_fetch,\n) -> list[str | Exception]: ...\n```\n\nBehaviour:\n\n- At most `concurrency` fetches are in flight at once.\n- With a limiter, at most `rate` fetches **start** in any window of `per` seconds.\n- Each fetch has its own timeout. A timeout or an error is retried up to `retries` more times.\n- The result list is in the order of `urls`. A URL that failed every attempt has its last exception in its slot; the others are not affected.\n- Cancelling `fetch_all` cancels every in-flight fetch and leaves no pending task.\n\nEdge cases:\n\n- Empty `urls`.\n- `concurrency=1` behaves sequentially.\n- Every fetch fails.\n- A fetch slower than `timeout`.\n- Duplicate URLs are fetched each time (no caching).\n- A blocking call such as `time.sleep` inside `fetch` stalls everything: show it once, then explain it in `notes/gotchas.md`.\n\nHow to test: an injected `fetch` that records start and end times and the number in flight; assert the maximum in flight and the starts per window. Keep latencies at a few milliseconds so the suite runs in under 2 seconds. Check `asyncio.all_tasks()` at the end for leaks.\n\nDone when: 50 URLs with `concurrency=5` and `latency=0.02` finish in about 0.2 s, the in-flight maximum is exactly 5, and the cancellation test passes.",
+      "hint": "",
+      "check": "Done when: 50 URLs with `concurrency=5` and `latency=0.02` finish in about 0.2 s, the in-flight maximum is exactly 5, and the cancellation test passes.",
+      "file": "python/build/fetchsim.py",
+      "template": "",
+      "quiz": "python/13-concurrency-performance.json",
+      "tags": [
+        "build"
+      ]
+    },
+    {
+      "id": "python-38",
+      "order": 50,
+      "phase": "06",
+      "type": "drill",
+      "title": "uv init demo",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "In an empty directory run `uv init demo`. Before listing the directory, write down every file you expect.",
+      "hint": "",
+      "check": "`.gitignore`, `.python-version`, `README.md`, `pyproject.toml`, `src/demo/__init__.py`, plus the `.git` folder.",
+      "file": "python/drills/d38.py",
+      "template": "",
+      "quiz": "python/14-packaging-projects.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-39",
+      "order": 51,
+      "phase": "06",
+      "type": "drill",
+      "title": "Script entry point",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "In that project, write a function `shout()` that prints a line in capitals, add a second entry under `[project.scripts]` from memory, and run it with `uv run shout`.",
+      "hint": "",
+      "check": "The entry is `shout = \"demo:shout\"`, and `uv run shout` prints the line.",
+      "file": "python/drills/d39.py",
+      "template": "",
+      "quiz": "python/14-packaging-projects.json",
+      "tags": [
+        "drill"
+      ]
+    },
+    {
+      "id": "python-40",
+      "order": 52,
+      "phase": "06",
+      "type": "drill",
+      "title": "python -m entry",
+      "difficulty": "",
+      "minutes": 10,
+      "links": [],
+      "body": "Make `uv run python -m demo` work as well, giving the same output as the `demo` script.",
+      "hint": "",
+      "check": "A file `src/demo/__main__.py` that imports `main` from the package and calls it.",
+      "file": "python/drills/d40.py",
+      "template": "",
+      "quiz": "python/14-packaging-projects.json",
+      "tags": [
+        "drill"
+      ]
+    }
+  ]
+}

@@ -8,11 +8,21 @@ import type {
   AttemptRow,
   Health,
   Overview,
-  Practice,
+  AuthState,
+  Profile,
+  UpNext,
+  User,
+  WorkItemDetail,
+  WorkTrack,
+  WorkTrackSummary,
   QuizInfo,
   Session,
   Settings,
   TimerState,
+  TimerStop,
+  StreakState,
+  PlanState,
+  WeekPlan,
   TopicIndexEntry,
   TrackId,
   TrackSummary,
@@ -24,7 +34,12 @@ export const keys = {
   track: (id: string) => ["track", id] as const,
   analytics: ["analytics"] as const,
   health: ["health"] as const,
-  practice: ["practice"] as const,
+  auth: ["auth"] as const,
+  profile: ["profile"] as const,
+  work: ["work"] as const,
+  workNext: ["work", "next"] as const,
+  workTrack: (id: string) => ["work", "track", id] as const,
+  workItem: (id: string) => ["work", "item", id] as const,
   settings: ["settings"] as const,
   timer: ["timer"] as const,
   sessions: ["sessions"] as const,
@@ -49,8 +64,25 @@ export const useAnalytics = () => useQuery({ queryKey: keys.analytics, queryFn: 
 
 export const useHealth = () => useQuery({ queryKey: keys.health, queryFn: () => api.get<Health>("/api/health") });
 
-export const usePractice = () =>
-  useQuery({ queryKey: keys.practice, queryFn: () => api.get<Practice>("/api/practice") });
+export const useAuth = () =>
+  useQuery({ queryKey: keys.auth, queryFn: () => api.get<AuthState>("/api/auth"), staleTime: 60_000, retry: false });
+
+export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => api.get<Profile>("/api/profile") });
+
+export const useWork = () =>
+  useQuery({ queryKey: keys.work, queryFn: () => api.get<{ tracks: WorkTrackSummary[] }>("/api/work").then((r) => r.tracks) });
+
+export const useUpNext = () => useQuery({ queryKey: keys.workNext, queryFn: () => api.get<UpNext>("/api/work/next") });
+
+export const useWorkTrack = (id: string) =>
+  useQuery({ queryKey: keys.workTrack(id), queryFn: () => api.get<WorkTrack>(`/api/work/${id}`), enabled: !!id });
+
+export const useWorkItem = (id: string) =>
+  useQuery({
+    queryKey: keys.workItem(id),
+    queryFn: () => api.get<WorkItemDetail>(`/api/work/item?id=${encodeURIComponent(id)}`),
+    enabled: !!id,
+  });
 
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: () => api.get<Settings>("/api/settings") });
 
@@ -89,8 +121,8 @@ export function useTimerAction() {
   const invalidate = useInvalidateAll();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (args: { action: "start" | "pause" | "resume" | "stop"; body?: Record<string, unknown> }) =>
-      api.post<TimerState | { timer: TimerState; session: Session | null }>(`/api/timer/${args.action}`, args.body ?? {}),
+    mutationFn: (args: { action: "start" | "pause" | "resume" | "stop" | "break"; body?: Record<string, unknown> }) =>
+      api.post<TimerState | TimerStop>(`/api/timer/${args.action}`, args.body ?? {}),
     onSuccess: (data) => {
       const timer = "timer" in data ? data.timer : data;
       qc.setQueryData(keys.timer, timer);
@@ -121,5 +153,65 @@ export function useSaveSettings() {
   return useMutation({
     mutationFn: (body: Partial<Settings>) => api.put<Settings>("/api/settings", body),
     onSuccess: invalidate,
+  });
+}
+
+export function useLogin() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { password: string; name?: string; setup?: boolean }) =>
+      api.post<{ user: User }>(body.setup ? "/api/setup" : "/api/login", { password: body.password, name: body.name }),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useLogout() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api.post<{ ok: true }>("/api/logout"), onSuccess: () => qc.clear() });
+}
+
+export function useWorkAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { action: "start" | "done" | "status" | "flags"; body: Record<string, unknown> }) =>
+      api.post<{ item: WorkItemDetail; created?: boolean }>(`/api/work/${input.action}`, input.body),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useProfileMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { method: "PUT" | "POST" | "DELETE"; path: string; body?: unknown }) =>
+      input.method === "DELETE"
+        ? api.del<Profile>(input.path)
+        : input.method === "PUT"
+          ? api.put<Profile>(input.path, input.body)
+          : api.post<Profile>(input.path, input.body),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.profile, data);
+      qc.invalidateQueries({ queryKey: keys.profile });
+    },
+  });
+}
+
+export function useAccountMutation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { path: "/api/account" | "/api/account/password"; method: "PUT" | "POST"; body: unknown }) =>
+      input.method === "PUT" ? api.put<{ user: User }>(input.path, input.body) : api.post<{ user: User }>(input.path, input.body),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.auth }),
+  });
+}
+
+export function useMotivationAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { action: "repair" | "plan" | "week"; body?: Record<string, unknown> }) =>
+      api.post<{ streak?: StreakState; plan?: PlanState | null; week_plan?: WeekPlan }>(
+        input.action === "repair" ? "/api/streak/repair" : input.action === "plan" ? "/api/plan" : "/api/plan/week",
+        input.body ?? {},
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.overview }),
   });
 }

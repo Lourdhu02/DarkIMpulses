@@ -17,7 +17,7 @@ The phases, the daily hour and the sources are in [PLAN.md](PLAN.md). This file 
 | [TEMPLATE.md](TEMPLATE.md) | The design doc template: requirements to failure modes, plus "What I missed" | Each new case doc |
 | [build/SPECS.md](build/SPECS.md) | Specs for the 8 Python builds: interface, behaviour, edge cases, what to measure | Before each build |
 | `build/` | Your builds and their tests | Phases 1, 3 and 4 |
-| [review.csv](review.csv) | Cases due for re-design from a blank page | Every session |
+| Dashboard, Work, System design | The case list and the cases due for re-design | Every session |
 | `../quiz/banks/system-design/` | One quiz per topic group; a topic is done when its quiz is passed | When a phase section is finished |
 
 ## How the pieces fit
@@ -31,7 +31,7 @@ flowchart LR
   N --> C
   C --> K[Check list in CASES.md]
   K --> M[What I missed]
-  M --> R[review.csv]
+  M --> R[Done in the dashboard]
   R -->|due| C
   C --> Q[Quiz]
   Q -->|pass| D[Topic done]
@@ -46,7 +46,7 @@ flowchart LR
 3. **Cases.** Read a brief in `cases/CASES.md`, copy the template to `cases/NN-name.md`, design
    for 45 minutes, and only then open the check list. Gaps go into "What I missed" in your own
    words.
-4. **Reviews.** Add every finished case to `review.csv` and re-design it from a blank page after
+4. **Reviews.** Press Done on every finished case in the dashboard and re-design it from a blank page after
    3, 7, 14, 30 and 60 days. Columns: `id,case,phase,first_done,last_review,next_review,step,score`,
    where `score` is the mock score out of 24.
 5. **Quiz.** A topic counts as done only when its quiz in `quiz/banks/system-design/` is passed.

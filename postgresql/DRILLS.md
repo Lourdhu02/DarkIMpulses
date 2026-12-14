@@ -13,7 +13,7 @@
 3. Check the shape: columns, rough row count, and the invariant. The invariant is a second query
    you write yourself.
 4. Stuck after 20 minutes: open the hint. Still stuck: open the solution, close it, and mark the
-   drill `assisted` in [review.csv](review.csv). Write it again from memory the next day.
+   drill as assisted when you press Done in the dashboard. Write it again from memory the next day.
 5. From phase 3 on, run `EXPLAIN (ANALYZE, BUFFERS)` on your final query.
 
 Difficulty: easy 10 min, medium 20 min, hard 35 min.

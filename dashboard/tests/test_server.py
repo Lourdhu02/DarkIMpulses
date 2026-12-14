@@ -27,36 +27,13 @@ class EnvStore(unittest.TestCase):
             store = Store()
             self.assertEqual(store.data_dir, Path(tmp) / "d")
             self.assertEqual(store.attempts_path, Path(tmp) / "d" / "results" / "attempts.jsonl")
+            self.assertEqual(store.db_path, Path(tmp) / "d" / "adoptxp.db")
+            store.close()
             self.assertEqual(store.banks_dir, Path(tmp) / "quiz" / "banks")
             self.assertTrue(store.demo)
 
 
 class MoreStore(Base):
-    def test_due_reviews_from_every_csv(self):
-        files = {
-            "dsa/review.csv": "id,name,pattern,difficulty,first_solved,last_review,next_review,step,assisted\n"
-                              "d1,Two sum,hash,easy,2026-02-01,2026-02-02,2026-03-01,1,no\n",
-            "system-design/review.csv": "id,case,phase,first_done,last_review,next_review,step,score\n"
-                                        "s1,URL shortener,1,2026-02-01,2026-02-02,2026-03-01,1,3\n",
-            "ai/rebuild.csv": "id,name,phase,first_built,last_rebuild,next_rebuild,step,minutes\n"
-                              "a1,Attention,2,2026-02-01,2026-02-02,2026-03-01,1,40\n",
-            "python/rebuild.csv": "id,name,phase,first_built,last_rebuild,next_rebuild,step,minutes\n"
-                                  "p1,LRU cache,2,2026-02-01,2026-02-02,2026-03-01,1,40\n",
-            "postgresql/review.csv": "id,name,phase,first_solved,last_review,next_review,step,assisted\n"
-                                     "g1,Window rank,3,2026-02-01,2026-02-02,2026-03-01,1,no\n",
-            "bash/review.csv": "id,file,first_done,last_review,next_review,step,score\n"
-                               "b1,backup.sh,2026-02-01,2026-02-02,2026-03-01,1,4\n"
-                               "b2,later.sh,2026-02-01,2026-02-02,2026-04-01,1,4\n",
-        }
-        for rel, text in files.items():
-            path = self.root / rel
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
-        due = self.store.due_reviews(date(2026, 3, 2))
-        self.assertEqual(sorted(d["id"] for d in due), ["a1", "b1", "d1", "g1", "p1", "s1"])
-        names = {d["id"]: d["name"] for d in due}
-        self.assertEqual((names["b1"], names["s1"]), ("backup.sh", "URL shortener"))
-
     def test_bank_read_as_utf8(self):
         path = self.banks_dir / "python" / "01-u.json"
         path.parent.mkdir(parents=True)
@@ -155,11 +132,15 @@ class Http(unittest.TestCase):
         cls.port = cls.server.server_address[1]
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
+        cls.cookie = None
+        status, body = cls.call(cls, "POST", "/api/setup", {"password": "test-pass", "name": "tester"})
+        assert status == 200, body
 
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
         cls.server.server_close()
+        cls.store.close()
         cls.env.stop()
         os.environ.pop("DASH_UI_DIR", None)
         cls.tmp.cleanup()
@@ -171,16 +152,117 @@ class Http(unittest.TestCase):
             req.add_header("Content-Type", "application/json")
         for k, v in (headers or {}).items():
             req.add_header(k, v)
+        if self.cookie and "Cookie" not in (headers or {}):
+            req.add_header("Cookie", self.cookie)
         try:
             with urlopen(req, timeout=30) as res:
                 raw = res.read()
                 status = res.status
                 ctype = res.headers.get("Content-Type", "")
+                set_cookie = res.headers.get("Set-Cookie")
         except HTTPError as err:
             with err:
                 raw, status, ctype = err.read(), err.code, err.headers.get("Content-Type", "")
+                set_cookie = None
+        if set_cookie:
+            Http.cookie = set_cookie.split(";")[0]
         payload = json.loads(raw) if "json" in ctype else raw
         return status, payload
+
+    def test_login_is_required(self):
+        status, body = self.call("GET", "/api/overview", headers={"Cookie": ""})
+        self.assertEqual((status, body["error"], body["setup"]), (401, "unauthorized", False))
+        self.assertEqual(self.call("GET", "/api/auth", headers={"Cookie": ""})[1], {"setup": False, "user": None})
+        self.assertEqual(self.call("POST", "/api/setup", {"password": "x"})[0], 409)
+        saved = self.cookie
+        for _ in range(4):
+            self.assertEqual(self.call("POST", "/api/login", {"password": "nope"}, headers={"Cookie": ""})[0], 401)
+        self.assertEqual(self.call("POST", "/api/login", {"password": "nope"}, headers={"Cookie": ""})[0], 401)
+        status, body = self.call("POST", "/api/login", {"password": "test-pass"}, headers={"Cookie": ""})
+        self.assertEqual((status, body["error"]), (429, "locked"))
+        self.store.db.delete_key("login_failures")
+        status, body = self.call("POST", "/api/login", {"password": "test-pass"}, headers={"Cookie": ""})
+        self.assertEqual((status, body["user"]["name"]), (200, "tester"))
+        self.assertNotEqual(self.cookie, saved)
+        self.assertEqual(self.call("GET", "/api/auth")[1]["user"]["name"], "tester")
+        self.assertEqual(self.call("POST", "/api/logout")[0], 200)
+        self.assertEqual(self.call("GET", "/api/overview")[0], 401)
+        Http.cookie = saved
+        self.assertEqual(self.call("GET", "/api/overview")[0], 200)
+
+    def test_profile_round_trip(self):
+        status, body = self.call("PUT", "/api/profile", {"name": "Raju", "emails": ["a@b.c", ""], "github": "https://github.com/x",
+                                                         "summary": "hi", "website": "nope"})
+        self.assertEqual((status, body["error"]), (400, "bad_request"))
+        status, body = self.call("PUT", "/api/profile", {"name": "Raju", "emails": ["a@b.c", ""], "github": "https://github.com/x"})
+        self.assertEqual((status, body["name"], body["emails"], body["github"]), (200, "Raju", ["a@b.c"], "https://github.com/x"))
+        body = self.call("POST", "/api/profile/links", {"label": "Blog", "url": "https://blog.example"})[1]
+        lid = body["links"][0]["id"]
+        self.assertEqual(self.call("POST", "/api/profile/companies", {"name": "Acme", "status": "applied"})[1]["companies"][0]["status"], "applied")
+        cid = self.call("GET", "/api/profile")[1]["companies"][0]["id"]
+        self.assertEqual(self.call("PUT", f"/api/profile/companies/{cid}", {"name": "Acme", "status": "offer"})[1]["companies"][0]["status"], "offer")
+        self.assertEqual(self.call("POST", "/api/profile/companies", {"name": "Acme", "status": "hired"})[0], 400)
+        import base64
+        pdf = base64.b64encode(b"%PDF-1.4 test").decode()
+        body = self.call("POST", "/api/profile/resumes", {"filename": "My CV.pdf", "data": pdf, "label": "2026"})[1]
+        rid = body["resumes"][0]["id"]
+        self.assertEqual((body["resumes"][0]["filename"], body["resumes"][0]["size"]), ("My-CV.pdf", 13))
+        status, raw = self.call("GET", f"/api/profile/resumes/{rid}")
+        self.assertEqual((status, raw), (200, b"%PDF-1.4 test"))
+        self.assertEqual(self.call("POST", "/api/profile/resumes", {"filename": "x.exe", "data": pdf})[0], 400)
+        self.assertEqual(self.call("GET", f"/api/profile/resumes/{rid}", headers={"Cookie": ""})[0], 401)
+        self.assertEqual(self.call("DELETE", f"/api/profile/resumes/{rid}")[1]["resumes"], [])
+        self.assertEqual(self.call("DELETE", f"/api/profile/links/{lid}")[1]["links"], [])
+        self.assertEqual(self.call("DELETE", f"/api/profile/companies/{cid}")[1]["companies"], [])
+        self.assertEqual(self.call("DELETE", f"/api/profile/companies/{cid}")[0], 404)
+        self.assertEqual(self.call("PUT", "/api/account", {"name": "tester"})[1]["user"]["name"], "tester")
+        self.assertEqual(self.call("POST", "/api/account/password", {"current": "wrong", "password": "newpass1"})[0], 403)
+
+    def test_motivation_api(self):
+        import base64
+        png = base64.b64encode(b"\x89PNG\r\n\x1a\n0000").decode()
+        body = self.call("POST", "/api/profile/avatar", {"filename": "me.PNG", "data": png})[1]
+        self.assertTrue(body["avatar"].startswith("/api/profile/avatar?v="))
+        status, raw = self.call("GET", "/api/profile/avatar")
+        self.assertEqual((status, raw[:4]), (200, b"\x89PNG"))
+        self.assertEqual(self.call("POST", "/api/profile/avatar", {"filename": "me.gif", "data": png})[0], 400)
+        self.assertIsNone(self.call("DELETE", "/api/profile/avatar")[1]["avatar"])
+        self.assertEqual(self.call("GET", "/api/profile/avatar")[0], 404)
+        ov = self.call("GET", "/api/overview")[1]
+        self.assertEqual((ov["streak"]["days"], ov["score"]["week"], ov["plan"], ov["week_plan"]["set"]), (0, 0, None, False))
+        self.assertEqual(self.call("POST", "/api/streak/repair")[0], 409)
+        wp = self.call("POST", "/api/plan/week", {"minutes": 240, "note": "two builds"})[1]["week_plan"]
+        self.assertEqual((wp["set"], wp["minutes"]), (True, 240))
+        self.assertEqual(self.call("POST", "/api/plan", {"item": "nope"})[0], 404)
+        self.assertEqual(self.call("PUT", "/api/settings", {"focus_min": 50, "auto_break": True})[1]["focus_min"], 50)
+        self.assertEqual(self.call("PUT", "/api/settings", {"focus_min": 2})[0], 400)
+        self.call("PUT", "/api/settings", {"focus_min": 25, "auto_break": False})
+
+    def test_work_api(self):
+        work_dir = Path(self.tmp.name) / "work" / "dsa"
+        work_dir.mkdir(parents=True, exist_ok=True)
+        (work_dir / "items.json").write_text(json.dumps({"track": "dsa", "title": "DSA", "phases": [{"key": "01", "title": "A"}],
+            "items": [{"id": "dsa-0001", "order": 1, "phase": "01", "type": "problem", "title": "Two Sum",
+                       "file": "dsa/problems/0001-two-sum.py", "template": "class Solution:\n    pass\n"}]}), encoding="utf-8")
+        self.assertEqual(self.call("GET", "/api/work")[1]["tracks"][0]["counts"]["not_started"], 1)
+        self.assertEqual(self.call("GET", "/api/work/next")[1]["items"][0]["id"], "dsa-0001")
+        self.assertEqual(self.call("GET", "/api/work/dsa")[1]["items"][0]["status"], "not_started")
+        self.assertEqual(self.call("GET", "/api/work/item?id=dsa-0001")[1]["title"], "Two Sum")
+        self.assertEqual(self.call("GET", "/api/work/item?id=nope")[0], 404)
+        body = self.call("POST", "/api/work/start", {"id": "dsa-0001"})[1]
+        self.assertTrue(body["created"])
+        self.assertTrue((Path(self.tmp.name) / "dsa" / "problems" / "0001-two-sum.py").is_file())
+        self.assertEqual(self.call("POST", "/api/work/flags", {"id": "dsa-0001", "leetcode": True})[1]["item"]["leetcode"], True)
+        body = self.call("POST", "/api/work/done", {"id": "dsa-0001", "assisted": False})[1]["item"]
+        self.assertEqual((body["status"], body["step"], body["assisted"]), ("done", 1, 0))
+        self.assertFalse(self.call("GET", "/api/timer")[1]["active"])
+        ov = self.call("GET", "/api/overview")[1]
+        self.assertEqual(ov["due_reviews"], [])
+        self.assertEqual((ov["score"]["recent"][0]["points"], ov["streak"]["days"], ov["assisted"][0]["unassisted_pct"]), (40, 1, 100))
+        plan = self.call("POST", "/api/plan", {"item": "dsa-0001", "time": "07:00"})[1]["plan"]
+        self.assertEqual((plan["item"]["title"], plan["time"]), ("Two Sum", "07:00"))
+        self.assertEqual(self.call("GET", "/api/work/next")[1]["floor"], None)
+        self.assertEqual(self.call("POST", "/api/work/status", {"id": "dsa-0001", "status": "not_started"})[1]["item"]["status"], "not_started")
 
     def test_static_and_guards(self):
         status, body = self.call("GET", "/")
@@ -200,6 +282,7 @@ class Http(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/timer/pause", {}, headers={"Origin": "http://evil.example"})[0], 403)
         req = Request(f"http://127.0.0.1:{self.port}/api/sessions", data=b"{bad", method="POST")
         req.add_header("Content-Type", "application/json")
+        req.add_header("Cookie", self.cookie)
         with self.assertRaises(HTTPError) as ctx:
             urlopen(req, timeout=10)
         with ctx.exception:

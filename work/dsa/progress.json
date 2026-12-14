@@ -1,0 +1,25 @@
+{
+ "track": "dsa",
+ "items": {
+  "dsa-0001": {
+   "status": "done",
+   "first_done": "2026-12-11",
+   "last_review": "2026-12-14",
+   "next_review": "2026-12-17",
+   "step": 2,
+   "assisted": 1,
+   "leetcode": 1,
+   "updated": "2026-12-14T20:44:49"
+  },
+  "dsa-0217": {
+   "status": "done",
+   "first_done": "2026-12-12",
+   "last_review": "2026-12-14",
+   "next_review": "2026-12-17",
+   "step": 2,
+   "assisted": 1,
+   "leetcode": 1,
+   "updated": "2026-12-14T20:44:49"
+  }
+ }
+}

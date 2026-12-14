@@ -180,7 +180,7 @@ Done when: you can take a slow query, find the cause in the plan, and fix it. Yo
 |---|---|
 | [DRILLS.md](DRILLS.md) | 60 drills on your three databases, S01 to S60, in phase order. Hint and solution are folded away |
 | [INTERNALS.md](INTERNALS.md) | Study guide for phase 4, with experiments to run on `demo_large` |
-| [review.csv](review.csv) | The spaced-repetition queue: one line per drill you have solved |
+| Dashboard, Work, PostgreSQL | The drill list and the review queue |
 | [notes.md](notes.md) | Mistakes log, drill mismatches, plans worth remembering |
 | `..\quiz\banks\postgresql\` | One quiz per topic. A topic is done when its quiz is passed |
 
@@ -188,7 +188,7 @@ Done when: you can take a slow query, find the cause in the plan, and fix it. Yo
   and compare with the table list at the top of `DRILLS.md`.
 - The drill solutions were never executed. If one is wrong, write it in `notes.md` and fix it.
 - Work the drills of the current phase in order, next to the external problem sources.
-- After solving a drill, add it to `review.csv` and re-solve it from a blank file after
+- After solving a drill, press Done in the dashboard and re-solve it from a blank file after
   1, 3, 7, 14, 30 and 60 days. A failed review goes back to 1 day.
 - If you opened the solution, set `assisted` to `yes` and write the query again the next day.
 

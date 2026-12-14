@@ -1,7 +1,7 @@
 # Builds · requirements only
 
 Twelve small builds. Each one is a spec: no solution, no outline. Write the tests first, then the code,
-in one file plus one test file. When the done-when list is green, add a row to `../rebuild.csv`.
+in one file plus one test file. When the done-when list is green, press Done on the build in the dashboard.
 
 Rules for every build:
 

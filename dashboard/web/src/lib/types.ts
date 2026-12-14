@@ -58,14 +58,84 @@ export interface TrackSummary {
   next: TopicView | null;
 }
 
+export type TimerPhase = "focus" | "break";
+
 export interface TimerState {
   active: boolean;
   running?: boolean;
+  phase?: TimerPhase;
   elapsed?: number;
-  track?: TrackId;
+  plan?: number;
+  remaining?: number;
+  overtime?: boolean;
+  track?: TrackId | "break";
   topic?: string | null;
+  item?: string | null;
   note?: string;
   started?: string;
+  paused_for?: number;
+  paused_total?: number;
+  pause_cap?: number;
+  pause_over?: boolean;
+  blocks_today?: number;
+  long_break_every?: number;
+  long?: boolean;
+}
+
+export interface TimerStop {
+  timer: TimerState;
+  session: Session | null;
+  next: { phase: "break"; long: boolean; minutes: number } | null;
+}
+
+export interface WeekDay {
+  date: string;
+  active: boolean;
+  today: boolean;
+  future: boolean;
+}
+
+export interface StreakState {
+  days: number;
+  longest: number;
+  weeks: number;
+  broken_on: string | null;
+  repair_available: boolean;
+  repairs_left: number;
+  allowance: number;
+  week: { start: string; days: WeekDay[]; done: number; target: number; rest_left: number; on_track: boolean };
+}
+
+export interface ScoreState {
+  week: number;
+  last_week: number;
+  total: number;
+  weeks: { week_start: string; points: number }[];
+  by_track: { track: TrackId; points: number }[];
+  recent: { day: string; track: TrackId; item: string; kind: "item" | "review" | "quiz"; points: number; detail: string }[];
+}
+
+export interface AssistedRatio {
+  track: TrackId;
+  done: number;
+  assisted: number;
+  unassisted_pct: number;
+}
+
+export interface PlanState {
+  date: string;
+  item: WorkSlim;
+  time: string;
+  is_today: boolean;
+}
+
+export interface WeekPlan {
+  week_start: string;
+  set: boolean;
+  minutes: number;
+  note: string;
+  fresh_start: boolean;
+  prompt: boolean;
 }
 
 export interface DueReview {
@@ -85,7 +155,13 @@ export interface Overview {
     streak: number;
     longest_streak: number;
     week_minutes: number;
+    blocks: number;
   };
+  streak: StreakState;
+  score: ScoreState;
+  assisted: AssistedRatio[];
+  plan: PlanState | null;
+  week_plan: WeekPlan;
   timer: TimerState;
   due_reviews: DueReview[];
   recheck: TopicView[];
@@ -108,6 +184,12 @@ export interface Session {
   seconds: number;
   note: string;
   source: "timer" | "manual";
+  item: string | null;
+  kind: "focus" | "manual";
+  plan_s: number;
+  paused_s: number;
+  outcome: "completed" | "overtime" | "abandoned" | "";
+  reflection: string;
 }
 
 export interface PerQuestion {
@@ -186,6 +268,14 @@ export interface Health {
 export interface Settings {
   target_weekday_min: number;
   target_weekend_min: number;
+  focus_min: number;
+  break_min: number;
+  long_break_min: number;
+  long_break_every: number;
+  pause_cap_min: number;
+  auto_break: boolean;
+  sound: boolean;
+  week_days: number;
   cooldown_hours: number;
   recheck_days: number[];
 }
@@ -271,23 +361,136 @@ export interface AttemptResult {
   state: TopicState | null;
 }
 
-export interface PracticeItem {
-  track: TrackId;
-  source: string;
-  kind: string;
-  id: string;
-  name: string;
-  group: string;
-  difficulty: string;
-  first: string;
-  last: string | null;
-  next: string | null;
-  due: boolean;
-  step: number | null;
-  assisted: boolean | null;
+export type WorkType = "problem" | "drill" | "build" | "case" | "topic" | "lab";
+export type WorkStatus = "not_started" | "in_progress" | "done" | "review_due" | "skipped";
+
+export interface WorkLink {
+  label: string;
+  url: string;
 }
 
-export interface Practice {
+export interface WorkItem {
+  id: string;
+  track: TrackId;
+  order: number;
+  phase: string;
+  phase_title: string;
+  type: WorkType;
+  title: string;
+  difficulty: "easy" | "medium" | "hard" | "";
+  minutes: number;
+  links: WorkLink[];
+  body: string;
+  hint: string;
+  check: string;
+  file: string;
+  template: string;
+  quiz: string;
+  tags: string[];
+  status: WorkStatus;
+  first_done: string | null;
+  last_review: string | null;
+  next_review: string | null;
+  step: number;
+  assisted: 0 | 1 | null;
+  leetcode: boolean;
+  minutes_spent?: number;
+  note: string;
+  started: string | null;
+  retired: boolean;
+  file_exists: boolean;
+}
+
+export type WorkSlim = Pick<
+  WorkItem,
+  | "id" | "track" | "order" | "phase" | "phase_title" | "type" | "title" | "difficulty" | "minutes" | "file" | "quiz"
+  | "status" | "next_review" | "step" | "leetcode" | "file_exists" | "started"
+> & { reason?: "review" | "in_progress" | "next" };
+
+export interface WorkItemDetail extends WorkItem {
+  prev: WorkSlim | null;
+  next: WorkSlim | null;
+}
+
+export interface WorkPhase {
+  key: string;
+  title: string;
+  note?: string;
+  total: number;
+  done: number;
+}
+
+export interface WorkTrackSummary {
+  track: TrackId;
+  title: string;
+  total: number;
+  counts: Record<WorkStatus, number>;
+  phases: WorkPhase[];
+  next: WorkSlim | null;
+}
+
+export interface WorkTrack {
+  track: TrackId;
+  title: string;
+  phases: { key: string; title: string; note?: string }[];
+  items: WorkItem[];
+}
+
+export interface UpNext {
   today: string;
-  items: PracticeItem[];
+  items: WorkSlim[];
+  floor: WorkSlim | null;
+}
+
+export interface User {
+  id: number;
+  name: string;
+}
+
+export interface AuthState {
+  setup: boolean;
+  user: User | null;
+}
+
+export interface ProfileLink {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export type CompanyStatus = "interested" | "applied" | "interviewing" | "offer" | "rejected" | "closed";
+
+export interface Company {
+  id: string;
+  name: string;
+  role: string;
+  status: CompanyStatus;
+  url: string;
+  note: string;
+  updated: string;
+}
+
+export interface Resume {
+  id: string;
+  label: string;
+  filename: string;
+  size: number;
+  uploaded: string;
+}
+
+export interface Profile {
+  name: string;
+  headline: string;
+  location: string;
+  phone: string;
+  summary: string;
+  emails: string[];
+  github: string;
+  leetcode: string;
+  linkedin: string;
+  website: string;
+  links: ProfileLink[];
+  companies: Company[];
+  resumes: Resume[];
+  avatar: string | null;
 }

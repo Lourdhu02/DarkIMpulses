@@ -1,0 +1,1237 @@
+{
+  "track": "postgresql",
+  "title": "PostgreSQL: SQL Interviews + Internals",
+  "source": [
+    "postgresql/DRILLS.md",
+    "postgresql/ROADMAP.md"
+  ],
+  "phases": [
+    {
+      "key": "01",
+      "title": "Foundations",
+      "note": "Fast review of SELECT, NULL, aggregates and joins on pagila."
+    },
+    {
+      "key": "02",
+      "title": "Intermediate",
+      "note": "Subqueries, CTEs, set operations, dates, strings and conditional aggregates on pagila and demo_medium."
+    },
+    {
+      "key": "03",
+      "title": "Interview-hard SQL",
+      "note": "Window functions, top-N, gaps and islands, recursive CTEs, DISTINCT ON and LATERAL on demo_medium."
+    },
+    {
+      "key": "04",
+      "title": "Internals and performance",
+      "note": "EXPLAIN, indexes, statistics, MVCC, vacuum, transactions and partitioning on demo_large."
+    },
+    {
+      "key": "05",
+      "title": "Design",
+      "note": "Normalization, keys and constraints, and schema design from scratch."
+    }
+  ],
+  "items": [
+    {
+      "id": "postgresql-s01",
+      "order": 1,
+      "phase": "01",
+      "type": "drill",
+      "title": "Top ten customers by spend",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Who are the ten customers who have paid the most in total?\n\n**Shape:** `customer_id, first_name, last_name, total`. 10 rows, highest total first.\n**Invariant:** no customer outside the list has a larger total; the ten totals add up to less\nthan `SELECT sum(amount) FROM payment`.",
+      "hint": "Join `customer` to `payment`, group by the customer, order by the sum. Add a tie-breaker.",
+      "check": "```sql\nSELECT c.customer_id, c.first_name, c.last_name, sum(p.amount) AS total\nFROM customer c\nJOIN payment p ON p.customer_id = c.customer_id\nGROUP BY c.customer_id\nORDER BY total DESC, c.customer_id\nLIMIT 10;\n```\n\nWhy: grouping by the primary key lets you select the other `customer` columns, and the second\nsort key makes the result the same on every run.",
+      "file": "postgresql/practice/phase1/S01-top-ten-customers-by-spend.sql",
+      "template": "",
+      "quiz": "postgresql/03-aggregation.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s02",
+      "order": 2,
+      "phase": "01",
+      "type": "drill",
+      "title": "Films never rented",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Which films have never been rented, including films the stores do not stock at all?\n\n**Shape:** `film_id, title`. A few dozen rows.\n**Invariant:** row count = `count(*) FROM film` minus the number of distinct films that appear\nin `rental` through `inventory`.",
+      "hint": "A film is rented through `inventory`. Ask for films where no such rental exists.",
+      "check": "```sql\nSELECT f.film_id, f.title\nFROM film f\nWHERE NOT EXISTS (\n    SELECT 1\n    FROM inventory i\n    JOIN rental r ON r.inventory_id = i.inventory_id\n    WHERE i.film_id = f.film_id\n)\nORDER BY f.film_id;\n```\n\nWhy: `NOT EXISTS` is an anti-join; it keeps films with no inventory as well as films whose\ncopies were never rented, and it is safe when NULLs are around.",
+      "file": "postgresql/practice/phase1/S02-films-never-rented.sql",
+      "template": "",
+      "quiz": "postgresql/02-joins.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s03",
+      "order": 3,
+      "phase": "01",
+      "type": "drill",
+      "title": "Revenue per store per month",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "How much revenue did each store make in each calendar month? A payment belongs to the store\nthat owns the rented copy.\n\n**Shape:** `store_id, month, revenue`. One row per store and month that had payments.\n**Invariant:** `sum(revenue)` over the whole result equals `SELECT sum(amount) FROM payment`.",
+      "hint": "`payment` → `rental` → `inventory` gives the store. `date_trunc('month', ...)` gives the bucket.",
+      "check": "```sql\nSELECT i.store_id,\n       date_trunc('month', p.payment_date) AS month,\n       sum(p.amount) AS revenue\nFROM payment p\nJOIN rental r ON r.rental_id = p.rental_id\nJOIN inventory i ON i.inventory_id = r.inventory_id\nGROUP BY i.store_id, date_trunc('month', p.payment_date)\nORDER BY i.store_id, month;\n```\n\nWhy: both joins are many-to-one, so no payment is counted twice and the grand total survives.",
+      "file": "postgresql/practice/phase1/S03-revenue-per-store-per-month.sql",
+      "template": "",
+      "quiz": "postgresql/03-aggregation.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s04",
+      "order": 4,
+      "phase": "01",
+      "type": "drill",
+      "title": "Rentals still out",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "How many rentals have not been returned? Then run the same count with `return_date = NULL` and\nexplain the result.\n\n**Shape:** one row: `total, returned, still_out`.\n**Invariant:** `returned + still_out = total`. The `= NULL` version returns 0.",
+      "hint": "`count(column)` skips NULLs. `count(*)` does not.",
+      "check": "```sql\nSELECT count(*) AS total,\n       count(return_date) AS returned,\n       count(*) - count(return_date) AS still_out\nFROM rental;\n\nSELECT count(*) FROM rental WHERE return_date = NULL;\nSELECT count(*) FROM rental WHERE return_date IS NULL;\n```\n\nWhy: `x = NULL` is never true, it is unknown, and `WHERE` keeps only rows where the condition\nis true.",
+      "file": "postgresql/practice/phase1/S04-rentals-still-out.sql",
+      "template": "",
+      "quiz": "postgresql/01-select-filter-null.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s05",
+      "order": 5,
+      "phase": "01",
+      "type": "drill",
+      "title": "The NOT IN trap",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "List the languages that are not the original language of any film. Write it with `NOT IN`\nfirst, look at the result, then fix it.\n\n**Shape:** `language_id, name`. The correct answer has one row per language (6).\n**Invariant:** the `NOT IN` version returns 0 rows because `film.original_language_id` holds\nNULLs; the fixed version returns every row of `language`.",
+      "hint": "`x NOT IN (1, NULL)` is `x <> 1 AND x <> NULL`. What is the value of the second part?",
+      "check": "```sql\nSELECT l.language_id, l.name\nFROM language l\nWHERE l.language_id NOT IN (SELECT f.original_language_id FROM film f);\n\nSELECT l.language_id, l.name\nFROM language l\nWHERE NOT EXISTS (\n    SELECT 1 FROM film f WHERE f.original_language_id = l.language_id\n)\nORDER BY l.language_id;\n```\n\nWhy: one NULL in the list makes `NOT IN` unknown for every row that is not in the list, so\nnothing passes; `NOT EXISTS` only asks whether a matching row exists.",
+      "file": "postgresql/practice/phase1/S05-the-not-in-trap.sql",
+      "template": "",
+      "quiz": "postgresql/01-select-filter-null.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s06",
+      "order": 6,
+      "phase": "01",
+      "type": "drill",
+      "title": "Busy actors",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Which actors appear in more than 35 films?\n\n**Shape:** `actor_id, first_name, last_name, films`. A handful to a few dozen rows.\n**Invariant:** every `films` value is above 35; the largest equals\n`max(count)` from `film_actor` grouped by actor.",
+      "hint": "`WHERE` filters rows before grouping. A condition on a count goes somewhere else.",
+      "check": "```sql\nSELECT a.actor_id, a.first_name, a.last_name, count(*) AS films\nFROM actor a\nJOIN film_actor fa ON fa.actor_id = a.actor_id\nGROUP BY a.actor_id\nHAVING count(*) > 35\nORDER BY films DESC, a.actor_id;\n```\n\nWhy: `HAVING` runs after the groups are built, so it is the only place an aggregate condition\ncan live.",
+      "file": "postgresql/practice/phase1/S06-busy-actors.sql",
+      "template": "",
+      "quiz": "postgresql/03-aggregation.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s07",
+      "order": 7,
+      "phase": "01",
+      "type": "drill",
+      "title": "Categories with long films",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Which categories have an average film length above the average length of all films?\n\n**Shape:** `category, films, avg_length`. Fewer than 16 rows.\n**Invariant:** every `avg_length` is above `SELECT avg(length) FROM film`.",
+      "hint": "A scalar subquery is allowed inside `HAVING`.",
+      "check": "```sql\nSELECT c.name AS category,\n       count(*) AS films,\n       round(avg(f.length), 1) AS avg_length\nFROM category c\nJOIN film_category fc ON fc.category_id = c.category_id\nJOIN film f ON f.film_id = fc.film_id\nGROUP BY c.name\nHAVING avg(f.length) > (SELECT avg(length) FROM film)\nORDER BY avg_length DESC, category;\n```\n\nWhy: the subquery is computed once and compared with each group's average.",
+      "file": "postgresql/practice/phase1/S07-categories-with-long-films.sql",
+      "template": "",
+      "quiz": "postgresql/03-aggregation.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s08",
+      "order": 8,
+      "phase": "01",
+      "type": "drill",
+      "title": "Open rentals per customer, zeros included",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For every customer, how many rentals are still out? Customers with none must appear with 0.\n\n**Shape:** `customer_id, open_rentals`. One row per customer.\n**Invariant:** row count = `count(*) FROM customer`; `sum(open_rentals)` = `still_out` from S04.",
+      "hint": "Where does the \"not returned\" condition go: `ON` or `WHERE`? Try both and count the rows.",
+      "check": "```sql\nSELECT c.customer_id, count(r.rental_id) AS open_rentals\nFROM customer c\nLEFT JOIN rental r\n       ON r.customer_id = c.customer_id\n      AND r.return_date IS NULL\nGROUP BY c.customer_id\nORDER BY open_rentals DESC, c.customer_id;\n```\n\nWhy: a filter on the right table in `WHERE` throws away the NULL-extended rows and turns the\n`LEFT JOIN` into an inner join; in `ON` it only decides what matches. `count(r.rental_id)`\ngives 0 for the unmatched customers, `count(*)` would give 1.",
+      "file": "postgresql/practice/phase1/S08-open-rentals-per-customer-zeros-included.sql",
+      "template": "",
+      "quiz": "postgresql/02-joins.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s09",
+      "order": 9,
+      "phase": "01",
+      "type": "drill",
+      "title": "Actor pairs",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Which ten pairs of actors have appeared together in the most films?\n\n**Shape:** `actor_a, actor_b, films_together`. 10 rows; `actor_a < actor_b` on every row.\n**Invariant:** no pair is listed twice in either order, and no actor is paired with themselves.",
+      "hint": "Join `film_actor` to itself on the film. One inequality removes both self-pairs and mirrored pairs.",
+      "check": "```sql\nSELECT fa1.actor_id AS actor_a,\n       fa2.actor_id AS actor_b,\n       count(*) AS films_together\nFROM film_actor fa1\nJOIN film_actor fa2\n  ON fa2.film_id = fa1.film_id\n AND fa2.actor_id > fa1.actor_id\nGROUP BY fa1.actor_id, fa2.actor_id\nORDER BY films_together DESC, actor_a, actor_b\nLIMIT 10;\n```\n\nWhy: `>` keeps each unordered pair exactly once.",
+      "file": "postgresql/practice/phase1/S09-actor-pairs.sql",
+      "template": "",
+      "quiz": "postgresql/02-joins.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s10",
+      "order": 10,
+      "phase": "01",
+      "type": "drill",
+      "title": "Stable paging",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Show page 3 of the film list, 20 films per page, longest films first.\n\n**Shape:** `film_id, title, length`. 20 rows.\n**Invariant:** pages 1 to 50 together contain every film exactly once. Test that by removing\nthe tie-breaker and finding a film that shows up on two pages or on none.",
+      "hint": "Many films share a length. What decides their order? And where do NULL lengths sort in `DESC`?",
+      "check": "```sql\nSELECT film_id, title, length\nFROM film\nORDER BY length DESC NULLS LAST, film_id\nLIMIT 20 OFFSET 40;\n```\n\nWhy: without a unique tie-breaker the order of equal rows is not defined, so pages can overlap;\n`DESC` puts NULLs first unless you say `NULLS LAST`.",
+      "file": "postgresql/practice/phase1/S10-stable-paging.sql",
+      "template": "",
+      "quiz": "postgresql/01-select-filter-null.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s11",
+      "order": 11,
+      "phase": "01",
+      "type": "drill",
+      "title": "Revenue per category",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "What are the five film categories with the highest revenue?\n\n**Shape:** `category, revenue`. 5 rows.\n**Invariant:** without the `LIMIT`, the revenues add up to `sum(amount) FROM payment`, as long\nas every film has exactly one category. Check that assumption with a `GROUP BY film_id HAVING\ncount(*) > 1` on `film_category`.",
+      "hint": "Five tables: `category`, `film_category`, `inventory`, `rental`, `payment`. `film` is not needed.",
+      "check": "```sql\nSELECT c.name AS category, sum(p.amount) AS revenue\nFROM payment p\nJOIN rental r ON r.rental_id = p.rental_id\nJOIN inventory i ON i.inventory_id = r.inventory_id\nJOIN film_category fc ON fc.film_id = i.film_id\nJOIN category c ON c.category_id = fc.category_id\nGROUP BY c.name\nORDER BY revenue DESC, category\nLIMIT 5;\n```\n\nWhy: `film_category.film_id` joins straight to `inventory.film_id`; if a film had two\ncategories its payments would be counted twice, which is why the invariant matters.",
+      "file": "postgresql/practice/phase1/S11-revenue-per-category.sql",
+      "template": "",
+      "quiz": "postgresql/03-aggregation.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s12",
+      "order": 12,
+      "phase": "01",
+      "type": "drill",
+      "title": "Counting with NULLs and empty strings",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "In `address`: how many rows, how many have a non-NULL `address2`, how many have a non-empty\n`address2`, how many distinct districts, and how many rows lack a usable postal code?\n\n**Shape:** one row with five numbers.\n**Invariant:** `address2_filled <= address2_not_null <= addresses`.",
+      "hint": "`NULLIF(x, '')` turns an empty string into NULL, and `count(x)` skips NULLs.",
+      "check": "```sql\nSELECT count(*) AS addresses,\n       count(address2) AS address2_not_null,\n       count(NULLIF(address2, '')) AS address2_filled,\n       count(DISTINCT district) AS districts,\n       count(*) - count(NULLIF(postal_code, '')) AS postal_missing\nFROM address;\n```\n\nWhy: NULL and `''` are different values in PostgreSQL, and real data usually has both.",
+      "file": "postgresql/practice/phase1/S12-counting-with-nulls-and-empty-strings.sql",
+      "template": "",
+      "quiz": "postgresql/01-select-filter-null.json",
+      "tags": [
+        "phase1",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s13",
+      "order": 13,
+      "phase": "02",
+      "type": "drill",
+      "title": "Longer than its rating's average",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Which films are longer than the average film of the same rating?\n\n**Shape:** `film_id, title, rating, length`. Roughly half of the films.\n**Invariant:** for any rating, every listed length is above that rating's average.",
+      "hint": "A correlated subquery sees the outer row. Then rewrite it with a derived table of averages and\ncompare the plans.",
+      "check": "```sql\nSELECT f.film_id, f.title, f.rating, f.length\nFROM film f\nWHERE f.length > (\n    SELECT avg(f2.length) FROM film f2 WHERE f2.rating = f.rating\n)\nORDER BY f.rating, f.length DESC, f.film_id;\n```\n\nWhy: the inner query is logically evaluated once per outer row; films with a NULL rating or\nlength drop out because the comparison is unknown.",
+      "file": "postgresql/practice/phase2/S13-longer-than-its-rating-s-average.sql",
+      "template": "",
+      "quiz": "postgresql/04-subqueries-ctes-set-operations.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s14",
+      "order": 14,
+      "phase": "02",
+      "type": "drill",
+      "title": "Customers who rented a horror film",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Which customers have rented at least one film in the `Horror` category?\n\n**Shape:** `customer_id, first_name, last_name`. One row per customer, no duplicates.\n**Invariant:** same row count as `count(DISTINCT r.customer_id)` over the plain join version.",
+      "hint": "A join would repeat a customer once per horror rental. `EXISTS` stops at the first match.",
+      "check": "```sql\nSELECT c.customer_id, c.first_name, c.last_name\nFROM customer c\nWHERE EXISTS (\n    SELECT 1\n    FROM rental r\n    JOIN inventory i ON i.inventory_id = r.inventory_id\n    JOIN film_category fc ON fc.film_id = i.film_id\n    JOIN category cat ON cat.category_id = fc.category_id\n    WHERE r.customer_id = c.customer_id\n      AND cat.name = 'Horror'\n)\nORDER BY c.customer_id;\n```\n\nWhy: `EXISTS` is a semi-join, so each customer comes out once without `DISTINCT`.",
+      "file": "postgresql/practice/phase2/S14-customers-who-rented-a-horror-film.sql",
+      "template": "",
+      "quiz": "postgresql/04-subqueries-ctes-set-operations.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s15",
+      "order": 15,
+      "phase": "02",
+      "type": "drill",
+      "title": "Above-average spenders",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Which customers have spent more than the average customer?\n\n**Shape:** `customer_id, total, avg_total`. Less than half of the paying customers, usually.\n**Invariant:** `avg_total` is the same on every row and equals the average of the per-customer\ntotals, not `avg(amount)` of single payments.",
+      "hint": "Two steps: totals per customer, then the average of those totals. Name each step in a `WITH`.",
+      "check": "```sql\nWITH totals AS (\n    SELECT customer_id, sum(amount) AS total\n    FROM payment\n    GROUP BY customer_id\n),\noverall AS (\n    SELECT avg(total) AS avg_total FROM totals\n)\nSELECT t.customer_id, t.total, round(o.avg_total, 2) AS avg_total\nFROM totals t\nCROSS JOIN overall o\nWHERE t.total > o.avg_total\nORDER BY t.total DESC, t.customer_id;\n```\n\nWhy: a CTE lets the second aggregate read the result of the first; an aggregate of an aggregate\ncannot be written in one `SELECT`.",
+      "file": "postgresql/practice/phase2/S15-above-average-spenders.sql",
+      "template": "",
+      "quiz": "postgresql/04-subqueries-ctes-set-operations.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s16",
+      "order": 16,
+      "phase": "02",
+      "type": "drill",
+      "title": "Shared last names",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Which last names belong to both an actor and a customer? Which customer last names belong to\nno actor?\n\n**Shape:** two results, each a single column `last_name`.\n**Invariant:** rows of the first + rows of the second = `count(DISTINCT last_name) FROM customer`.",
+      "hint": "`INTERSECT` and `EXCEPT`. Both remove duplicates unless you add `ALL`.",
+      "check": "```sql\nSELECT last_name FROM actor\nINTERSECT\nSELECT last_name FROM customer\nORDER BY last_name;\n\nSELECT last_name FROM customer\nEXCEPT\nSELECT last_name FROM actor\nORDER BY last_name;\n```\n\nWhy: set operations compare whole rows and treat two NULLs as the same, which a join on `=`\ndoes not.",
+      "file": "postgresql/practice/phase2/S16-shared-last-names.sql",
+      "template": "",
+      "quiz": "postgresql/04-subqueries-ctes-set-operations.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s17",
+      "order": 17,
+      "phase": "02",
+      "type": "drill",
+      "title": "Rentals by weekday",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "How many rentals start on each day of the week (1 = Monday to 7 = Sunday)?\n\n**Shape:** `isodow, rentals`. 7 rows.\n**Invariant:** `sum(rentals)` = `count(*) FROM rental`.",
+      "hint": "`extract(isodow FROM ...)`. Plain `dow` starts at 0 = Sunday.",
+      "check": "```sql\nSELECT extract(isodow FROM rental_date)::int AS isodow,\n       count(*) AS rentals\nFROM rental\nGROUP BY 1\nORDER BY 1;\n```\n\nWhy: `extract` on a `timestamptz` uses the session time zone, so a rental near midnight can\nmove to another weekday when `TimeZone` changes.",
+      "file": "postgresql/practice/phase2/S17-rentals-by-weekday.sql",
+      "template": "",
+      "quiz": "postgresql/05-dates-strings-jsonb-arrays.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s18",
+      "order": 18,
+      "phase": "02",
+      "type": "drill",
+      "title": "Average rental length per category",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For returned rentals, what is the average number of days a film is kept, per category?\n\n**Shape:** `category, returned_rentals, avg_days`. 16 rows.\n**Invariant:** `sum(returned_rentals)` = `count(return_date) FROM rental`, if every film has one\ncategory.",
+      "hint": "Subtracting two timestamps gives an `interval`. `extract(epoch FROM ...)` turns it into seconds.",
+      "check": "```sql\nSELECT cat.name AS category,\n       count(*) AS returned_rentals,\n       round(avg(extract(epoch FROM r.return_date - r.rental_date)) / 86400, 2) AS avg_days\nFROM rental r\nJOIN inventory i ON i.inventory_id = r.inventory_id\nJOIN film_category fc ON fc.film_id = i.film_id\nJOIN category cat ON cat.category_id = fc.category_id\nWHERE r.return_date IS NOT NULL\nGROUP BY cat.name\nORDER BY avg_days DESC, category;\n```\n\nWhy: averaging seconds gives one number to round; averaging the interval directly works too but\nprints as days and hours.",
+      "file": "postgresql/practice/phase2/S18-average-rental-length-per-category.sql",
+      "template": "",
+      "quiz": "postgresql/05-dates-strings-jsonb-arrays.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s19",
+      "order": 19,
+      "phase": "02",
+      "type": "drill",
+      "title": "Ratings pivot",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Show one row per category with the number of films of each rating as columns.\n\n**Shape:** `category, g, pg, pg_13, r, nc_17, total`. 16 rows.\n**Invariant:** `g + pg + pg_13 + r + nc_17 = total` on every row, unless a film has a NULL rating.",
+      "hint": "One `count(*) FILTER (WHERE ...)` per output column.",
+      "check": "```sql\nSELECT c.name AS category,\n       count(*) FILTER (WHERE f.rating = 'G') AS g,\n       count(*) FILTER (WHERE f.rating = 'PG') AS pg,\n       count(*) FILTER (WHERE f.rating = 'PG-13') AS pg_13,\n       count(*) FILTER (WHERE f.rating = 'R') AS r,\n       count(*) FILTER (WHERE f.rating = 'NC-17') AS nc_17,\n       count(*) AS total\nFROM category c\nJOIN film_category fc ON fc.category_id = c.category_id\nJOIN film f ON f.film_id = fc.film_id\nGROUP BY c.name\nORDER BY c.name;\n```\n\nWhy: `FILTER` restricts the rows one aggregate sees, so a single pass over the data fills every\ncolumn of the pivot.",
+      "file": "postgresql/practice/phase2/S19-ratings-pivot.sql",
+      "template": "",
+      "quiz": "postgresql/03-aggregation.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s20",
+      "order": 20,
+      "phase": "02",
+      "type": "drill",
+      "title": "Email domains",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "How many customers use each email domain, and how many have no email?\n\n**Shape:** `domain, customers`. A few rows; the missing emails are one row with `domain` NULL.\n**Invariant:** `sum(customers)` = `count(*) FROM customer`.",
+      "hint": "`split_part(email, '@', 2)`.",
+      "check": "```sql\nSELECT split_part(email, '@', 2) AS domain,\n       count(*) AS customers\nFROM customer\nGROUP BY 1\nORDER BY customers DESC, domain;\n```\n\nWhy: `split_part` of NULL is NULL, and `GROUP BY` puts all NULLs in one group, so the missing\nemails are counted without extra code.",
+      "file": "postgresql/practice/phase2/S20-email-domains.sql",
+      "template": "",
+      "quiz": "postgresql/05-dates-strings-jsonb-arrays.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s21",
+      "order": 21,
+      "phase": "02",
+      "type": "drill",
+      "title": "Cast lists",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For the five films with the largest cast, show the cast as one comma-separated string, ordered\nby last name.\n\n**Shape:** `film_id, title, actors, cast_list`. 5 rows.\n**Invariant:** the number of commas in `cast_list` is `actors - 1`.",
+      "hint": "`string_agg(expr, ', ' ORDER BY ...)`: the `ORDER BY` goes inside the aggregate.",
+      "check": "```sql\nSELECT f.film_id,\n       f.title,\n       count(*) AS actors,\n       string_agg(a.first_name || ' ' || a.last_name, ', '\n                  ORDER BY a.last_name, a.first_name) AS cast_list\nFROM film f\nJOIN film_actor fa ON fa.film_id = f.film_id\nJOIN actor a ON a.actor_id = fa.actor_id\nGROUP BY f.film_id\nORDER BY actors DESC, f.film_id\nLIMIT 5;\n```\n\nWhy: without the inner `ORDER BY` the order of the aggregated values is whatever order the rows\nhappen to arrive in.",
+      "file": "postgresql/practice/phase2/S21-cast-lists.sql",
+      "template": "",
+      "quiz": "postgresql/05-dates-strings-jsonb-arrays.json",
+      "tags": [
+        "phase2",
+        "pagila"
+      ]
+    },
+    {
+      "id": "postgresql-s22",
+      "order": 22,
+      "phase": "02",
+      "type": "drill",
+      "title": "Local days at a far-east airport",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "How many flights depart from Vladivostok (`VVO`) on each local calendar day? Compare with the\nsame count bucketed by UTC day.\n\n**Shape:** `local_day, departures`. About one row per day of data.\n**Invariant:** both versions sum to `count(*) FROM bookings.flights WHERE departure_airport = 'VVO'`,\nbut individual days differ.",
+      "hint": "`timestamptz AT TIME ZONE zone` gives the wall-clock `timestamp` in that zone. The zone name is\nin `airports_data.timezone`.",
+      "check": "```sql\nSELECT (f.scheduled_departure AT TIME ZONE a.timezone)::date AS local_day,\n       count(*) AS departures\nFROM bookings.flights f\nJOIN bookings.airports_data a ON a.airport_code = f.departure_airport\nWHERE f.departure_airport = 'VVO'\nGROUP BY 1\nORDER BY 1;\n\nSELECT (f.scheduled_departure AT TIME ZONE 'UTC')::date AS utc_day,\n       count(*) AS departures\nFROM bookings.flights f\nWHERE f.departure_airport = 'VVO'\nGROUP BY 1\nORDER BY 1;\n```\n\nWhy: a `timestamptz` is one instant; which calendar day it falls on depends on the zone you\nview it in, and Vladivostok is ten hours ahead of UTC.",
+      "file": "postgresql/practice/phase2/S22-local-days-at-a-far-east-airport.sql",
+      "template": "",
+      "quiz": "postgresql/05-dates-strings-jsonb-arrays.json",
+      "tags": [
+        "phase2",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s23",
+      "order": 23,
+      "phase": "02",
+      "type": "drill",
+      "title": "Booking size bands",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Split bookings into four bands by `total_amount`: under 20,000; 20,000 to under 50,000; 50,000\nto under 100,000; 100,000 and above. Count the bookings and sum the money in each.\n\n**Shape:** `band, bookings, amount`. 4 rows.\n**Invariant:** `sum(bookings)` = `count(*) FROM bookings.bookings` and `sum(amount)` = its total.",
+      "hint": "`CASE` stops at the first true branch, so order the branches from small to large.",
+      "check": "```sql\nSELECT CASE\n           WHEN total_amount < 20000 THEN '1 under 20k'\n           WHEN total_amount < 50000 THEN '2 20k-50k'\n           WHEN total_amount < 100000 THEN '3 50k-100k'\n           ELSE '4 100k and up'\n       END AS band,\n       count(*) AS bookings,\n       sum(total_amount) AS amount\nFROM bookings.bookings\nGROUP BY 1\nORDER BY 1;\n```\n\nWhy: each row lands in exactly one branch, so the bands cannot overlap or lose rows.",
+      "file": "postgresql/practice/phase2/S23-booking-size-bands.sql",
+      "template": "",
+      "quiz": "postgresql/04-subqueries-ctes-set-operations.json",
+      "tags": [
+        "phase2",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s24",
+      "order": 24,
+      "phase": "02",
+      "type": "drill",
+      "title": "Bookings per day, empty days included",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "How many bookings were made on each day between the first and the last booking? Days without\nbookings must show 0.\n\n**Shape:** `day, bookings`. One row per calendar day in the range, no holes.\n**Invariant:** `sum(bookings)` = `count(*) FROM bookings.bookings`; row count =\n`max(day) - min(day) + 1`.",
+      "hint": "Build the calendar with `generate_series`, then `LEFT JOIN` the per-day counts onto it.",
+      "check": "```sql\nWITH bounds AS (\n    SELECT min(book_date)::date AS d0, max(book_date)::date AS d1\n    FROM bookings.bookings\n),\ndays AS (\n    SELECT generate_series(d0::timestamp, d1::timestamp, interval '1 day')::date AS day\n    FROM bounds\n),\nper_day AS (\n    SELECT book_date::date AS day, count(*) AS n\n    FROM bookings.bookings\n    GROUP BY 1\n)\nSELECT d.day, COALESCE(p.n, 0) AS bookings\nFROM days d\nLEFT JOIN per_day p ON p.day = d.day\nORDER BY d.day;\n```\n\nWhy: `GROUP BY` can only produce groups that have rows; a day with nothing needs a row from\nsomewhere else, and the calendar provides it.",
+      "file": "postgresql/practice/phase2/S24-bookings-per-day-empty-days-included.sql",
+      "template": "",
+      "quiz": "postgresql/05-dates-strings-jsonb-arrays.json",
+      "tags": [
+        "phase2",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s25",
+      "order": 25,
+      "phase": "03",
+      "type": "drill",
+      "title": "Three ways to rank",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Rank the aircraft models by the number of flights, showing `row_number`, `rank` and\n`dense_rank` side by side.\n\n**Shape:** `aircraft_code, model, flights, rn, rnk, drnk`. Up to 9 rows.\n**Invariant:** `rn` is 1..n with no repeats; `sum(flights)` = `count(*) FROM bookings.flights`.",
+      "hint": "Window functions run after `GROUP BY`, so `ORDER BY count(*)` is legal inside `OVER`.",
+      "check": "```sql\nSELECT a.aircraft_code,\n       a.model,\n       count(*) AS flights,\n       row_number() OVER w AS rn,\n       rank() OVER w AS rnk,\n       dense_rank() OVER w AS drnk\nFROM bookings.flights f\nJOIN bookings.aircrafts a ON a.aircraft_code = f.aircraft_code\nGROUP BY a.aircraft_code, a.model\nWINDOW w AS (ORDER BY count(*) DESC)\nORDER BY flights DESC, a.aircraft_code;\n```\n\nWhy: on a tie `row_number` picks an arbitrary order, `rank` leaves a gap after the tie and\n`dense_rank` does not.",
+      "file": "postgresql/practice/phase3/S25-three-ways-to-rank.sql",
+      "template": "",
+      "quiz": "postgresql/06-window-functions.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s26",
+      "order": 26,
+      "phase": "03",
+      "type": "drill",
+      "title": "Top three destinations per airport",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For each departure airport, which three destinations have the most flights?\n\n**Shape:** `departure_airport, arrival_airport, flights, rn`. At most 3 rows per airport, about\n300 at most.\n**Invariant:** no airport has more than three rows; within an airport `flights` never increases.",
+      "hint": "Aggregate first, number the rows inside each airport, then filter on the number in an outer query.",
+      "check": "```sql\nWITH pairs AS (\n    SELECT departure_airport, arrival_airport, count(*) AS flights\n    FROM bookings.flights\n    GROUP BY departure_airport, arrival_airport\n),\nranked AS (\n    SELECT p.*,\n           row_number() OVER (\n               PARTITION BY departure_airport\n               ORDER BY flights DESC, arrival_airport\n           ) AS rn\n    FROM pairs p\n)\nSELECT departure_airport, arrival_airport, flights, rn\nFROM ranked\nWHERE rn <= 3\nORDER BY departure_airport, rn;\n```\n\nWhy: a window function cannot be used in `WHERE` of the same query level, because `WHERE` runs\nbefore windows are computed.",
+      "file": "postgresql/practice/phase3/S26-top-three-destinations-per-airport.sql",
+      "template": "",
+      "quiz": "postgresql/07-advanced-patterns.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s27",
+      "order": 27,
+      "phase": "03",
+      "type": "drill",
+      "title": "Running revenue",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Show booking revenue per day and the running total.\n\n**Shape:** `day, revenue, running`. One row per day with bookings.\n**Invariant:** `running` on the last row = `sum(total_amount) FROM bookings.bookings`.",
+      "hint": "`sum(x) OVER (ORDER BY day)` over the daily aggregate.",
+      "check": "```sql\nWITH daily AS (\n    SELECT book_date::date AS day, sum(total_amount) AS revenue\n    FROM bookings.bookings\n    GROUP BY 1\n)\nSELECT day,\n       revenue,\n       sum(revenue) OVER (ORDER BY day) AS running\nFROM daily\nORDER BY day;\n```\n\nWhy: with `ORDER BY` and no frame clause, the frame runs from the start of the partition to the\ncurrent row and its peers; `day` is unique here, so that is a plain running total.",
+      "file": "postgresql/practice/phase3/S27-running-revenue.sql",
+      "template": "",
+      "quiz": "postgresql/06-window-functions.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s28",
+      "order": 28,
+      "phase": "03",
+      "type": "drill",
+      "title": "Seven-day moving average",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Show the number of bookings per day and the average over that day and the six before it.\n\n**Shape:** `day, bookings, avg_7d, days_in_window`. One row per day with bookings.\n**Invariant:** `days_in_window` climbs from 1 to 7 and stays at 7; on the first row\n`avg_7d = bookings`.",
+      "hint": "`ROWS BETWEEN 6 PRECEDING AND CURRENT ROW`. Think about what happens when a day is missing.",
+      "check": "```sql\nWITH daily AS (\n    SELECT book_date::date AS day, count(*) AS bookings\n    FROM bookings.bookings\n    GROUP BY 1\n)\nSELECT day,\n       bookings,\n       round(avg(bookings) OVER w, 1) AS avg_7d,\n       count(*) OVER w AS days_in_window\nFROM daily\nWINDOW w AS (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)\nORDER BY day;\n```\n\nWhy: `ROWS` counts rows, not days, so a missing day silently widens the window; use the calendar\nfrom S24, or `RANGE BETWEEN interval '6 days' PRECEDING AND CURRENT ROW`, when holes are possible.",
+      "file": "postgresql/practice/phase3/S28-seven-day-moving-average.sql",
+      "template": "",
+      "quiz": "postgresql/06-window-functions.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s29",
+      "order": 29,
+      "phase": "03",
+      "type": "drill",
+      "title": "Irregular flight numbers",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For each flight number, find the shortest and the longest time between two consecutive\nscheduled departures. List the flight numbers where the two differ.\n\n**Shape:** `flight_no, departures, min_gap, max_gap`. A subset of the flight numbers.\n**Invariant:** a flight number with only daily departures (`min_gap = max_gap = 1 day`) is not\nlisted; `departures` matches `count(*)` for that flight number.",
+      "hint": "`lag(scheduled_departure) OVER (PARTITION BY flight_no ORDER BY scheduled_departure)`.",
+      "check": "```sql\nWITH gaps AS (\n    SELECT flight_no,\n           scheduled_departure\n             - lag(scheduled_departure) OVER (\n                   PARTITION BY flight_no ORDER BY scheduled_departure\n               ) AS gap\n    FROM bookings.flights\n)\nSELECT flight_no,\n       count(*) AS departures,\n       min(gap) AS min_gap,\n       max(gap) AS max_gap\nFROM gaps\nGROUP BY flight_no\nHAVING min(gap) <> max(gap)\nORDER BY flight_no;\n```\n\nWhy: `lag` returns NULL for the first row of each partition, and `min`, `max` skip that NULL.",
+      "file": "postgresql/practice/phase3/S29-irregular-flight-numbers.sql",
+      "template": "",
+      "quiz": "postgresql/06-window-functions.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s30",
+      "order": 30,
+      "phase": "03",
+      "type": "drill",
+      "title": "Day-over-day change",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Show daily booking revenue, the previous day's revenue and the percentage change.\n\n**Shape:** `day, revenue, prev_revenue, pct_change`. One row per day with bookings.\n**Invariant:** the first row has NULL in the last two columns; nowhere is there a division error.",
+      "hint": "`lag` once in a CTE, then do the arithmetic. `NULLIF(prev, 0)` guards the division.",
+      "check": "```sql\nWITH daily AS (\n    SELECT book_date::date AS day, sum(total_amount) AS revenue\n    FROM bookings.bookings\n    GROUP BY 1\n),\nwith_prev AS (\n    SELECT day, revenue, lag(revenue) OVER (ORDER BY day) AS prev_revenue\n    FROM daily\n)\nSELECT day,\n       revenue,\n       prev_revenue,\n       round(100.0 * (revenue - prev_revenue) / NULLIF(prev_revenue, 0), 1) AS pct_change\nFROM with_prev\nORDER BY day;\n```\n\nWhy: dividing by NULL gives NULL, dividing by zero raises an error; `NULLIF` turns the second\ncase into the first.",
+      "file": "postgresql/practice/phase3/S30-day-over-day-change.sql",
+      "template": "",
+      "quiz": "postgresql/06-window-functions.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s31",
+      "order": 31,
+      "phase": "03",
+      "type": "drill",
+      "title": "RANGE versus ROWS",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "For flights leaving Domodedovo (`DME`) on the demo's \"today\", show a running count of\ndepartures in time order, once with the default frame and once with a `ROWS` frame.\n\n**Shape:** `flight_id, scheduled_departure, range_default, rows_frame`. A few dozen rows.\n**Invariant:** `range_default >= rows_frame` on every row, they differ only where two flights\nshare a departure time, and both end at the row count.",
+      "hint": "The default frame is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, and with `RANGE` the\n\"current row\" includes every row that ties with it in the `ORDER BY`.",
+      "check": "```sql\nSELECT flight_id,\n       scheduled_departure,\n       count(*) OVER (ORDER BY scheduled_departure) AS range_default,\n       count(*) OVER (\n           ORDER BY scheduled_departure, flight_id\n           ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n       ) AS rows_frame\nFROM bookings.flights\nWHERE departure_airport = 'DME'\n  AND scheduled_departure >= bookings.now()::date\n  AND scheduled_departure < bookings.now()::date + 1\nORDER BY scheduled_departure, flight_id;\n```\n\nWhy: peers are added to a `RANGE` frame all at once, so tied rows get the same, larger value;\n`ROWS` moves one physical row at a time.",
+      "file": "postgresql/practice/phase3/S31-range-versus-rows.sql",
+      "template": "",
+      "quiz": "postgresql/06-window-functions.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s32",
+      "order": 32,
+      "phase": "03",
+      "type": "drill",
+      "title": "First and last flight of the day",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For each departure airport, what are the first and the last flight numbers scheduled on the\ndemo's \"today\"?\n\n**Shape:** `departure_airport, first_flight, last_flight`. One row per airport with departures\nthat day.\n**Invariant:** an airport with a single departure has `first_flight = last_flight`; with the\ndefault frame, `last_value` would return each row's own flight.",
+      "hint": "`last_value` needs a frame that reaches the end of the partition.",
+      "check": "```sql\nSELECT DISTINCT\n       departure_airport,\n       first_value(flight_no) OVER w AS first_flight,\n       last_value(flight_no) OVER w AS last_flight\nFROM bookings.flights\nWHERE scheduled_departure >= bookings.now()::date\n  AND scheduled_departure < bookings.now()::date + 1\nWINDOW w AS (\n    PARTITION BY departure_airport\n    ORDER BY scheduled_departure, flight_no\n    ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING\n)\nORDER BY departure_airport;\n```\n\nWhy: the default frame ends at the current row, so the \"last\" value in it is the current row.",
+      "file": "postgresql/practice/phase3/S32-first-and-last-flight-of-the-day.sql",
+      "template": "",
+      "quiz": "postgresql/06-window-functions.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s33",
+      "order": 33,
+      "phase": "03",
+      "type": "drill",
+      "title": "Longest run of consecutive days",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "For each flight number, find its longest streak of consecutive UTC days with a scheduled\ndeparture.\n\n**Shape:** `flight_no, first_day, last_day, days`. One row per flight number.\n**Invariant:** `last_day - first_day + 1 = days`; a flight that runs every day has one streak\ncovering the whole data period.",
+      "hint": "Gaps and islands: inside one streak, `day - row_number()` is a constant.",
+      "check": "```sql\nWITH days AS (\n    SELECT DISTINCT\n           flight_no,\n           (scheduled_departure AT TIME ZONE 'UTC')::date AS day\n    FROM bookings.flights\n),\ngrouped AS (\n    SELECT flight_no,\n           day,\n           day - (row_number() OVER (PARTITION BY flight_no ORDER BY day))::int AS island\n    FROM days\n),\nislands AS (\n    SELECT flight_no,\n           min(day) AS first_day,\n           max(day) AS last_day,\n           count(*) AS days\n    FROM grouped\n    GROUP BY flight_no, island\n)\nSELECT DISTINCT ON (flight_no)\n       flight_no, first_day, last_day, days\nFROM islands\nORDER BY flight_no, days DESC, first_day;\n```\n\nWhy: consecutive days and consecutive row numbers rise together, so their difference stays\nfixed until a day is skipped; that difference names the island.",
+      "file": "postgresql/practice/phase3/S33-longest-run-of-consecutive-days.sql",
+      "template": "",
+      "quiz": "postgresql/07-advanced-patterns.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s34",
+      "order": 34,
+      "phase": "03",
+      "type": "drill",
+      "title": "Quietest moments",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "What are the ten longest gaps between one booking and the next?\n\n**Shape:** `gap_start, gap_end, gap`. 10 rows, longest gap first.\n**Invariant:** no booking has a `book_date` strictly between `gap_start` and `gap_end`.",
+      "hint": "`lead(book_date) OVER (ORDER BY book_date)` gives the next booking's time on the same row.",
+      "check": "```sql\nSELECT book_date AS gap_start,\n       next_date AS gap_end,\n       next_date - book_date AS gap\nFROM (\n    SELECT book_date,\n           lead(book_date) OVER (ORDER BY book_date) AS next_date\n    FROM bookings.bookings\n) s\nWHERE next_date IS NOT NULL\nORDER BY gap DESC, gap_start\nLIMIT 10;\n```\n\nWhy: `lead` compares each row with its successor in one sorted pass; the self-join version\nneeds a far more expensive plan.",
+      "file": "postgresql/practice/phase3/S34-quietest-moments.sql",
+      "template": "",
+      "quiz": "",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s35",
+      "order": 35,
+      "phase": "03",
+      "type": "drill",
+      "title": "Split tickets into trips",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "A ticket can hold several flights. Group each ticket's flights into trips: a new trip starts\nwhen the passenger waits more than 24 hours after the previous scheduled arrival.\n\n**Shape:** `ticket_no, trip_no, legs, starts, ends`. More rows than tickets. Add `LIMIT 50`\nwhile you develop it.\n**Invariant:** `sum(legs)` = `count(*) FROM bookings.ticket_flights`; every ticket has a trip\nnumber 1.",
+      "hint": "Sessionization in three steps: `lag` the previous arrival, flag the rows that start a trip with\n1, then take a running sum of the flags.",
+      "check": "```sql\nWITH legs AS (\n    SELECT tf.ticket_no,\n           f.scheduled_departure,\n           f.scheduled_arrival,\n           lag(f.scheduled_arrival) OVER (\n               PARTITION BY tf.ticket_no ORDER BY f.scheduled_departure\n           ) AS prev_arrival\n    FROM bookings.ticket_flights tf\n    JOIN bookings.flights f ON f.flight_id = tf.flight_id\n),\nflagged AS (\n    SELECT l.*,\n           CASE\n               WHEN prev_arrival IS NULL\n                 OR scheduled_departure - prev_arrival > interval '24 hours'\n               THEN 1 ELSE 0\n           END AS new_trip\n    FROM legs l\n),\nnumbered AS (\n    SELECT f.*,\n           sum(new_trip) OVER (\n               PARTITION BY ticket_no ORDER BY scheduled_departure\n           ) AS trip_no\n    FROM flagged f\n)\nSELECT ticket_no,\n       trip_no,\n       count(*) AS legs,\n       min(scheduled_departure) AS starts,\n       max(scheduled_arrival) AS ends\nFROM numbered\nGROUP BY ticket_no, trip_no\nORDER BY ticket_no, trip_no;\n```\n\nWhy: the running sum of \"a new group starts here\" flags gives every row its group number; the\nsame pattern solves web sessions and streaks.",
+      "file": "postgresql/practice/phase3/S35-split-tickets-into-trips.sql",
+      "template": "",
+      "quiz": "postgresql/07-advanced-patterns.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s36",
+      "order": 36,
+      "phase": "03",
+      "type": "drill",
+      "title": "Latest arrived flight per airport",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For each departure airport, show the most recent flight that has status `Arrived`.\n\n**Shape:** `departure_airport, flight_id, flight_no, actual_departure`. At most one row per\nairport (about 100).\n**Invariant:** for any airport, no `Arrived` flight has a later `actual_departure`.",
+      "hint": "`DISTINCT ON (key)` keeps the first row of each key in `ORDER BY` order. Write it a second time\nwith `row_number()`.",
+      "check": "```sql\nSELECT DISTINCT ON (departure_airport)\n       departure_airport, flight_id, flight_no, actual_departure\nFROM bookings.flights\nWHERE status = 'Arrived'\nORDER BY departure_airport, actual_departure DESC, flight_id;\n```\n\nWhy: `DISTINCT ON` is the short PostgreSQL form of \"latest row per key\"; the `ORDER BY` must\nstart with the same expressions as the `DISTINCT ON` list.",
+      "file": "postgresql/practice/phase3/S36-latest-arrived-flight-per-airport.sql",
+      "template": "",
+      "quiz": "postgresql/07-advanced-patterns.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s37",
+      "order": 37,
+      "phase": "03",
+      "type": "drill",
+      "title": "Delete duplicates, keep one",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Build a scratch table with duplicates, then delete the extra copies so that each\n`(passenger_name, phone)` remains once.\n\n**Shape:** after the delete, `scratch.contacts` has no duplicate pairs.\n**Invariant:** `count(*)` = `count(DISTINCT (passenger_name, phone))` after the delete, and the\n`DELETE` reports at least 100 rows.",
+      "hint": "The table has no key, so identify physical rows by `ctid`. Number the rows inside each\nduplicate group and delete those numbered above 1.",
+      "check": "```sql\nCREATE SCHEMA IF NOT EXISTS scratch;\n\nCREATE TABLE scratch.contacts AS\nSELECT passenger_name, contact_data ->> 'phone' AS phone\nFROM bookings.tickets\nORDER BY ticket_no\nLIMIT 1000;\n\nINSERT INTO scratch.contacts\nSELECT passenger_name, phone\nFROM scratch.contacts\nLIMIT 100;\n\nDELETE FROM scratch.contacts c\nUSING (\n    SELECT ctid,\n           row_number() OVER (\n               PARTITION BY passenger_name, phone ORDER BY ctid\n           ) AS rn\n    FROM scratch.contacts\n) d\nWHERE c.ctid = d.ctid\n  AND d.rn > 1;\n\nSELECT count(*) AS total_rows,\n       count(DISTINCT (passenger_name, phone)) AS distinct_pairs\nFROM scratch.contacts;\n\nDROP TABLE scratch.contacts;\n```\n\nWhy: `PARTITION BY` treats NULL phones as equal, so those duplicates are removed too; a join on\n`phone = phone` would miss them.",
+      "file": "postgresql/practice/phase3/S37-delete-duplicates-keep-one.sql",
+      "template": "",
+      "quiz": "postgresql/07-advanced-patterns.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s38",
+      "order": 38,
+      "phase": "03",
+      "type": "drill",
+      "title": "Median fare per class",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For each fare class, what are the median and the 90th percentile of the amount paid per flight\nsegment?\n\n**Shape:** `fare_conditions, segments, median, p90, median_disc`. 3 rows.\n**Invariant:** `sum(segments)` = `count(*) FROM bookings.ticket_flights`; `median <= p90`;\n`median_disc` is an amount that really occurs in the table.",
+      "hint": "Ordered-set aggregates: `percentile_cont(0.5) WITHIN GROUP (ORDER BY amount)`.",
+      "check": "```sql\nSELECT fare_conditions,\n       count(*) AS segments,\n       percentile_cont(0.5) WITHIN GROUP (ORDER BY amount) AS median,\n       percentile_cont(0.9) WITHIN GROUP (ORDER BY amount) AS p90,\n       percentile_disc(0.5) WITHIN GROUP (ORDER BY amount) AS median_disc\nFROM bookings.ticket_flights\nGROUP BY fare_conditions\nORDER BY median;\n```\n\nWhy: `percentile_cont` interpolates between two neighbouring values, `percentile_disc` returns\nan existing value.",
+      "file": "postgresql/practice/phase3/S38-median-fare-per-class.sql",
+      "template": "",
+      "quiz": "postgresql/07-advanced-patterns.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s39",
+      "order": 39,
+      "phase": "03",
+      "type": "drill",
+      "title": "Fewest flights from Moscow",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Starting at Sheremetyevo (`SVO`), what is the smallest number of flights needed to reach each\nairport, looking at most three flights deep?\n\n**Shape:** `airport, hops`. Up to about 100 rows; `SVO` itself with 0.\n**Invariant:** exactly one row has `hops = 0`; every airport with `hops = 1` is an\n`arrival_airport` of some flight from `SVO`.",
+      "hint": "A recursive CTE over distinct (from, to) pairs. Carry the path as an array and refuse to revisit\nan airport, or the recursion never ends.",
+      "check": "```sql\nWITH RECURSIVE edges AS (\n    SELECT DISTINCT\n           departure_airport::text AS src,\n           arrival_airport::text AS dst\n    FROM bookings.flights\n),\nreach AS (\n    SELECT 'SVO'::text AS airport, 0 AS hops, ARRAY['SVO'::text] AS path\n    UNION ALL\n    SELECT e.dst, r.hops + 1, r.path || e.dst\n    FROM reach r\n    JOIN edges e ON e.src = r.airport\n    WHERE r.hops < 3\n      AND e.dst <> ALL (r.path)\n)\nSELECT airport, min(hops) AS hops\nFROM reach\nGROUP BY airport\nORDER BY hops, airport;\n```\n\nWhy: the non-recursive term seeds the working table, the recursive term extends it one flight\nat a time, and the path check plus the depth limit guarantee that it stops.",
+      "file": "postgresql/practice/phase3/S39-fewest-flights-from-moscow.sql",
+      "template": "",
+      "quiz": "postgresql/08-recursive-ctes.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s40",
+      "order": 40,
+      "phase": "03",
+      "type": "drill",
+      "title": "Seats, tickets, boarding passes",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "For each `Arrived` flight show the number of seats on the aircraft, tickets sold and boarding\npasses issued. List the ten emptiest flights by share of seats boarded.\n\n**Shape:** `flight_id, flight_no, seats, sold, boarded, load_pct`. 10 rows.\n**Invariant:** `boarded <= sold` on every row. If you join all three tables first and then\ncount, the numbers explode: check one flight by hand.",
+      "hint": "Aggregate each child table to one row per key before joining. Joining two one-to-many children\nto the same parent multiplies their rows.",
+      "check": "```sql\nWITH capacity AS (\n    SELECT aircraft_code, count(*) AS seats\n    FROM bookings.seats\n    GROUP BY aircraft_code\n),\nsold AS (\n    SELECT flight_id, count(*) AS sold\n    FROM bookings.ticket_flights\n    GROUP BY flight_id\n),\nboarded AS (\n    SELECT flight_id, count(*) AS boarded\n    FROM bookings.boarding_passes\n    GROUP BY flight_id\n)\nSELECT f.flight_id,\n       f.flight_no,\n       c.seats,\n       COALESCE(s.sold, 0) AS sold,\n       COALESCE(b.boarded, 0) AS boarded,\n       round(100.0 * COALESCE(b.boarded, 0) / c.seats, 1) AS load_pct\nFROM bookings.flights f\nJOIN capacity c ON c.aircraft_code = f.aircraft_code\nLEFT JOIN sold s ON s.flight_id = f.flight_id\nLEFT JOIN boarded b ON b.flight_id = f.flight_id\nWHERE f.status = 'Arrived'\nORDER BY load_pct, f.flight_id\nLIMIT 10;\n```\n\nWhy: after pre-aggregation every join is one-to-one, so nothing fans out.",
+      "file": "postgresql/practice/phase3/S40-seats-tickets-boarding-passes.sql",
+      "template": "",
+      "quiz": "",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s41",
+      "order": 41,
+      "phase": "03",
+      "type": "drill",
+      "title": "Next three departures per airport",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "For every airport, list its next three scheduled departures after the demo's \"now\".\n\n**Shape:** `airport_code, flight_no, scheduled_departure, arrival_airport`. At most 3 rows per\nairport.\n**Invariant:** every `scheduled_departure` is after `bookings.now()`; no airport has more than\nthree rows.",
+      "hint": "`CROSS JOIN LATERAL (subquery with ORDER BY ... LIMIT 3)`: the subquery may use columns of the\ntable on its left.",
+      "check": "```sql\nSELECT a.airport_code,\n       n.flight_no,\n       n.scheduled_departure,\n       n.arrival_airport\nFROM bookings.airports_data a\nCROSS JOIN LATERAL (\n    SELECT f.flight_no, f.scheduled_departure, f.arrival_airport\n    FROM bookings.flights f\n    WHERE f.departure_airport = a.airport_code\n      AND f.scheduled_departure > bookings.now()\n    ORDER BY f.scheduled_departure\n    LIMIT 3\n) n\nORDER BY a.airport_code, n.scheduled_departure;\n```\n\nWhy: `LATERAL` runs the subquery once per airport, so each run can stop after three rows; with\nan index on `(departure_airport, scheduled_departure)` this beats ranking every flight.",
+      "file": "postgresql/practice/phase3/S41-next-three-departures-per-airport.sql",
+      "template": "",
+      "quiz": "postgresql/07-advanced-patterns.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s42",
+      "order": 42,
+      "phase": "03",
+      "type": "drill",
+      "title": "Contact data in JSONB",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "How many tickets have an email, a phone, both, or no contact data at all?\n\n**Shape:** one row: `tickets, with_email, with_phone, with_both, no_contact`.\n**Invariant:** `with_both <= with_email` and `with_both <= with_phone`;\n`with_email + with_phone - with_both <= tickets`.",
+      "hint": "`jsonb ? 'key'` tests for a top-level key. `?&` tests for all keys of an array.",
+      "check": "```sql\nSELECT count(*) AS tickets,\n       count(*) FILTER (WHERE contact_data ? 'email') AS with_email,\n       count(*) FILTER (WHERE contact_data ? 'phone') AS with_phone,\n       count(*) FILTER (WHERE contact_data ?& ARRAY['email', 'phone']) AS with_both,\n       count(*) FILTER (WHERE contact_data IS NULL) AS no_contact\nFROM bookings.tickets;\n```\n\nWhy: `->` returns `jsonb`, `->>` returns `text`, and `?` only asks whether the key is present;\nchoose by what you need back.",
+      "file": "postgresql/practice/phase3/S42-contact-data-in-jsonb.sql",
+      "template": "",
+      "quiz": "postgresql/05-dates-strings-jsonb-arrays.json",
+      "tags": [
+        "phase3",
+        "demo_medium"
+      ]
+    },
+    {
+      "id": "postgresql-s43",
+      "order": 43,
+      "phase": "04",
+      "type": "drill",
+      "title": "Read your first plan",
+      "difficulty": "easy",
+      "minutes": 10,
+      "links": [],
+      "body": "Find all tickets of one passenger name. Read the plan: scan type, estimated rows against actual\nrows, rows removed by the filter, buffers, and time.\n\n**Shape:** a plan, not a result. Expect a sequential scan, possibly under `Gather`.\n**Invariant:** `Buffers: shared hit + read` at the scan is about the number of pages in\n`pg_class.relpages` for `tickets`: the whole table was read.",
+      "hint": "Pick a real name first with `SELECT passenger_name FROM bookings.tickets LIMIT 1;`. Under a\n`Gather`, `actual rows` and `loops` are per worker: multiply them.",
+      "check": "```sql\nSELECT relpages, reltuples\nFROM pg_class\nWHERE oid = 'bookings.tickets'::regclass;\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT *\nFROM bookings.tickets\nWHERE passenger_name = 'RUSLAN GRIGOREV';\n```\n\nWhy: no index covers `passenger_name`, so every page must be visited; the plan tells you that\nthrough the scan node, `Rows Removed by Filter` and the buffer count.",
+      "file": "postgresql/practice/phase4/S43-read-your-first-plan.sql",
+      "template": "",
+      "quiz": "postgresql/09-explain-planner.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s44",
+      "order": 44,
+      "phase": "04",
+      "type": "drill",
+      "title": "The wrong column leads the index",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Count the tickets and sum the amounts for one flight in `ticket_flights`. The primary key is\n`(ticket_no, flight_id)`. Why does it not help, and which index does?\n\n**Shape:** plan before: sequential scan. Plan after: index or bitmap scan on the new index.\n**Invariant:** buffers and time fall by orders of magnitude; the query result is unchanged.",
+      "hint": "A B-tree is sorted by its first column, then the second. Rows of one `flight_id` are scattered\nacross every `ticket_no`.",
+      "check": "```sql\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*), sum(amount)\nFROM bookings.ticket_flights\nWHERE flight_id = 1185;\n\nCREATE INDEX ticket_flights_flight_id_idx\n    ON bookings.ticket_flights (flight_id);\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*), sum(amount)\nFROM bookings.ticket_flights\nWHERE flight_id = 1185;\n```\n\nWhy: an equality on the leading column jumps to one stretch of the index; a condition on a\nlater column alone cannot, and skipping through an index with a nearly unique first column is\nno better than reading it all.",
+      "file": "postgresql/practice/phase4/S44-the-wrong-column-leads-the-index.sql",
+      "template": "",
+      "quiz": "postgresql/10-indexes.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s45",
+      "order": 45,
+      "phase": "04",
+      "type": "drill",
+      "title": "Index-only scan",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Make the query from S44 answerable from an index alone.\n\n**Shape:** plan shows `Index Only Scan` with `Heap Fetches: 0` after a `VACUUM`.\n**Invariant:** before the `VACUUM`, `Heap Fetches` may be above 0; buffers drop again compared\nwith S44.",
+      "hint": "The index must contain every column the query reads. `INCLUDE` adds payload columns that are\nnot part of the sort key. The visibility map decides whether the heap can be skipped.",
+      "check": "```sql\nCREATE INDEX ticket_flights_flight_id_amount_idx\n    ON bookings.ticket_flights (flight_id) INCLUDE (amount);\n\nVACUUM bookings.ticket_flights;\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*), sum(amount)\nFROM bookings.ticket_flights\nWHERE flight_id = 1185;\n\nDROP INDEX bookings.ticket_flights_flight_id_idx;\nDROP INDEX bookings.ticket_flights_flight_id_amount_idx;\n```\n\nWhy: index entries carry no visibility information, so the heap is skipped only for pages the\nvisibility map marks all-visible, and `VACUUM` is what sets those bits.",
+      "file": "postgresql/practice/phase4/S45-index-only-scan.sql",
+      "template": "",
+      "quiz": "postgresql/10-indexes.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s46",
+      "order": 46,
+      "phase": "04",
+      "type": "drill",
+      "title": "Partial index",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Cancelled flights are rare and queried often. Index only them, then compare the size with a\nfull index on the same column.\n\n**Shape:** plan uses the partial index for `status = 'Cancelled'` queries, and cannot use it for\n`status = 'Arrived'`.\n**Invariant:** the partial index is far smaller than the full one.",
+      "hint": "`CREATE INDEX ... WHERE condition`. The query's `WHERE` must imply the index condition.",
+      "check": "```sql\nCREATE INDEX flights_cancelled_idx\n    ON bookings.flights (scheduled_departure)\n    WHERE status = 'Cancelled';\n\nCREATE INDEX flights_departure_idx\n    ON bookings.flights (scheduled_departure);\n\nSELECT pg_size_pretty(pg_relation_size('bookings.flights_cancelled_idx')) AS partial_size,\n       pg_size_pretty(pg_relation_size('bookings.flights_departure_idx')) AS full_size;\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT flight_id, flight_no, scheduled_departure\nFROM bookings.flights\nWHERE status = 'Cancelled'\n  AND scheduled_departure >= '2017-08-01';\n\nDROP INDEX bookings.flights_cancelled_idx;\nDROP INDEX bookings.flights_departure_idx;\n```\n\nWhy: a partial index stores entries only for rows that satisfy its predicate, so it is small,\ncheap to maintain and exactly as selective as the rare condition.",
+      "file": "postgresql/practice/phase4/S46-partial-index.sql",
+      "template": "",
+      "quiz": "postgresql/10-indexes.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s47",
+      "order": 47,
+      "phase": "04",
+      "type": "drill",
+      "title": "Expression index",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Find a ticket by the email inside `contact_data`. Index the expression and show that the query\nmust use the same expression.\n\n**Shape:** plan before: sequential scan. After: index scan on the expression index.\n**Invariant:** rewriting the condition as `contact_data @> '{\"email\": \"...\"}'` does not use this\nindex.",
+      "hint": "`CREATE INDEX ... ((expression))` with double parentheses. Run `ANALYZE` afterwards: statistics\nare gathered for the indexed expression.",
+      "check": "```sql\nSELECT contact_data ->> 'email' AS email\nFROM bookings.tickets\nWHERE contact_data ? 'email'\nLIMIT 1;\n\nCREATE INDEX tickets_email_idx\n    ON bookings.tickets ((contact_data ->> 'email'));\n\nANALYZE bookings.tickets;\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT ticket_no, passenger_name\nFROM bookings.tickets\nWHERE contact_data ->> 'email' = 'ruslangrigorev-08121976@postgrespro.ru';\n\nDROP INDEX bookings.tickets_email_idx;\n```\n\nWhy: the planner matches the indexed expression against the query text structurally; a\ndifferent but equivalent expression is a different thing to it.",
+      "file": "postgresql/practice/phase4/S47-expression-index.sql",
+      "template": "",
+      "quiz": "postgresql/10-indexes.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s48",
+      "order": 48,
+      "phase": "04",
+      "type": "drill",
+      "title": "GIN on JSONB",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Find tickets whose `contact_data` contains a given phone number, using containment.\n\n**Shape:** plan: `Bitmap Index Scan` on the GIN index under a `Bitmap Heap Scan` with a\n`Recheck Cond`.\n**Invariant:** the same rows as the sequential-scan version; `contact_data ? 'phone'` cannot use\na `jsonb_path_ops` index.",
+      "hint": "`USING gin (contact_data jsonb_path_ops)` supports `@>`. The default `jsonb_ops` class is larger\nand also supports the key-exists operators.",
+      "check": "```sql\nSELECT contact_data ->> 'phone' AS phone\nFROM bookings.tickets\nLIMIT 1;\n\nCREATE INDEX tickets_contact_gin_idx\n    ON bookings.tickets USING gin (contact_data jsonb_path_ops);\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT ticket_no, passenger_name\nFROM bookings.tickets\nWHERE contact_data @> '{\"phone\": \"+70372923007\"}';\n\nSELECT pg_size_pretty(pg_relation_size('bookings.tickets_contact_gin_idx'));\n\nDROP INDEX bookings.tickets_contact_gin_idx;\n```\n\nWhy: a GIN index maps each component of a value to the rows that contain it, which is what\ncontainment needs; a B-tree can only compare whole values.",
+      "file": "postgresql/practice/phase4/S48-gin-on-jsonb.sql",
+      "template": "",
+      "quiz": "postgresql/10-indexes.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s49",
+      "order": 49,
+      "phase": "04",
+      "type": "drill",
+      "title": "BRIN and physical order",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Build a BRIN index on `book_date`. First on the table as loaded, then on a copy sorted by\n`book_date`. Compare sizes and plans with a B-tree.\n\n**Shape:** the BRIN index is a few pages; the B-tree is megabytes.\n**Invariant:** on the sorted copy, a one-day range reads few heap pages (`Heap Blocks: lossy`\nis small); when `pg_stats.correlation` is near 0, BRIN reads most of the table or is ignored.",
+      "hint": "BRIN keeps the minimum and maximum per block range. That only narrows the search when\nneighbouring rows hold neighbouring values.",
+      "check": "```sql\nSELECT attname, correlation\nFROM pg_stats\nWHERE schemaname = 'bookings' AND tablename = 'bookings' AND attname = 'book_date';\n\nCREATE SCHEMA IF NOT EXISTS scratch;\n\nCREATE TABLE scratch.bookings_sorted AS\nSELECT * FROM bookings.bookings ORDER BY book_date;\n\nCREATE INDEX bookings_sorted_brin ON scratch.bookings_sorted USING brin (book_date);\nCREATE INDEX bookings_sorted_btree ON scratch.bookings_sorted (book_date);\nANALYZE scratch.bookings_sorted;\n\nSELECT pg_size_pretty(pg_relation_size('scratch.bookings_sorted_brin')) AS brin_size,\n       pg_size_pretty(pg_relation_size('scratch.bookings_sorted_btree')) AS btree_size;\n\nDROP INDEX scratch.bookings_sorted_btree;\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM scratch.bookings_sorted\nWHERE book_date >= '2017-07-01' AND book_date < '2017-07-02';\n\nDROP TABLE scratch.bookings_sorted;\n```\n\nWhy: BRIN is lossy by design; it returns whole block ranges that might match and the executor\nrechecks every row in them, so it pays off only on large, naturally ordered tables.",
+      "file": "postgresql/practice/phase4/S49-brin-and-physical-order.sql",
+      "template": "",
+      "quiz": "postgresql/10-indexes.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s50",
+      "order": 50,
+      "phase": "04",
+      "type": "drill",
+      "title": "Statistics and a bad estimate",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Look at the statistics the planner holds for `flights`. Then find a query whose row estimate is\nbadly wrong because two columns are related, and fix it.\n\n**Shape:** before: estimated rows near 1, actual rows in the tens or hundreds. After: the\nestimate is close to the actual number.\n**Invariant:** the query result does not change; only `rows=` in the plan does.",
+      "hint": "A flight number always leaves from the same airport. The planner multiplies the two\nselectivities as if they were independent. `CREATE STATISTICS ... (dependencies)`.",
+      "check": "```sql\nSELECT attname, null_frac, n_distinct, most_common_vals, most_common_freqs, correlation\nFROM pg_stats\nWHERE schemaname = 'bookings'\n  AND tablename = 'flights'\n  AND attname IN ('status', 'flight_no', 'departure_airport');\n\nEXPLAIN ANALYZE\nSELECT *\nFROM bookings.flights\nWHERE flight_no = 'PG0134' AND departure_airport = 'DME';\n\nCREATE STATISTICS bookings.flights_no_airport_stats (dependencies)\n    ON flight_no, departure_airport\n    FROM bookings.flights;\n\nANALYZE bookings.flights;\n\nEXPLAIN ANALYZE\nSELECT *\nFROM bookings.flights\nWHERE flight_no = 'PG0134' AND departure_airport = 'DME';\n\nDROP STATISTICS bookings.flights_no_airport_stats;\n```\n\nWhy: extended statistics record that one column determines the other, so the planner stops\nmultiplying two selectivities that describe the same rows.",
+      "file": "postgresql/practice/phase4/S50-statistics-and-a-bad-estimate.sql",
+      "template": "",
+      "quiz": "postgresql/09-explain-planner.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s51",
+      "order": 51,
+      "phase": "04",
+      "type": "drill",
+      "title": "Three join algorithms",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Run one join three times and make the planner use a hash join, a merge join and a nested loop.\nCompare time and buffers.\n\n**Shape:** three plans for the same query, with the same count.\n**Invariant:** the planner's own first choice is the fastest of the three, or close to it.",
+      "hint": "`SET enable_hashjoin = off;` and friends do not forbid a method, they make it look very\nexpensive. `RESET ALL;` when you are done.",
+      "check": "```sql\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM bookings.tickets t\nJOIN bookings.bookings b ON b.book_ref = t.book_ref\nWHERE b.total_amount > 300000;\n\nSET enable_hashjoin = off;\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM bookings.tickets t\nJOIN bookings.bookings b ON b.book_ref = t.book_ref\nWHERE b.total_amount > 300000;\n\nSET enable_mergejoin = off;\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT count(*)\nFROM bookings.tickets t\nJOIN bookings.bookings b ON b.book_ref = t.book_ref\nWHERE b.total_amount > 300000;\n\nRESET ALL;\n```\n\nWhy: hash join suits large unsorted inputs joined on equality, merge join suits inputs that are\nalready sorted or cheap to sort, and nested loop suits a small outer side with an index on the\ninner side.",
+      "file": "postgresql/practice/phase4/S51-three-join-algorithms.sql",
+      "template": "",
+      "quiz": "postgresql/09-explain-planner.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s52",
+      "order": 52,
+      "phase": "04",
+      "type": "drill",
+      "title": "Sorts that spill to disk",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Sort all of `ticket_flights` by `amount` and find out whether the sort fit in memory. Change\none setting to make it fit.\n\n**Shape:** before: `Sort Method: external merge  Disk: ...`. After: `quicksort  Memory: ...`.\n**Invariant:** the plan shape is the same; time and `temp` buffers fall.",
+      "hint": "`work_mem` is the limit per sort or hash node, per process, not per query.",
+      "check": "```sql\nSHOW work_mem;\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT ticket_no, flight_id, amount\nFROM bookings.ticket_flights\nORDER BY amount;\n\nSET work_mem = '512MB';\n\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT ticket_no, flight_id, amount\nFROM bookings.ticket_flights\nORDER BY amount;\n\nRESET work_mem;\n```\n\nWhy: a sort that exceeds `work_mem` writes sorted runs to temporary files and merges them; one\nquery can hold several such nodes at once, which is why the default is small.",
+      "file": "postgresql/practice/phase4/S52-sorts-that-spill-to-disk.sql",
+      "template": "",
+      "quiz": "postgresql/09-explain-planner.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s53",
+      "order": 53,
+      "phase": "04",
+      "type": "drill",
+      "title": "Watch MVCC work",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Update one row and watch its physical versions with the hidden columns `ctid`, `xmin`, `xmax`,\nfrom two psql windows.\n\n**Shape:** session A sees a new `ctid` and a new `xmin` after its `UPDATE`; session B still sees\nthe old row, now with `xmax` set to A's transaction id.\n**Invariant:** A's `pg_current_xact_id()` equals the new row's `xmin` and the old row's `xmax`.",
+      "hint": "An `UPDATE` never changes a row in place. It marks the old version as ended and writes a new one.",
+      "check": "Session A:\n\n```sql\nCREATE SCHEMA IF NOT EXISTS scratch;\nCREATE TABLE scratch.mvcc (id int PRIMARY KEY, v int);\nINSERT INTO scratch.mvcc VALUES (1, 10);\nSELECT ctid, xmin, xmax, id, v FROM scratch.mvcc;\n\nBEGIN;\nSELECT pg_current_xact_id();\nUPDATE scratch.mvcc SET v = 11 WHERE id = 1;\nSELECT ctid, xmin, xmax, id, v FROM scratch.mvcc;\n```\n\nSession B, while A is still open:\n\n```sql\nSELECT ctid, xmin, xmax, id, v FROM scratch.mvcc;\n```\n\nSession A:\n\n```sql\nCOMMIT;\nDROP TABLE scratch.mvcc;\n```\n\nWhy: readers never wait for writers because the old version stays in the page until no snapshot\ncan see it; removing it later is the job of `VACUUM`.",
+      "file": "postgresql/practice/phase4/S53-watch-mvcc-work.sql",
+      "template": "",
+      "quiz": "postgresql/11-mvcc-vacuum.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s54",
+      "order": 54,
+      "phase": "04",
+      "type": "drill",
+      "title": "Make bloat, then remove it",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Copy `bookings` to a scratch table, update every row, and follow the table size and the dead\ntuple counter through `VACUUM` and `VACUUM FULL`.\n\n**Shape:** size roughly doubles after the first full-table `UPDATE`; plain `VACUUM` does not\nshrink it; a second `UPDATE` after the `VACUUM` barely grows it; `VACUUM FULL` brings it back.\n**Invariant:** `n_dead_tup` is near the row count after the update and near 0 after `VACUUM`.\nThe counters are reported with a short delay, and autovacuum may get there before you do.",
+      "hint": "`pg_relation_size`, `pg_stat_user_tables`, `VACUUM (VERBOSE)`.",
+      "check": "```sql\nCREATE SCHEMA IF NOT EXISTS scratch;\nCREATE TABLE scratch.bloat AS SELECT * FROM bookings.bookings;\n\nSELECT pg_size_pretty(pg_relation_size('scratch.bloat'));\n\nUPDATE scratch.bloat SET total_amount = total_amount + 1;\n\nSELECT pg_size_pretty(pg_relation_size('scratch.bloat'));\n\nSELECT n_live_tup, n_dead_tup, last_vacuum, last_autovacuum\nFROM pg_stat_user_tables\nWHERE schemaname = 'scratch' AND relname = 'bloat';\n\nVACUUM (VERBOSE) scratch.bloat;\n\nSELECT pg_size_pretty(pg_relation_size('scratch.bloat'));\n\nUPDATE scratch.bloat SET total_amount = total_amount + 1;\n\nSELECT pg_size_pretty(pg_relation_size('scratch.bloat'));\n\nVACUUM FULL scratch.bloat;\n\nSELECT pg_size_pretty(pg_relation_size('scratch.bloat'));\n\nDROP TABLE scratch.bloat;\n```\n\nWhy: plain `VACUUM` marks dead space as reusable inside the file but does not give it back to\nthe operating system; `VACUUM FULL` rewrites the table under an `ACCESS EXCLUSIVE` lock.",
+      "file": "postgresql/practice/phase4/S54-make-bloat-then-remove-it.sql",
+      "template": "",
+      "quiz": "postgresql/11-mvcc-vacuum.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s55",
+      "order": 55,
+      "phase": "04",
+      "type": "drill",
+      "title": "Isolation levels with two windows",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Show a non-repeatable read under `READ COMMITTED`, show that `REPEATABLE READ` prevents it, and\nmake a `REPEATABLE READ` transaction fail with a serialization error.\n\n**Shape:** three small experiments on a two-row table.\n**Invariant:** under `REPEATABLE READ` the second `SELECT` returns the same value as the first;\nthe conflicting `UPDATE` ends with `could not serialize access due to concurrent update`.",
+      "hint": "`READ COMMITTED` takes a new snapshot for every statement. `REPEATABLE READ` takes one at the\nfirst statement of the transaction and keeps it.",
+      "check": "Setup, once:\n\n```sql\nCREATE SCHEMA IF NOT EXISTS scratch;\nCREATE TABLE scratch.accounts (id int PRIMARY KEY, balance int NOT NULL);\nINSERT INTO scratch.accounts VALUES (1, 100), (2, 100);\n```\n\nExperiment 1. Session A:\n\n```sql\nBEGIN ISOLATION LEVEL READ COMMITTED;\nSELECT balance FROM scratch.accounts WHERE id = 1;\n```\n\nSession B:\n\n```sql\nUPDATE scratch.accounts SET balance = balance - 30 WHERE id = 1;\n```\n\nSession A:\n\n```sql\nSELECT balance FROM scratch.accounts WHERE id = 1;\nCOMMIT;\n```\n\nExperiment 2: repeat experiment 1 with `BEGIN ISOLATION LEVEL REPEATABLE READ;` in session A.\n\nExperiment 3. Session A:\n\n```sql\nBEGIN ISOLATION LEVEL REPEATABLE READ;\nSELECT balance FROM scratch.accounts WHERE id = 2;\n```\n\nSession B:\n\n```sql\nUPDATE scratch.accounts SET balance = balance - 10 WHERE id = 2;\n```\n\nSession A:\n\n```sql\nUPDATE scratch.accounts SET balance = balance + 10 WHERE id = 2;\nROLLBACK;\nDROP TABLE scratch.accounts;\n```\n\nWhy: a `REPEATABLE READ` transaction may not modify a row that another transaction changed and\ncommitted after its snapshot; the application must retry the whole transaction.",
+      "file": "postgresql/practice/phase4/S55-isolation-levels-with-two-windows.sql",
+      "template": "",
+      "quiz": "postgresql/12-transactions-isolation-locks.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s56",
+      "order": 56,
+      "phase": "04",
+      "type": "drill",
+      "title": "Deadlock and SKIP LOCKED",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Create a deadlock with two sessions and read the error. Then let two sessions each take a\ndifferent row from a queue without waiting for each other.\n\n**Shape:** one session gets `ERROR: deadlock detected` after about a second; the other continues.\nWith `SKIP LOCKED`, the two sessions return different `id`s.\n**Invariant:** while the sessions wait, `pg_locks` shows a row with `granted = false`.",
+      "hint": "Lock the same two rows in opposite order. The fix is to always lock in the same order.",
+      "check": "Setup, once:\n\n```sql\nCREATE SCHEMA IF NOT EXISTS scratch;\nCREATE TABLE scratch.jobs (id int PRIMARY KEY, done boolean NOT NULL DEFAULT false);\nINSERT INTO scratch.jobs (id) SELECT generate_series(1, 10);\n```\n\nDeadlock. Session A, then session B:\n\n```sql\nBEGIN;\nUPDATE scratch.jobs SET done = true WHERE id = 1;\n```\n\n```sql\nBEGIN;\nUPDATE scratch.jobs SET done = true WHERE id = 2;\n```\n\nSession A, then session B:\n\n```sql\nUPDATE scratch.jobs SET done = true WHERE id = 2;\n```\n\n```sql\nUPDATE scratch.jobs SET done = true WHERE id = 1;\n```\n\nRoll back both. Queue. Run this in both sessions inside `BEGIN`:\n\n```sql\nSELECT id\nFROM scratch.jobs\nWHERE NOT done\nORDER BY id\nLIMIT 1\nFOR UPDATE SKIP LOCKED;\n```\n\nWhile one session waits in the deadlock part, from a third window:\n\n```sql\nSELECT pid, locktype, mode, granted\nFROM pg_locks\nWHERE NOT granted;\n```\n\nClean up with `ROLLBACK;` in both sessions and `DROP TABLE scratch.jobs;`.\n\nWhy: each session holds one row lock and waits for the other's; after `deadlock_timeout` the\nserver checks for a cycle and aborts one transaction. `SKIP LOCKED` steps over locked rows\ninstead of waiting, which is how a job queue hands out work.",
+      "file": "postgresql/practice/phase4/S56-deadlock-and-skip-locked.sql",
+      "template": "",
+      "quiz": "postgresql/12-transactions-isolation-locks.json",
+      "tags": [
+        "phase4",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s57",
+      "order": 57,
+      "phase": "05",
+      "type": "drill",
+      "title": "Idempotent daily summary",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Keep a table with one row per day: number of bookings and revenue. Write one statement that\nfills it and can be run again at any time without errors or duplicates.\n\n**Shape:** `scratch.daily_bookings(day, bookings, revenue, refreshed_at)`, one row per day.\n**Invariant:** running the statement twice leaves the row count unchanged;\n`sum(bookings)` = `count(*) FROM bookings.bookings`; `refreshed_at` moves forward on the second run.",
+      "hint": "`INSERT ... ON CONFLICT (day) DO UPDATE SET col = EXCLUDED.col`. The conflict target needs a\nunique index or constraint.",
+      "check": "```sql\nCREATE SCHEMA IF NOT EXISTS scratch;\n\nCREATE TABLE scratch.daily_bookings (\n    day date PRIMARY KEY,\n    bookings integer NOT NULL,\n    revenue numeric(14, 2) NOT NULL,\n    refreshed_at timestamptz NOT NULL DEFAULT clock_timestamp()\n);\n\nINSERT INTO scratch.daily_bookings (day, bookings, revenue)\nSELECT book_date::date, count(*), sum(total_amount)\nFROM bookings.bookings\nGROUP BY 1\nON CONFLICT (day) DO UPDATE\nSET bookings = EXCLUDED.bookings,\n    revenue = EXCLUDED.revenue,\n    refreshed_at = clock_timestamp();\n\nSELECT count(*) AS days, sum(bookings) AS bookings, sum(revenue) AS revenue\nFROM scratch.daily_bookings;\n```\n\nWhy: `EXCLUDED` is the row that was proposed for insertion; the upsert is atomic, so two\nconcurrent runs cannot both insert the same day.",
+      "file": "postgresql/practice/phase5/S57-idempotent-daily-summary.sql",
+      "template": "",
+      "quiz": "",
+      "tags": [
+        "phase5",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s58",
+      "order": 58,
+      "phase": "05",
+      "type": "drill",
+      "title": "Partition flights by month",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Create a range-partitioned copy of `flights` with one partition per month of\n`scheduled_departure`, load it, and prove that a one-day query touches one partition.\n\n**Shape:** `EXPLAIN` of a one-day query lists a single partition.\n**Invariant:** `count(*)` of the partitioned table = `count(*) FROM bookings.flights`; the\ndefault partition is empty if your monthly partitions cover the data.",
+      "hint": "Check `min` and `max` of `scheduled_departure` first. A primary key on a partitioned table must\ncontain the partition key. `tableoid::regclass` shows which partition a row lives in.",
+      "check": "```sql\nSELECT min(scheduled_departure), max(scheduled_departure) FROM bookings.flights;\n\nCREATE SCHEMA IF NOT EXISTS scratch;\n\nCREATE TABLE scratch.flights_part (\n    LIKE bookings.flights\n) PARTITION BY RANGE (scheduled_departure);\n\nCREATE TABLE scratch.flights_2017_05 PARTITION OF scratch.flights_part\n    FOR VALUES FROM ('2017-05-01') TO ('2017-06-01');\nCREATE TABLE scratch.flights_2017_06 PARTITION OF scratch.flights_part\n    FOR VALUES FROM ('2017-06-01') TO ('2017-07-01');\nCREATE TABLE scratch.flights_2017_07 PARTITION OF scratch.flights_part\n    FOR VALUES FROM ('2017-07-01') TO ('2017-08-01');\nCREATE TABLE scratch.flights_2017_08 PARTITION OF scratch.flights_part\n    FOR VALUES FROM ('2017-08-01') TO ('2017-09-01');\nCREATE TABLE scratch.flights_2017_09 PARTITION OF scratch.flights_part\n    FOR VALUES FROM ('2017-09-01') TO ('2017-10-01');\nCREATE TABLE scratch.flights_other PARTITION OF scratch.flights_part DEFAULT;\n\nINSERT INTO scratch.flights_part SELECT * FROM bookings.flights;\n\nALTER TABLE scratch.flights_part\n    ADD PRIMARY KEY (flight_id, scheduled_departure);\n\nANALYZE scratch.flights_part;\n\nSELECT tableoid::regclass AS partition, count(*)\nFROM scratch.flights_part\nGROUP BY 1\nORDER BY 1;\n\nEXPLAIN\nSELECT count(*)\nFROM scratch.flights_part\nWHERE scheduled_departure >= '2017-08-10'\n  AND scheduled_departure < '2017-08-11';\n\nDROP TABLE scratch.flights_part;\n```\n\nWhy: the planner compares the `WHERE` clause with each partition's bounds and removes the\npartitions that cannot hold matching rows; that is partition pruning.",
+      "file": "postgresql/practice/phase5/S58-partition-flights-by-month.sql",
+      "template": "",
+      "quiz": "postgresql/13-partitioning-operations.json",
+      "tags": [
+        "phase5",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s59",
+      "order": 59,
+      "phase": "05",
+      "type": "drill",
+      "title": "Design a URL shortener",
+      "difficulty": "medium",
+      "minutes": 20,
+      "links": [],
+      "body": "Design tables for a URL shortener: short codes, target URLs, an optional expiry and a click\nlog. Then write: resolve a code; clicks per day for one code over the last 30 days; the ten\nmost-clicked codes this week.\n\n**Shape:** two tables and three queries.\n**Invariant:** a duplicate code is rejected by the database, not by application code; a click\ncannot point to a link that does not exist.",
+      "hint": "The code is looked up by equality on every request: it needs a unique index. The click log is\nappend-only and queried by time: think about its index and about partitioning it by month.",
+      "check": "```sql\nCREATE SCHEMA IF NOT EXISTS scratch;\n\nCREATE TABLE scratch.links (\n    link_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    code text NOT NULL UNIQUE,\n    target_url text NOT NULL,\n    created_at timestamptz NOT NULL DEFAULT now(),\n    expires_at timestamptz,\n    CHECK (char_length(code) BETWEEN 4 AND 16),\n    CHECK (expires_at IS NULL OR expires_at > created_at)\n);\n\nCREATE TABLE scratch.clicks (\n    click_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n    link_id bigint NOT NULL REFERENCES scratch.links (link_id),\n    clicked_at timestamptz NOT NULL DEFAULT now()\n);\n\nCREATE INDEX clicks_link_time_idx ON scratch.clicks (link_id, clicked_at);\n\nSELECT target_url\nFROM scratch.links\nWHERE code = 'abc123'\n  AND (expires_at IS NULL OR expires_at > now());\n\nSELECT c.clicked_at::date AS day, count(*) AS clicks\nFROM scratch.clicks c\nJOIN scratch.links l ON l.link_id = c.link_id\nWHERE l.code = 'abc123'\n  AND c.clicked_at >= now() - interval '30 days'\nGROUP BY 1\nORDER BY 1;\n\nSELECT l.code, count(*) AS clicks\nFROM scratch.clicks c\nJOIN scratch.links l ON l.link_id = c.link_id\nWHERE c.clicked_at >= date_trunc('week', now())\nGROUP BY l.code\nORDER BY clicks DESC, l.code\nLIMIT 10;\n```\n\nWhy: `UNIQUE` on `code` gives both the rule and the index for the hottest query, and the\ncomposite index on `(link_id, clicked_at)` serves the per-link time range. The weekly top ten\nstill scans a week of clicks: at scale that calls for a time index or a summary table like S57.",
+      "file": "postgresql/practice/phase5/S59-design-a-url-shortener.sql",
+      "template": "",
+      "quiz": "postgresql/14-data-modelling-constraints.json",
+      "tags": [
+        "phase5",
+        "demo_large"
+      ]
+    },
+    {
+      "id": "postgresql-s60",
+      "order": 60,
+      "phase": "05",
+      "type": "drill",
+      "title": "No seat sold twice",
+      "difficulty": "hard",
+      "minutes": 35,
+      "links": [],
+      "body": "Two agents assign seat `1A` on the same flight at the same moment. Build a one-row-per-seat\ntable, show what stops the second agent, then write a transaction that picks any free seat for\na ticket without two sessions choosing the same seat.\n\n**Shape:** experiment 1: the second `UPDATE` waits, then changes 0 rows when the first commits.\nExperiment 2: two sessions get different seats without waiting.\n**Invariant:** `SELECT flight_id, seat_no, count(*) ... HAVING count(*) > 1` returns no rows,\nwhatever the sessions do.",
+      "hint": "`boarding_passes` already has the rule as `UNIQUE (flight_id, seat_no)`. For the free-seat\npicker, lock a candidate row with `FOR UPDATE SKIP LOCKED` in a table that has one row per seat\nof the flight. If seat `1A` or flight 1185 is missing in your copy, pick ones that exist.",
+      "check": "```sql\nCREATE SCHEMA IF NOT EXISTS scratch;\n\nCREATE TABLE scratch.flight_seats (\n    flight_id integer NOT NULL,\n    seat_no varchar(4) NOT NULL,\n    ticket_no char(13),\n    PRIMARY KEY (flight_id, seat_no)\n);\n\nCREATE UNIQUE INDEX flight_seats_ticket_idx\n    ON scratch.flight_seats (flight_id, ticket_no)\n    WHERE ticket_no IS NOT NULL;\n\nINSERT INTO scratch.flight_seats (flight_id, seat_no)\nSELECT f.flight_id, s.seat_no\nFROM bookings.flights f\nJOIN bookings.seats s ON s.aircraft_code = f.aircraft_code\nWHERE f.flight_id = 1185;\n```\n\nExperiment 1, in two sessions, each inside `BEGIN`, with a different ticket number in the second:\n\n```sql\nUPDATE scratch.flight_seats\nSET ticket_no = '0000000000001'\nWHERE flight_id = 1185 AND seat_no = '1A' AND ticket_no IS NULL;\n```\n\nThe second session waits for the first. After the first commits, the second re-checks its\n`WHERE`, finds the seat taken and updates 0 rows.\n\nExperiment 2, in two sessions, each inside `BEGIN`, with different ticket numbers:\n\n```sql\nWITH pick AS (\n    SELECT seat_no\n    FROM scratch.flight_seats\n    WHERE flight_id = 1185 AND ticket_no IS NULL\n    ORDER BY seat_no\n    LIMIT 1\n    FOR UPDATE SKIP LOCKED\n)\nUPDATE scratch.flight_seats fs\nSET ticket_no = '0000000000002'\nFROM pick\nWHERE fs.flight_id = 1185 AND fs.seat_no = pick.seat_no\nRETURNING fs.seat_no;\n```\n\nClean up with `DROP TABLE scratch.flight_seats;`.\n\nWhy: a constraint is the only check that cannot be raced, because the index entry is the lock.\n`ticket_no IS NULL` in the `UPDATE` makes the write conditional, `READ COMMITTED` re-evaluates\nit after the wait, and `SKIP LOCKED` keeps sessions from queueing behind one seat. The same\nunique-index race is what you would see with two `INSERT`s into `bookings.boarding_passes`:\nthe second waits, then gets a unique violation when the first commits.",
+      "file": "postgresql/practice/phase5/S60-no-seat-sold-twice.sql",
+      "template": "",
+      "quiz": "postgresql/14-data-modelling-constraints.json",
+      "tags": [
+        "phase5",
+        "demo_large"
+      ]
+    }
+  ]
+}

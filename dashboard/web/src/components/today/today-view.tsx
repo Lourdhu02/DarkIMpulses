@@ -13,11 +13,15 @@ import {
 } from "@/components/swiss";
 import { minutesByDay } from "@/components/charts/calendar-heatmap";
 import { useLiveTimer } from "@/hooks/use-live-timer";
-import { useOverview, usePractice, useSessions } from "@/lib/queries";
-import { PracticeLog } from "@/components/practice/practice-log";
+import { useOverview, useSessions } from "@/lib/queries";
 import { fmtMinutes } from "@/lib/format";
 import type { Overview, TrackSummary } from "@/lib/types";
 import { SessionTimer, type Draft } from "./session-timer";
+import { UpNext } from "./up-next";
+import { PlanCard } from "./plan-card";
+import { StreakCard } from "./streak-card";
+import { ScoreCard } from "./score-card";
+import { WeekPlanCard } from "./week-plan";
 import { DueReviews, Rechecks } from "./reviews";
 import { TracksOverview } from "./tracks-overview";
 import { FortnightChart, StudyHeatmap } from "./study-charts";
@@ -42,7 +46,6 @@ function summary(o: Overview) {
 export function TodayView() {
   const overview = useOverview();
   const sessions = useSessions();
-  const practice = usePractice();
   const { timer } = useLiveTimer();
   const [draft, setDraft] = useState<Draft>({ track: "", topic: "", note: "" });
 
@@ -108,6 +111,12 @@ export function TodayView() {
       )}
 
       <div className="grid grid-cols-12 gap-x-6 gap-y-16">
+        {o.plan && <PlanCard plan={o.plan} timerActive={!!timer?.active && timer.phase !== "break"} />}
+        <UpNext plan={o.plan} />
+        <StreakCard streak={o.streak} className="col-span-12 md:col-span-6 xl:col-span-4" />
+        <ScoreCard score={o.score} assisted={o.assisted} className="col-span-12 md:col-span-6 xl:col-span-4" />
+        <WeekPlanCard weekMinutes={today.week_minutes} plan={o.week_plan} className="col-span-12 md:col-span-6 xl:col-span-4" />
+        <SessionTimer draft={draft} setDraft={setDraft} />
         <section
           aria-label="Today at a glance"
           className="col-span-12 grid grid-cols-12 gap-x-6 gap-y-10 border-t border-foreground pt-4"
@@ -131,14 +140,10 @@ export function TodayView() {
           </div>
           <Stat
             className="col-span-6 md:col-span-3 xl:col-span-2"
-            label="Streak"
-            value={today.streak}
-            unit={today.streak === 1 ? "day" : "days"}
-            hint={
-              today.streak
-                ? `Longest ${plural(today.longest_streak, "day")}`
-                : "Log a minute or finish a quiz to start one"
-            }
+            label="Blocks today"
+            value={today.blocks}
+            unit={today.blocks === 1 ? "block" : "blocks"}
+            hint={today.blocks ? "Completed focus blocks" : "No focus block finished yet"}
           />
           <Stat
             className="col-span-6 md:col-span-3 xl:col-span-2"
@@ -157,20 +162,10 @@ export function TodayView() {
                 : "No re-checks"
             }
           />
-          <Stat
-            className="col-span-6 md:col-span-3 xl:col-span-2"
-            label="Solved"
-            value={practice.data?.items.length ?? "—"}
-            hint="From the review files"
-          />
         </section>
-
-        <SessionTimer draft={draft} setDraft={setDraft} />
 
         <DueReviews items={o.due_reviews} />
         <Rechecks items={o.recheck} />
-
-        <PracticeLog compact />
 
         <TracksOverview
           tracks={o.tracks}

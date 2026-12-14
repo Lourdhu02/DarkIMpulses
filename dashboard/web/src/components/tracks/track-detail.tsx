@@ -27,7 +27,6 @@ import {
   Stat,
 } from "@/components/swiss";
 import { useTrack } from "@/lib/queries";
-import { PracticeLog } from "@/components/practice/practice-log";
 import {
   TRACKS,
   fmtDate,
@@ -258,8 +257,7 @@ function Detail({ t }: { t: TrackSummary }) {
         }
       />
       {t.total === 0 ? (
-        <>
-          <EmptyState title="No topics in this track yet">
+        <EmptyState title="No topics in this track yet">
             Add a bank at{" "}
             <span className="font-mono text-xs">
               quiz/banks/{t.track}/&lt;NN&gt;-&lt;slug&gt;.json
@@ -269,11 +267,7 @@ function Detail({ t }: { t: TrackSummary }) {
               python quiz/validate.py quiz/banks/{t.track}
             </span>
             .
-          </EmptyState>
-          <div className="mt-16 grid grid-cols-12">
-            <PracticeLog track={t.track} />
-          </div>
-        </>
+        </EmptyState>
       ) : (
         <div className="flex flex-col gap-16">
           <div className="grid grid-cols-12 gap-x-6 gap-y-12">
@@ -318,9 +312,6 @@ function Detail({ t }: { t: TrackSummary }) {
               </div>
               <SkillRadar phases={t.phases} />
             </div>
-          </div>
-          <div className="grid grid-cols-12">
-            <PracticeLog track={t.track} />
           </div>
           {t.phases.map((p, i) => (
             <PhaseTable key={p.name + i} phase={p} index={i} />

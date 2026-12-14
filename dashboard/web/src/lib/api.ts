@@ -24,6 +24,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     throw new ApiError(0, "offline", "The dashboard server is not reachable. Start it with python dashboard/app.py.", {});
   }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (res.status === 401 && typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+    const back = window.location.pathname + window.location.search;
+    window.location.replace(new URL(`/login/?next=${encodeURIComponent(back)}`, window.location.origin).href);
+  }
   if (!res.ok) {
     throw new ApiError(
       res.status,

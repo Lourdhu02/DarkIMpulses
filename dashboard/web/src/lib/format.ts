@@ -94,3 +94,22 @@ export const fmtPct = (value: number | null | undefined, digits = 0) =>
 export const quizHref = (topic: string) => `/quiz/?topic=${encodeURIComponent(topic)}`;
 export const trackHref = (track: string) => `/track/?name=${encodeURIComponent(track)}`;
 export const resultHref = (id: string) => `/result/?id=${encodeURIComponent(id)}`;
+export const workHref = (track: string) => `/work/?track=${encodeURIComponent(track)}`;
+export const itemHref = (id: string) => `/item/?id=${encodeURIComponent(id)}`;
+
+export const WORK_TYPE_LABEL: Record<string, string> = {
+  problem: "Problem",
+  drill: "Drill",
+  build: "Build",
+  case: "Case",
+  topic: "Topic",
+  lab: "Lab",
+};
+
+export const WORK_STATUS_LABEL: Record<string, string> = {
+  not_started: "Not started",
+  in_progress: "In progress",
+  done: "Done",
+  review_due: "Review due",
+  skipped: "Skipped",
+};

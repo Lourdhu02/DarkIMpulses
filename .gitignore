@@ -7,6 +7,7 @@ __pycache__/
 *.pyc
 
 .env
+dashboard/data/
 
 *.pcap
 *.pcapng

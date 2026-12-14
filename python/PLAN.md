@@ -36,7 +36,6 @@ flowchart LR
 python/
   PLAN.md
   DRILLS.md               40 blank-file drills
-  rebuild.csv             builds due for a blank-file rebuild
   nvim-guide.txt
   build/
     SPECS.md              requirements for the 12 builds
@@ -57,9 +56,9 @@ python/
 |---|---|---|
 | 0–10 | Drills | Two drills from [DRILLS.md](DRILLS.md), blank file, timer on. Check the hidden result only after running |
 | 10–50 | The phase's work | Read with `help()`, predict, type, run. Or the current build from `build/SPECS.md` |
-| 50–60 | Log | One line in `notes/gotchas.md`. Update `rebuild.csv` |
+| 50–60 | Log | One line in `notes/gotchas.md`. Press Done in the dashboard |
 
-Twice a week, swap the middle block for a **blank-file rebuild** of whatever is due in `rebuild.csv`.
+Twice a week, swap the middle block for a **blank-file rebuild** of whatever the dashboard shows as review due.
 
 ## Rebuilds and quizzes
 
@@ -72,12 +71,8 @@ build ──► +3d ──► +7d ──► +14d ──► +30d ──► +60d �
 A rebuild **passes** only if the tests you wrote the first time go green on code typed from a blank file,
 with no notes, inside the build's time box.
 
-`rebuild.csv` columns:
-
-```text
-id,name,phase,first_built,last_rebuild,next_rebuild,step,minutes
-1,timer,1,2026-12-20,2026-12-20,2026-12-23,1,25
-```
+The dashboard keeps, per build: status, first done, last review, next review, step, assisted.
+It exports them to `work/python/progress.json`.
 
 Each topic group below has a quiz bank in `quiz/banks/python/`. A topic counts as done only when its quiz
 is passed at 80%. Passing the quiz before studying the topic is allowed: that is the test-out path.

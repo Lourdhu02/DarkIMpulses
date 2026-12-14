@@ -1,9 +1,14 @@
+import base64
+import getpass
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import threading
 import traceback
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -11,13 +16,19 @@ from urllib.parse import parse_qs, unquote, urlsplit
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import stats
+from auth import COOKIE, SESSION_DAYS, Auth
+from profile import Profile
 from quizengine import Engine
-from store import AppError, Store
+from motivation import Motivation
+from store import AppError, Store, now_local
+from work import Work
+
+PUBLIC = {"/api/auth", "/api/login", "/api/logout", "/api/setup"}
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 HERE = Path(__file__).resolve().parent
-MAX_BODY = 2 * 1024 * 1024
+MAX_BODY = 16 * 1024 * 1024
 TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -39,7 +50,10 @@ def ui_root():
     return Path(os.environ.get("DASH_UI_DIR") or HERE / "web" / "out").resolve()
 
 
-def build_routes(store, engine):
+def build_routes(store, engine, auth):
+    work = store.work
+    motivation = store.motivation
+    profile = Profile(store)
     def body_str(body, key, required=True):
         value = body.get(key)
         if value is None and not required:
@@ -63,6 +77,33 @@ def build_routes(store, engine):
             out.append(row)
         return {"attempts": out}
 
+    def decode_file(data):
+        try:
+            return base64.b64decode(data or "", validate=True)
+        except (ValueError, TypeError):
+            raise AppError("data must be base64")
+
+    def change_password(b):
+        try:
+            auth.login(body_str(b, "current"))
+        except AppError:
+            raise AppError("current password is wrong", 403, "forbidden")
+        return auth.set_password(body_str(b, "password"))
+
+    def repair_streak():
+        now = now_local()
+        active = stats.active_days(store.sessions(), store.attempts()) | work.done_days()
+        return motivation.repair(active, now.date(), store.settings()["week_days"])
+
+    def set_plan(b):
+        item = b.get("item")
+        if item:
+            work.item(item)
+        plan = motivation.set_plan(item, b.get("time") or "", b.get("date"))
+        if plan:
+            plan["item"] = work._slim(work.item(plan["item"]))
+        return plan
+
     def topic_param(q):
         topic = (q.get("topic") or [""])[0]
         if not topic:
@@ -75,16 +116,48 @@ def build_routes(store, engine):
         ("GET", r"/api/track/([a-z-]+)", lambda m, q, b: stats.track_detail(store, engine, m.group(1))),
         ("GET", r"/api/analytics", lambda m, q, b: stats.analytics(store, engine)),
         ("GET", r"/api/health", lambda m, q, b: stats.health(store)),
-        ("GET", r"/api/practice", lambda m, q, b: store.practice_log()),
+        ("GET", r"/api/work", lambda m, q, b: {"tracks": work.summary()}),
+        ("GET", r"/api/work/next", lambda m, q, b: work.up_next()),
+        ("GET", r"/api/work/item", lambda m, q, b: work.item((q.get("id") or [""])[0])),
+        ("GET", r"/api/work/([a-z-]+)", lambda m, q, b: {"track": m.group(1), **work.meta(m.group(1)),
+                                                        "items": work.track_items(m.group(1))}),
+        ("POST", r"/api/work/start", lambda m, q, b: work.start(body_str(b, "id"))),
+        ("POST", r"/api/work/done",
+         lambda m, q, b: {"item": work.done(body_str(b, "id"), b.get("assisted"), b.get("passed", True) is not False,
+                                            b.get("note"), b.get("minutes"))}),
+        ("POST", r"/api/work/status", lambda m, q, b: {"item": work.set_status(body_str(b, "id"), body_str(b, "status"))}),
+        ("GET", r"/api/profile", lambda m, q, b: profile.get()),
+        ("PUT", r"/api/profile", lambda m, q, b: profile.update(b)),
+        ("POST", r"/api/profile/links", lambda m, q, b: profile.add_link(b)),
+        ("DELETE", r"/api/profile/links/([0-9a-f]+)", lambda m, q, b: profile.delete_link(m.group(1))),
+        ("POST", r"/api/profile/companies", lambda m, q, b: profile.save_company(b)),
+        ("PUT", r"/api/profile/companies/([0-9a-f]+)", lambda m, q, b: profile.save_company(b, m.group(1))),
+        ("DELETE", r"/api/profile/companies/([0-9a-f]+)", lambda m, q, b: profile.delete_company(m.group(1))),
+        ("POST", r"/api/profile/resumes",
+         lambda m, q, b: profile.add_resume(body_str(b, "filename"), decode_file(b.get("data")), b.get("label") or "")),
+        ("DELETE", r"/api/profile/resumes/([0-9a-f]+)", lambda m, q, b: profile.delete_resume(m.group(1))),
+        ("PUT", r"/api/account", lambda m, q, b: {"user": auth.rename(body_str(b, "name"))}),
+        ("POST", r"/api/account/password",
+         lambda m, q, b: {"user": change_password(b)}),
+        ("POST", r"/api/work/flags", lambda m, q, b: {"item": work.set_flags(body_str(b, "id"), b.get("leetcode"), b.get("note"))}),
         ("GET", r"/api/settings", lambda m, q, b: store.settings()),
         ("PUT", r"/api/settings", lambda m, q, b: store.save_settings(b)),
         ("GET", r"/api/timer", lambda m, q, b: store.timer()),
         ("POST", r"/api/timer/start",
-         lambda m, q, b: store.timer_start(b.get("track"), b.get("topic"), b.get("note", ""))),
+         lambda m, q, b: store.timer_start(b.get("track"), b.get("topic"), b.get("note", ""), b.get("item"),
+                                           b.get("minutes"))),
         ("POST", r"/api/timer/pause", lambda m, q, b: store.timer_pause()),
         ("POST", r"/api/timer/resume", lambda m, q, b: store.timer_resume()),
+        ("POST", r"/api/timer/break", lambda m, q, b: store.timer_break()),
         ("POST", r"/api/timer/stop",
-         lambda m, q, b: store.timer_stop(b.get("note"), bool(b.get("discard")))),
+         lambda m, q, b: store.timer_stop(b.get("note"), bool(b.get("discard")), b.get("reflection") or "")),
+        ("POST", r"/api/streak/repair", lambda m, q, b: {"streak": repair_streak()}),
+        ("POST", r"/api/plan", lambda m, q, b: {"plan": set_plan(b)}),
+        ("POST", r"/api/plan/week",
+         lambda m, q, b: {"week_plan": motivation.set_week_plan(b.get("minutes", 0), b.get("note") or "")}),
+        ("POST", r"/api/profile/avatar",
+         lambda m, q, b: profile.set_avatar(body_str(b, "filename"), decode_file(b.get("data")))),
+        ("DELETE", r"/api/profile/avatar", lambda m, q, b: profile.delete_avatar()),
         ("GET", r"/api/sessions", sessions_list),
         ("POST", r"/api/sessions", lambda m, q, b: store.add_session(b)),
         ("PUT", r"/api/sessions/([0-9a-f]+)", lambda m, q, b: store.update_session(m.group(1), b)),
@@ -104,8 +177,9 @@ def build_routes(store, engine):
     ]
 
 
-def make_handler(store, engine):
-    routes = [(method, re.compile(pattern + r"/?"), fn) for method, pattern, fn in build_routes(store, engine)]
+def make_handler(store, engine, auth=None):
+    auth = auth or Auth(store.db)
+    routes = [(method, re.compile(pattern + r"/?"), fn) for method, pattern, fn in build_routes(store, engine, auth)]
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "LearningDashboard/1.0"
@@ -116,10 +190,12 @@ def make_handler(store, engine):
             if os.environ.get("DASH_VERBOSE") == "1":
                 super().log_message(format, *args)
 
-        def _send(self, status, payload, content_type="application/json; charset=utf-8"):
+        def _send(self, status, payload, content_type="application/json; charset=utf-8", cookie=None):
             data = payload if isinstance(payload, bytes) else json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
             self.send_header("Content-Type", content_type)
+            if cookie is not None:
+                self.send_header("Set-Cookie", cookie)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -167,7 +243,71 @@ def make_handler(store, engine):
                 raise AppError("request body must be a JSON object")
             return body
 
+        def _token(self):
+            jar = SimpleCookie()
+            try:
+                jar.load(self.headers.get("Cookie", ""))
+            except Exception:
+                return None
+            morsel = jar.get(COOKIE)
+            return morsel.value if morsel else None
+
+        def _cookie(self, token, clear=False):
+            age = 0 if clear else SESSION_DAYS * 86400
+            return f"{COOKIE}={token or ''}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict"
+
+        def _auth_api(self, path, body):
+            user = auth.user()
+            if path == "/api/auth" and self.command == "GET":
+                me = auth.check(self._token())
+                return self._send(200, {"setup": user is None, "user": me})
+            if path == "/api/setup" and self.command == "POST":
+                if user is not None:
+                    raise AppError("a password is already set", 409, "conflict")
+                auth.set_password(body.get("password"), body.get("name"))
+                token = auth.login(body.get("password"), self.headers.get("User-Agent", ""))
+                return self._send(200, {"user": auth.check(token)}, cookie=self._cookie(token))
+            if path == "/api/login" and self.command == "POST":
+                if user is None:
+                    raise AppError("no password set yet", 409, "setup_required")
+                token = auth.login(body.get("password"), self.headers.get("User-Agent", ""))
+                return self._send(200, {"user": auth.check(token)}, cookie=self._cookie(token))
+            if path == "/api/logout" and self.command == "POST":
+                auth.logout(self._token())
+                return self._send(200, {"ok": True}, cookie=self._cookie("", clear=True))
+            self._error(405, "method_not_allowed", "method not allowed")
+
+        def _resume(self, rid):
+            try:
+                name, ctype, data = Profile(store).avatar() if rid is None else Profile(store).resume(rid)
+            except AppError as exc:
+                return self._error(exc.status, exc.code, exc.message)
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Disposition", f'inline; filename="{name}"')
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'self'")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(data)
+
         def _api(self, path, query):
+            clean = path.rstrip("/") or path
+            if clean in PUBLIC:
+                try:
+                    body = self._body() if self.command == "POST" else {}
+                    return self._auth_api(clean, body)
+                except AppError as exc:
+                    return self._error(exc.status, exc.code, exc.message, **exc.extra)
+            if auth.check(self._token()) is None:
+                return self._error(401, "unauthorized", "sign in first", setup=auth.user() is None)
+            m = re.fullmatch(r"/api/profile/resumes/([0-9a-f]+)/?", path)
+            if m and self.command in ("GET", "HEAD"):
+                return self._resume(m.group(1))
+            if path.rstrip("/") == "/api/profile/avatar" and self.command in ("GET", "HEAD"):
+                return self._resume(None)
             known_path = False
             for method, pattern, fn in routes:
                 match = pattern.fullmatch(path)
@@ -248,27 +388,67 @@ def start_sweeper(engine, stop, interval=20):
 
 def create_server(port=DEFAULT_PORT, store=None, engine=None):
     store = store or Store()
+    store.work = Work(store)
+    store.motivation = Motivation(store)
+    store.work.motivation = store.motivation
     engine = engine or Engine(store)
-    handler = make_handler(store, engine)
+    handler = make_handler(store, engine, Auth(store.db))
     server = ThreadingHTTPServer((HOST, port), handler)
     server.daemon_threads = True
     handler.port = server.server_port
     return server, store, engine
 
 
+def set_password(argv):
+    store = Store()
+    name = argv[argv.index("--name") + 1] if "--name" in argv else None
+    first = getpass.getpass("New password: ")
+    if first != getpass.getpass("Again: "):
+        print("The two entries differ. Nothing changed.")
+        return 1
+    try:
+        user = Auth(store.db).set_password(first, name)
+    except AppError as exc:
+        print(exc.message)
+        return 1
+    finally:
+        store.close()
+    print(f"Password set for {user['name']}. Every signed-in browser must sign in again.")
+    return 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["set-password"]:
+        return set_password(argv[1:])
     port = int(os.environ.get("DASH_PORT") or DEFAULT_PORT)
     if "--port" in argv:
         port = int(argv[argv.index("--port") + 1])
+    dev = "--dev" in argv
+    ui = None
+    if dev:
+        ui_port = int(argv[argv.index("--ui-port") + 1]) if "--ui-port" in argv else 3000
+        os.environ["DASH_DEV_ORIGIN"] = f"http://localhost:{ui_port}"
+        env = {**os.environ, "DASH_API": f"http://{HOST}:{port}"}
+        npm = shutil.which("npm")
+        if not npm or not (HERE / "web" / "node_modules").is_dir():
+            print("The UI needs npm and an install first: cd dashboard/web && npm install")
+            return 1
+        ui = subprocess.Popen([npm, "run", "dev", "--", "-p", str(ui_port)], cwd=str(HERE / "web"), env=env)
     server, store, engine = create_server(port)
     stop = threading.Event()
     engine.sweep()
     start_sweeper(engine, stop)
     banks, warnings = store.banks()
-    print(f"Learning dashboard: http://{HOST}:{port}")
-    print(f"{len(banks)} topics loaded, {len(warnings)} bank warnings"
+    items, work_warnings = store.work.items()
+    if dev:
+        print(f"UI (live reload): http://localhost:{ui_port}    API: http://{HOST}:{port}")
+    else:
+        print(f"darkIMpulses: http://{HOST}:{port}")
+    print(f"{len(banks)} quiz topics, {len(items)} work items, {len(warnings) + len(work_warnings)} warnings"
           + (" (demo banks on)" if store.demo else ""))
+    if Auth(store.db).user() is None:
+        print("No password yet: the first visit asks you to set one.")
     print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()
@@ -277,7 +457,14 @@ def main(argv=None):
     finally:
         stop.set()
         server.server_close()
+        store.close()
+        if ui and ui.poll() is None:
+            ui.terminate()
+            try:
+                ui.wait(10)
+            except subprocess.TimeoutExpired:
+                ui.kill()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main() or 0)

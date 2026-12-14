@@ -5,6 +5,7 @@ import uuid
 from datetime import timedelta
 from pathlib import Path
 
+from motivation import quiz_points
 from store import AppError, iso, new_id, now_local, parse_dt
 
 GRADED = ("passed", "failed")
@@ -337,6 +338,8 @@ class Engine:
                 detail["questions"].append(self._review_item(q, act))
         self.store.append_attempt(record)
         self.store.save_review(act["id"], detail)
+        if passed and getattr(self.store, "motivation", None):
+            self.store.motivation.award(act["track"], act["topic"], "quiz", quiz_points(score), act["title"], now.date())
         active.pop(act["id"], None)
         self.store.save_active_attempts(active)
         return record

@@ -33,7 +33,6 @@ flowchart LR
 ```text
 dsa/
   PLAN.md
-  review.csv              the spaced-repetition queue
   due.py                  you write this in phase 0
   build/                  your own data structures + tests
     dynamic_array.py
@@ -53,7 +52,7 @@ dsa/
 |---|---|---|
 | 0–20 | Review | Take the first due problem from `due.py`. Blank file, timer on, no notes |
 | 20–55 | New | 10 min on paper, then code and test. Stuck at 25 min: one hint only. Read the solution: mark it `assisted` |
-| 55–60 | Log | Update `review.csv`. Add one line to `notes/patterns.md` |
+| 55–60 | Log | Press Done in the dashboard. Add one line to `notes/patterns.md` |
 
 On days with no review due, spend all 55 minutes on new work.
 
@@ -68,12 +67,8 @@ solve ──► +1d ──► +3d ──► +7d ──► +14d ──► +30d �
 A review **passes** only if you write a working solution from a blank file, with no help, within
 the time limit (easy 15 min, medium 25, hard 40). Anything else counts as a fail.
 
-`review.csv` columns:
-
-```text
-id,name,pattern,difficulty,first_solved,last_review,next_review,step,assisted
-1,two-sum,arrays-hashing,easy,2026-12-11,2026-12-11,2026-12-12,1,no
-```
+The dashboard keeps, per problem: status, first done, last review, next review, step, assisted,
+LeetCode tick. It exports them to `work/dsa/progress.json`.
 
 ## Phase 0 · Toolkit (1 week)
 
@@ -82,9 +77,10 @@ id,name,pattern,difficulty,first_solved,last_review,next_review,step,assisted
   `Counter`, `heapq`, `bisect`, `sorted(key=...)`, `functools.cache`, `sys.setrecursionlimit`.
 - The time cost of each: `list.pop(0)` is O(n), `deque.popleft()` is O(1), `x in list` is O(n),
   `x in set` is O(1).
-- Set up the folder, `review.csv` and `pytest`.
-- **Project:** write `due.py`. It reads `review.csv`, prints the problems due today, and moves a
-  problem along the schedule when you pass or fail it. This is your first program written with no help.
+- Set up the folder and `pytest`.
+- **Project:** write `due.py` from `notes/due-py-spec.md`. It keeps a small CSV queue, prints the
+  problems due today, and moves a problem along the schedule when you pass or fail it. The dashboard
+  does the same job for real; this one is practice, your first program written with no help.
 
 Done when: you can say the cost of every common operation on list, dict, set, deque and heapq without looking.
 

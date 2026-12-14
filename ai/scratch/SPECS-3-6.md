@@ -51,7 +51,7 @@ Paths are relative to `ai/`. Each item is one module and one test file:
      are imported only inside test files.
 9. **Done means done-when.** An item is finished when every line of its done-when holds. Then:
    - write 2–5 cards in `../cards.md` under its phase;
-   - add a row to `../rebuild.csv`:
+   - press Done on the item in the dashboard:
      `id,name,phase,first_built,last_rebuild,next_rebuild,step,minutes`, for example
      `P3.4,rope,3,2027-02-01,,2027-02-04,3,95`. `step` is the interval in days just scheduled
      (3, 7, 14, 30, 60); `minutes` is how long the build or the latest rebuild took.
@@ -1600,7 +1600,7 @@ least 100 items.
 
 Blank file, no internet, no notes, CPU only. Start the timer, write the implementation, stop the
 timer, then run the item's existing test file. A drill passes when every test passes and the time
-is within the limit. Record the time in the item's `minutes` column in `../rebuild.csv`. Begin in
+is within the limit. Record the time in the Done note in the dashboard. Begin in
 phase 3 with the drills whose items you have finished.
 
 | # | Drill | Limit | Reuses |

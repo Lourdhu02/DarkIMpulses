@@ -18,7 +18,7 @@ The schedule, the rules and the daily hour are in [PLAN.md](PLAN.md). This file 
 | [notes/mistakes.md](notes/mistakes.md) | Every bug you made more than once | After every session that had one |
 | [problems/INDEX.md](problems/INDEX.md) | The 150 problems grouped into 17 pattern folders | Phase 2 |
 | `problems/NN-pattern/` | One solution file per problem | Phase 2 |
-| [review.csv](review.csv) | The spaced-repetition queue, read and updated by `due.py` | Every session |
+| Dashboard, Work, DSA | The problem list and the review queue | Every session |
 | `../quiz/banks/dsa/` | One quiz per toolkit topic, structure group and pattern | When a topic is finished |
 
 ## How the pieces fit
@@ -28,7 +28,7 @@ flowchart LR
   T[Toolkit + due.py] --> B[Build the structures]
   B --> N[patterns.md entry]
   N --> P[Solve the pattern's problems]
-  P --> R[review.csv]
+  P --> R[Done in the dashboard]
   R -->|due| P
   P --> Q[Pattern quiz]
   Q -->|pass| D[Pattern done]
@@ -39,7 +39,7 @@ flowchart LR
 2. Phase 1: build each structure from `build/SPECS.md`, tests first. Using Python's version of a
    structure is allowed only after you have built your own.
 3. Phase 2: before a pattern, fill its entry in `notes/patterns.md` from memory. Solve its
-   problems in `problems/`, log each one in `review.csv`, and add repeated bugs to
+   problems in `problems/`, press Done on each in the dashboard, and add repeated bugs to
    `notes/mistakes.md`.
 4. Every session starts with whatever `due.py` says is due. A review passes only from a blank file,
    unassisted, inside the time limit.

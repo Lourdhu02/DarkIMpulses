@@ -10,6 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import stats
 from quizengine import Engine, client_question, grade_code, grade_mcq, grade_short
+from motivation import Motivation
+from work import Work
 from store import AppError, Store
 
 SECRET_KEYS = {"answer", "accept", "solution", "tests", "model_answer", "rubric", "explain", "setup", "tol", "match"}
@@ -52,8 +54,16 @@ class Base(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
         self.banks_dir = self.root / "quiz" / "banks"
-        self.store = Store(root=self.root, data_dir=self.root / "data", banks_dir=self.banks_dir, demo=False)
+        self.store = self.open_store(demo=False)
         self.engine = Engine(self.store, rng=random.Random(7))
+
+    def open_store(self, data="data", demo=False):
+        store = Store(root=self.root, data_dir=self.root / data, banks_dir=self.banks_dir, demo=demo)
+        store.work = Work(store)
+        store.motivation = Motivation(store)
+        store.work.motivation = store.motivation
+        self.addCleanup(store.close)
+        return store
 
     def write_bank(self, name="python/01-basics.json", **kw):
         path = self.banks_dir / name
@@ -100,7 +110,7 @@ class DrawAndPayload(Base):
         by_id = {q["id"]: q for q in bank["questions"]}
         shuffled = 0
         for seed in range(6):
-            store = Store(root=self.root, data_dir=self.root / f"data{seed}", banks_dir=self.banks_dir, demo=False)
+            store = self.open_store(f"data{seed}")
             engine = Engine(store, rng=random.Random(seed))
             payload = engine.start(topic, now=NOW)
             answers = {}
@@ -186,7 +196,10 @@ class Grading(unittest.TestCase):
 
     def test_code_runs_through_runner(self):
         q = make_bank()["questions"][9]
-        runner = Engine(Store(root=tempfile.gettempdir(), data_dir=tempfile.gettempdir(), demo=False)).runner
+        with tempfile.TemporaryDirectory() as tmp:
+            store = Store(root=tmp, data_dir=tmp, demo=False)
+            runner = Engine(store).runner
+            store.close()
         score, results = grade_code(q, q["solution"], runner)
         self.assertEqual(score, 1.0)
         self.assertTrue(all(r["passed"] for r in results))
@@ -365,7 +378,7 @@ class Banks(Base):
     def test_demo_folder_needs_flag(self):
         self.write_bank("_sample/00-demo.json")
         self.assertEqual(self.store.banks()[0], {})
-        demo = Store(root=self.root, data_dir=self.root / "data", banks_dir=self.banks_dir, demo=True)
+        demo = self.open_store(demo=True)
         self.assertEqual(list(demo.banks()[0]), ["_sample/00-demo.json"])
 
 
@@ -388,54 +401,10 @@ class Tracking(Base):
         self.assertEqual(stats.streak(self.store.sessions(), attempt, date(2026, 3, 3)), 5)
         self.assertEqual(stats.longest_streak(self.store.sessions(), attempt), 5)
 
-    def test_due_reviews_from_csv(self):
-        (self.root / "dsa").mkdir()
-        (self.root / "system-design").mkdir()
-        (self.root / "ai").mkdir()
-        (self.root / "dsa" / "review.csv").write_text(
-            "id,name,pattern,difficulty,first_solved,last_review,next_review,step,assisted\n"
-            "p1,Two sum,hashing,easy,2026-02-01,2026-02-20,2026-03-01,2,no\n"
-            "p2,LRU cache,design,medium,2026-02-01,2026-02-25,2026-03-09,2,no\n"
-            "p3,Bad row,x,easy,2026-02-01,,not-a-date,1,no\n", encoding="utf-8")
-        (self.root / "system-design" / "review.csv").write_text(
-            "id,case,phase,first_done,last_review,next_review,step,score\n", encoding="utf-8")
-        (self.root / "ai" / "rebuild.csv").write_text(
-            "id,name,phase,first_built,last_rebuild,next_rebuild,step,minutes\n"
-            "a1,Attention from scratch,2,2026-02-10,2026-02-20,2026-03-02,1,50\n", encoding="utf-8")
-        due = self.store.due_reviews(date(2026, 3, 2))
-        self.assertEqual([(d["id"], d["overdue_days"]) for d in due], [("p1", 1), ("a1", 0)])
-        self.assertEqual(due[1]["kind"], "AI rebuild")
-        self.assertEqual(len(self.store.due_reviews(date(2026, 3, 9))), 3)
-        self.assertEqual(self.store.due_reviews(date(2026, 2, 1)), [])
-
-    def test_missing_review_files_are_fine(self):
-        self.assertEqual(self.store.due_reviews(date(2026, 3, 2)), [])
-        self.assertEqual(self.store.practice_log(date(2026, 3, 2))["items"], [])
-
-    def test_practice_log_lists_every_solved_row(self):
-        (self.root / "dsa").mkdir()
-        (self.root / "bash").mkdir()
-        (self.root / "dsa" / "review.csv").write_text(
-            "id,name,pattern,difficulty,first_solved,last_review,next_review,step,assisted\n"
-            "1,two-sum,arrays-hashing,easy,2026-02-01,2026-02-20,2026-03-01,2,yes\n"
-            "217,contains-duplicate,arrays-hashing,easy,2026-02-03,2026-02-03,2026-03-09,1,no\n"
-            "9,not started,x,easy,,,,,\n", encoding="utf-8")
-        (self.root / "bash" / "review.csv").write_text(
-            "id,file,first_done,last_review,next_review,step,score\n"
-            "b1,backup.sh,2026-02-02,2026-02-02,2026-02-09,1,80\n", encoding="utf-8")
-        items = self.store.practice_log(date(2026, 3, 2))["items"]
-        self.assertEqual([i["id"] for i in items], ["217", "b1", "1"])
-        two = items[2]
-        self.assertEqual((two["track"], two["group"], two["difficulty"], two["step"], two["assisted"], two["due"]),
-                         ("dsa", "arrays-hashing", "easy", 2, True, True))
-        self.assertFalse(items[0]["due"])
-        self.assertIsNone(items[1]["assisted"])
-        self.assertEqual(items[1]["name"], "backup.sh")
-
     def test_timer_survives_and_records_session(self):
         t0 = NOW
         self.store.timer_start("dsa", "dsa/01-x.json", "arrays", now=t0)
-        other = Store(root=self.root, data_dir=self.root / "data", banks_dir=self.banks_dir, demo=False)
+        other = self.open_store()
         self.assertEqual(other.timer(t0 + timedelta(minutes=10))["elapsed"], 600)
         other.timer_pause(now=t0 + timedelta(minutes=10))
         self.assertEqual(other.timer(t0 + timedelta(minutes=30))["elapsed"], 600)
@@ -445,9 +414,40 @@ class Tracking(Base):
         out = other.timer_stop(now=t0 + timedelta(minutes=35))
         self.assertEqual(out["session"]["seconds"], 900)
         self.assertEqual(out["session"]["source"], "timer")
-        self.assertEqual(set(out["session"]), {"id", "track", "topic", "start", "end", "seconds", "note", "source"})
+        self.assertEqual((out["session"]["kind"], out["session"]["plan_s"], out["session"]["paused_s"],
+                          out["session"]["outcome"]), ("focus", 1500, 1200, "abandoned"))
+        self.assertIsNone(out["next"])
         self.assertFalse(self.store.timer()["active"])
         self.assertEqual(len(self.store.sessions()), 1)
+
+    def test_focus_blocks_and_breaks(self):
+        t0 = NOW
+        st = self.store
+        view = st.timer_start("python", item="python-01", minutes=10, now=t0)
+        self.assertEqual((view["phase"], view["plan"], view["remaining"], view["item"]), ("focus", 600, 600, "python-01"))
+        view = st.timer(t0 + timedelta(minutes=12))
+        self.assertTrue(view["overtime"])
+        self.assertEqual(view["remaining"], -120)
+        out = st.timer_stop(reflection="slow start", now=t0 + timedelta(minutes=12))
+        self.assertEqual((out["session"]["outcome"], out["session"]["reflection"], out["session"]["item"]),
+                         ("overtime", "slow start", "python-01"))
+        self.assertEqual(out["next"], {"phase": "break", "long": False, "minutes": 5})
+        self.assertEqual(st.blocks_today(t0), 1)
+        brk = st.timer_break(now=t0 + timedelta(minutes=12))
+        self.assertEqual((brk["phase"], brk["plan"], brk["track"]), ("break", 300, "break"))
+        with self.assertRaises(AppError):
+            st.timer_pause(now=t0 + timedelta(minutes=13))
+        st.timer_start("python", now=t0 + timedelta(minutes=14))
+        self.assertEqual(st.timer(t0 + timedelta(minutes=14))["phase"], "focus")
+        st.timer_pause(now=t0 + timedelta(minutes=15))
+        view = st.timer(t0 + timedelta(minutes=21))
+        self.assertTrue(view["pause_over"])
+        self.assertEqual(view["paused_for"], 360)
+        out = st.timer_stop(now=t0 + timedelta(minutes=21))
+        self.assertEqual(out["session"]["outcome"], "abandoned")
+        self.assertEqual(len(st.sessions()), 2)
+        with self.assertRaises(AppError):
+            st.timer_stop(now=t0)
 
     def test_session_edit_delete(self):
         row = self.add("2026-03-01", 45)

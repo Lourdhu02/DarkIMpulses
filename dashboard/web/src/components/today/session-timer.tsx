@@ -1,11 +1,15 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogClose,
@@ -15,154 +19,457 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Section } from "@/components/swiss";
+import { KeyValue, Notice, Section, Tag } from "@/components/swiss";
+import { FocusRing } from "./focus-ring";
+import { useChime } from "@/hooks/use-chime";
 import { useLiveTimer } from "@/hooks/use-live-timer";
-import { useTimerAction, useTopics } from "@/lib/queries";
-import { TRACKS, fmtClock, fmtDateTime, fmtDuration, trackName } from "@/lib/format";
-import type { Session, TrackId } from "@/lib/types";
+import { useMotivationAction, useSettings, useTimerAction, useTopics, useUpNext, useWorkItem } from "@/lib/queries";
+import { TRACKS, fmtCountdown, fmtDateTime, fmtDuration, itemHref, pad, trackName } from "@/lib/format";
+import type { Session, TimerStop, TrackId, WorkSlim } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export interface Draft {
   track: TrackId | "";
   topic: string;
   note: string;
+  item?: string;
+  minutes?: string;
 }
 
-const NO_TOPIC = "__none__";
+type Outcome = "completed" | "overtime" | "abandoned";
+type Suggested = NonNullable<TimerStop["next"]>;
+
+const NONE = "__none__";
 const trigger = "h-9 w-full rounded-none border-foreground px-3 shadow-none";
 const content = "rounded-none border border-foreground shadow-none ring-0";
 const primary = "h-9 rounded-none px-4";
 const secondary = "h-9 rounded-none border-foreground px-4";
+const ghost = "h-9 rounded-none px-4 underline-offset-4 hover:bg-transparent hover:underline";
+const field = "h-9 rounded-none border-foreground shadow-none";
+const radio = "rounded-none border-foreground shadow-none data-checked:bg-foreground";
+const dialogContent = "rounded-none border border-foreground p-6 shadow-none ring-0 sm:max-w-lg";
+const dialogFooter = "mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-2";
+
+const OUTCOME_LABEL: Record<Outcome, string> = { completed: "Completed", overtime: "Overtime", abandoned: "Abandoned" };
+
+const mmss = (s: number) => {
+  const n = Math.max(0, Math.floor(s));
+  return `${Math.floor(n / 60)}:${pad(n % 60)}`;
+};
+
+const blocksGlyphs = (done: number, every: number) => {
+  const total = Math.max(1, every || 1);
+  const filled = total > 0 ? done % total : done;
+  const show = done > 0 && filled === 0 ? total : filled;
+  return "■".repeat(show) + "□".repeat(Math.max(0, total - show));
+};
+
+const fail = (err: unknown) => toast.error(err instanceof Error ? err.message : "Request failed");
+
+function notify(title: string, body: string) {
+  if (typeof window === "undefined" || !("Notification" in window)) return;
+  if (Notification.permission !== "granted") return;
+  try {
+    new Notification(title, { body });
+  } catch {
+    return;
+  }
+}
+
+function isTyping(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  return !!target.closest(
+    "input, textarea, select, button, a, [role=button], [role=radio], [role=combobox], [role=dialog], [contenteditable=true]",
+  );
+}
+
+function ItemPicker({
+  id,
+  items,
+  value,
+  onChange,
+  floorId,
+}: {
+  id: string;
+  items: WorkSlim[];
+  value: string;
+  onChange: (v: string) => void;
+  floorId: string | null;
+}) {
+  return (
+    <RadioGroup value={value || NONE} onValueChange={(v) => onChange(v === NONE ? "" : v)} className="gap-0">
+      <div className="flex items-center gap-3 border-b border-border py-2">
+        <RadioGroupItem value={NONE} id={`${id}-none`} className={radio} />
+        <Label htmlFor={`${id}-none`} className="text-sm font-normal">
+          No item
+        </Label>
+      </div>
+      {items.map((it) => (
+        <div key={it.id} className="flex items-center gap-3 border-b border-border py-2">
+          <RadioGroupItem value={it.id} id={`${id}-${it.id}`} className={radio} />
+          <Label htmlFor={`${id}-${it.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-normal">
+            <span className="label-caps text-foreground">{trackName(it.track)}</span>
+            <span className="truncate font-medium">{it.title}</span>
+            {it.minutes ? <span className="text-xs text-muted-foreground">{it.minutes} min</span> : null}
+            {it.id === floorId && <Tag>Floor</Tag>}
+          </Label>
+        </div>
+      ))}
+    </RadioGroup>
+  );
+}
 
 export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
-  const { timer, elapsed, isLoading } = useLiveTimer();
+  const { timer, elapsed, remaining, overtime, pausedFor, pauseOver, isLoading } = useLiveTimer();
+  const settings = useSettings();
   const topics = useTopics();
+  const upNext = useUpNext();
   const action = useTimerAction();
-  const [confirm, setConfirm] = useState(false);
+  const motivation = useMotivationAction();
+  const pathname = usePathname();
+  const { chime, prime } = useChime();
+
+  const [stopOpen, setStopOpen] = useState(false);
+  const [reflection, setReflection] = useState("");
+  const [planItem, setPlanItem] = useState("");
+  const [planTime, setPlanTime] = useState("");
+  const [suggested, setSuggested] = useState<Suggested | null>(null);
+
+  const active = !!timer?.active;
+  const phase = timer?.phase ?? "focus";
+  const isBreak = active && phase === "break";
+  const running = !!timer?.running;
+  const plan = timer?.plan ?? 0;
+  const item = useWorkItem(timer?.item ?? "");
+
+  const focusMin = settings.data?.focus_min ?? 25;
+  const minutesValue = draft.minutes ?? String(focusMin);
+  const minutesNum = Number(minutesValue);
+  const minutesOk = Number.isInteger(minutesNum) && minutesNum >= 5 && minutesNum <= 240;
+
+  const items = useMemo(() => {
+    const list = [...(upNext.data?.items ?? [])];
+    const floor = upNext.data?.floor;
+    if (floor && !list.some((i) => i.id === floor.id)) list.push(floor);
+    return list;
+  }, [upNext.data]);
+  const floorId = upNext.data?.floor?.id ?? null;
 
   const titles = useMemo(() => {
     const out: Record<string, string> = {};
     for (const list of Object.values(topics.data?.tracks ?? {})) for (const t of list) out[t.topic] = t.title;
     return out;
   }, [topics.data]);
+  const topicOptions = draft.track ? (topics.data?.tracks[draft.track] ?? []) : [];
 
-  const fail = (err: unknown) => toast.error(err instanceof Error ? err.message : "Request failed");
+  const isLong =
+    timer?.long ??
+    (isBreak && !!settings.data && settings.data.long_break_min !== settings.data.break_min && plan === settings.data.long_break_min * 60);
+  const breakOver = isBreak && remaining <= 0;
 
-  const start = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!draft.track) return;
+  const outcome: Outcome = pauseOver
+    ? "abandoned"
+    : plan > 0 && elapsed >= plan
+      ? elapsed > plan + 60
+        ? "overtime"
+        : "completed"
+      : "abandoned";
+
+  const status = !active
+    ? "Not running"
+    : isBreak
+      ? breakOver
+        ? "Break over"
+        : isLong
+          ? "Long break"
+          : "Break"
+      : !running
+        ? "Paused"
+        : overtime
+          ? "Overtime"
+          : "Focus";
+
+  const clock = !active ? fmtCountdown(focusMin * 60) : remaining < 0 ? `+${fmtCountdown(-remaining)}` : fmtCountdown(remaining);
+  const ringLabel = !active
+    ? "No block running"
+    : remaining < 0
+      ? `${status}, ${clock}`
+      : `${status}, ${clock} remaining`;
+
+  const blocksDone = timer?.blocks_today ?? 0;
+  const every = timer?.long_break_every ?? settings.data?.long_break_every ?? 4;
+
+  const resetDraft = () => setDraft({ track: "", topic: "", note: "" });
+
+  const startBlock = () => {
+    if (!draft.track || !minutesOk) return;
+    prime();
+    if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();
+    const track = draft.track;
     action.mutate(
-      { action: "start", body: { track: draft.track, topic: draft.topic || null, note: draft.note } },
+      {
+        action: "start",
+        body: {
+          track,
+          topic: draft.topic || null,
+          note: draft.note,
+          item: draft.item || null,
+          minutes: minutesNum,
+        },
+      },
       {
         onSuccess: () => {
-          toast.success(`Session started: ${trackName(draft.track)}`);
-          setDraft({ track: "", topic: "", note: "" });
+          toast.success(`Block started: ${minutesNum} min of ${trackName(track)}`);
+          setSuggested(null);
+          resetDraft();
         },
         onError: fail,
       },
     );
   };
 
-  const stop = (discard: boolean) =>
+  const toggle = () => {
+    if (!active || isBreak) return;
     action.mutate(
-      { action: "stop", body: discard ? { discard: true } : {} },
+      { action: running ? "pause" : "resume" },
+      { onSuccess: (t) => toast.success("active" in t && t.running ? "Resumed" : "Paused"), onError: fail },
+    );
+  };
+
+  const startBreak = () =>
+    action.mutate(
+      { action: "break" },
       {
-        onSuccess: (data) => {
-          setConfirm(false);
-          const session = "session" in data ? (data.session as Session | null) : null;
-          if (discard) toast.success("Session discarded");
-          else if (session) toast.success(`Saved ${fmtDuration(session.seconds)} of ${trackName(session.track)}`);
-          else toast("Session stopped; nothing to save");
+        onSuccess: (t) => {
+          setSuggested(null);
+          toast.success("long" in t && t.long ? "Long break started" : "Break started");
         },
         onError: fail,
       },
     );
 
-  const toggle = () =>
-    action.mutate(
-      { action: timer?.running ? "pause" : "resume" },
-      { onSuccess: (t) => toast.success("active" in t && t.running ? "Resumed" : "Paused"), onError: fail },
-    );
+  const endBreak = () =>
+    action.mutate({ action: "stop" }, { onSuccess: () => toast.success("Break ended"), onError: fail });
 
-  const active = !!timer?.active;
-  const options = draft.track ? (topics.data?.tracks[draft.track] ?? []) : [];
+  const stop = (discard: boolean) => {
+    const planned = planItem;
+    const time = planTime;
+    action.mutate(
+      { action: "stop", body: discard ? { discard: true } : { reflection: reflection.trim() } },
+      {
+        onSuccess: (data) => {
+          setStopOpen(false);
+          setReflection("");
+          setPlanItem("");
+          setPlanTime("");
+          const session = "session" in data ? (data.session as Session | null) : null;
+          const next = "next" in data ? (data.next as Suggested | null) : null;
+          if (discard) toast.success("Block discarded");
+          else if (session)
+            toast.success(`Saved ${fmtDuration(session.seconds)} of ${trackName(session.track)}, ${session.outcome || "logged"}`);
+          else toast("Block stopped; nothing to save");
+          if (!discard && planned) {
+            motivation.mutate(
+              { action: "plan", body: { item: planned, time: time || undefined } },
+              { onSuccess: () => toast.success("Planned for tomorrow"), onError: fail },
+            );
+          }
+          setSuggested(next && !settings.data?.auto_break ? next : null);
+          if (next && settings.data?.auto_break) startBreak();
+        },
+        onError: fail,
+      },
+    );
+  };
+
+  const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  const onKey = (e: KeyboardEvent) => {
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || stopOpen) return;
+    if (document.querySelector("[role=dialog]")) return;
+    if (isTyping(e.target)) return;
+    if (e.key === " " || e.code === "Space") {
+      if (isBreak || action.isPending) return;
+      e.preventDefault();
+      if (active) toggle();
+      else startBlock();
+    } else if (e.key === "Escape") {
+      if (active && !isBreak) {
+        e.preventDefault();
+        setStopOpen(true);
+      }
+    }
+  };
+
+  useEffect(() => {
+    keyRef.current = onKey;
+  });
+
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const handler = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [pathname]);
+
+  const prevRemaining = useRef<number | null>(null);
+  const prevKey = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const key = active ? `${timer?.started}:${phase}` : undefined;
+    if (key !== prevKey.current) {
+      prevKey.current = key;
+      prevRemaining.current = active ? remaining : null;
+      return;
+    }
+    if (!active) return;
+    const prev = prevRemaining.current;
+    prevRemaining.current = remaining;
+    if (prev === null || prev <= 0 || remaining > 0) return;
+    if (settings.data?.sound ?? true) chime();
+    if (phase === "break") notify("Break over", "Back to the next block.");
+    else notify("Block done", "Keep going or stop.");
+  }, [active, remaining, phase, timer?.started, settings.data?.sound, chime]);
+
+  const itemTitle = timer?.item ? (item.data?.title ?? timer.item) : null;
 
   return (
-    <Section
-      label="Session"
-      title={active ? (timer?.running ? "Recording" : "Paused") : "Not running"}
-      className="col-span-12"
-    >
+    <Section label="Focus" title={status} className="col-span-12">
       <div className="grid grid-cols-12 gap-x-6 gap-y-8">
         <div className="col-span-12 lg:col-span-7">
-          <div
-            role="timer"
-            aria-label="Elapsed time"
-            className={cn(
-              "font-mono text-5xl leading-none tracking-[-0.04em] tabular-nums sm:text-6xl lg:text-7xl",
-              !active && "text-[var(--ash)]",
-              active && !timer?.running && "text-[var(--graphite)]",
-            )}
-          >
-            {fmtClock(active ? elapsed : 0)}
-          </div>
-          {active && timer ? (
-            <div className="mt-6 flex flex-col gap-1">
-              <div className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold tracking-[-0.01em]">
-                <span className={cn("h-2 w-2 self-center bg-foreground", timer.running && "animate-pulse")} aria-hidden />
-                {trackName(timer.track)}
-                {timer.topic && (
-                  <span className="font-normal text-muted-foreground">/ {titles[timer.topic] ?? timer.topic}</span>
+          <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+            <FocusRing
+              value={active && plan > 0 ? elapsed / plan : 0}
+              label={ringLabel}
+              muted={!active || (!running && !isBreak)}
+              className={cn("max-w-[260px] shrink-0 sm:w-[240px]", !active && "text-[var(--ash)]")}
+            >
+              <div className="label-caps">{active ? status : "Idle"}</div>
+              <div
+                role="timer"
+                aria-label={ringLabel}
+                className={cn(
+                  "mt-2 font-mono text-[2.75rem] leading-none tracking-[-0.04em] tabular-nums sm:text-5xl",
+                  !active && "text-[var(--ash)]",
+                  active && !running && !isBreak && "text-[var(--graphite)]",
                 )}
+              >
+                {clock}
               </div>
-              {timer.note && <p className="text-sm text-muted-foreground">{timer.note}</p>}
-              <p className="text-xs text-muted-foreground">
-                {timer.started && `Started ${fmtDateTime(timer.started)}. `}
-                The server keeps time, so reloading is safe.
-              </p>
+              <div className="mt-2 font-mono text-xs text-muted-foreground">
+                {active ? `of ${fmtCountdown(plan)}` : `${focusMin} min block`}
+              </div>
+            </FocusRing>
+
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              {active && timer ? (
+                <>
+                  <div className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold tracking-[-0.01em]">
+                    <span className={cn("h-2 w-2 self-center bg-foreground", running && "animate-pulse")} aria-hidden />
+                    {isBreak ? (
+                      status
+                    ) : timer.item && itemTitle ? (
+                      <Link href={itemHref(timer.item)} className="truncate hover:underline hover:underline-offset-4">
+                        {itemTitle}
+                      </Link>
+                    ) : (
+                      trackName(timer.track)
+                    )}
+                    {!isBreak && itemTitle && (
+                      <span className="font-normal text-muted-foreground">{trackName(timer.track)}</span>
+                    )}
+                    {!isBreak && !itemTitle && timer.topic && (
+                      <span className="font-normal text-muted-foreground">/ {titles[timer.topic] ?? timer.topic}</span>
+                    )}
+                  </div>
+                  {timer.note && <p className="text-sm text-muted-foreground">{timer.note}</p>}
+                  {!isBreak && !running && (
+                    <p className="font-mono text-sm tabular-nums">
+                      paused {mmss(pausedFor)}
+                      {timer.pause_cap ? ` of ${mmss(timer.pause_cap)}` : ""}
+                    </p>
+                  )}
+                  {pauseOver && <Notice>Paused past the cap. Stopping now records the block as abandoned.</Notice>}
+                  {breakOver && <Notice>Break over. End it and start the next block.</Notice>}
+                  <p className="font-mono text-xs text-muted-foreground">
+                    <span aria-hidden>{blocksGlyphs(blocksDone, every)}</span>{" "}
+                    {blocksDone} {blocksDone === 1 ? "block" : "blocks"} today, long break every {every}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {timer.started && `Started ${fmtDateTime(timer.started)}. `}
+                    The server keeps time, so reloading is safe.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="max-w-[48ch] text-sm text-muted-foreground">
+                    {isLoading
+                      ? "Checking the timer."
+                      : "Pick a track and start a block. When the plan runs out the clock keeps counting; stop records the real minutes."}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    <kbd className="font-mono">Space</kbd> starts, pauses and resumes. <kbd className="font-mono">Esc</kbd> stops.
+                  </p>
+                </>
+              )}
             </div>
-          ) : (
-            <p className="mt-6 max-w-[48ch] text-sm text-muted-foreground">
-              {isLoading ? "Checking the timer." : "Pick a track and start. Time is saved as a session when you stop."}
-            </p>
-          )}
+          </div>
         </div>
 
         <div className="col-span-12 lg:col-span-5">
           {active ? (
             <div className="flex flex-col gap-3 border-l-2 border-foreground pl-5">
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant={timer?.running ? "outline" : "default"}
-                  className={timer?.running ? secondary : primary}
-                  disabled={action.isPending}
-                  onClick={toggle}
-                >
-                  {timer?.running ? "Pause" : "Resume"}
+                {isBreak ? (
+                  <Button type="button" className={primary} disabled={action.isPending} onClick={endBreak}>
+                    End break
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      variant={running ? "outline" : "default"}
+                      className={running ? secondary : primary}
+                      disabled={action.isPending}
+                      onClick={toggle}
+                    >
+                      {running ? "Pause" : "Resume"}
+                    </Button>
+                    <Button type="button" className={primary} disabled={action.isPending} onClick={() => setStopOpen(true)}>
+                      Stop
+                    </Button>
+                  </>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {isBreak
+                  ? "Breaks are not logged and never count toward the daily target."
+                  : `Stop records the minutes to ${trackName(timer?.track)} with an outcome and a one-line reflection.`}
+              </p>
+            </div>
+          ) : suggested ? (
+            <div className="flex flex-col gap-3 border-l-2 border-foreground pl-5">
+              <div className="text-lg font-semibold tracking-[-0.01em]">
+                {suggested.long ? "Long break" : "Break"}: {suggested.minutes} min
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {suggested.long ? `Every ${every} blocks earns a longer one.` : "A short pause before the next block."}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" className={primary} disabled={action.isPending} onClick={startBreak}>
+                  Start break
                 </Button>
-                <Button
-                  type="button"
-                  className={primary}
-                  disabled={action.isPending}
-                  onClick={() => stop(false)}
-                >
-                  Stop and save
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-9 rounded-none px-4 underline-offset-4 hover:bg-transparent hover:underline"
-                  disabled={action.isPending}
-                  onClick={() => setConfirm(true)}
-                >
-                  Discard
+                <Button type="button" variant="outline" className={secondary} onClick={() => setSuggested(null)}>
+                  Skip
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground">Stop and save logs the elapsed time to {trackName(timer?.track)}.</p>
             </div>
           ) : (
-            <form onSubmit={start} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                startBlock();
+              }}
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+            >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="timer-track" className="label-caps">
                   Track
@@ -184,31 +491,82 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                 </Select>
               </div>
               <div className="flex flex-col gap-1.5">
+                <Label htmlFor="timer-minutes" className="label-caps">
+                  Block length
+                </Label>
+                <div className="flex items-center gap-3">
+                  <Input
+                    id="timer-minutes"
+                    type="number"
+                    inputMode="numeric"
+                    min={5}
+                    max={240}
+                    step={1}
+                    value={minutesValue}
+                    onChange={(e) => setDraft({ ...draft, minutes: e.target.value })}
+                    aria-invalid={minutesOk ? undefined : true}
+                    aria-describedby="timer-minutes-help"
+                    className={cn(field, "w-28 text-right tabular-nums")}
+                  />
+                  <span id="timer-minutes-help" className="text-sm text-muted-foreground">
+                    {minutesOk ? "min" : "5 to 240 min"}
+                  </span>
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <div className="label-caps">
+                  Item <span className="font-normal normal-case tracking-normal">(optional)</span>
+                </div>
+                {upNext.isLoading ? (
+                  <p className="text-sm text-muted-foreground">Loading up next.</p>
+                ) : items.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Nothing waiting in Up next.</p>
+                ) : (
+                  <ItemPicker
+                    id="timer-item"
+                    items={items}
+                    floorId={floorId}
+                    value={draft.item ?? ""}
+                    onChange={(id) => {
+                      const picked = items.find((i) => i.id === id);
+                      setDraft({
+                        ...draft,
+                        item: id,
+                        track: picked ? picked.track : draft.track,
+                        topic: picked && picked.track !== draft.track ? "" : draft.topic,
+                        minutes:
+                          picked && picked.minutes >= 5 && picked.minutes <= 240 ? String(picked.minutes) : draft.minutes,
+                      });
+                    }}
+                  />
+                )}
+              </div>
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="timer-topic" className="label-caps">
                   Topic <span className="font-normal normal-case tracking-normal">(optional)</span>
                 </Label>
                 <Select
-                  value={draft.topic || NO_TOPIC}
-                  onValueChange={(v) => setDraft({ ...draft, topic: v === NO_TOPIC ? "" : v })}
+                  value={draft.topic || NONE}
+                  onValueChange={(v) => setDraft({ ...draft, topic: v === NONE ? "" : v })}
                   disabled={!draft.track}
                 >
                   <SelectTrigger id="timer-topic" className={trigger}>
                     <SelectValue placeholder="No specific topic" />
                   </SelectTrigger>
                   <SelectContent className={content}>
-                    <SelectItem value={NO_TOPIC} className="rounded-none">
+                    <SelectItem value={NONE} className="rounded-none">
                       No specific topic
                     </SelectItem>
-                    {options.map((t) => (
+                    {topicOptions.map((t) => (
                       <SelectItem key={t.topic} value={t.topic} className="rounded-none">
-                        <span className="font-mono text-xs text-muted-foreground">{String(t.order).padStart(2, "0")}</span>
+                        <span className="font-mono text-xs text-muted-foreground">{pad(t.order)}</span>
                         {t.title}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="timer-note" className="label-caps">
                   Note <span className="font-normal normal-case tracking-normal">(optional)</span>
                 </Label>
@@ -218,7 +576,7 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                   maxLength={200}
                   placeholder="What are you working on?"
                   onChange={(e) => setDraft({ ...draft, note: e.target.value })}
-                  className="h-9 rounded-none border-foreground shadow-none"
+                  className={field}
                 />
               </div>
               <div className="sm:col-span-2">
@@ -226,9 +584,9 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                   id="timer-start"
                   type="submit"
                   className="h-11 w-full rounded-none px-6 text-[0.9375rem] sm:w-auto"
-                  disabled={!draft.track || action.isPending}
+                  disabled={!draft.track || !minutesOk || action.isPending}
                 >
-                  Start session
+                  Start block
                 </Button>
               </div>
             </form>
@@ -236,22 +594,92 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
         </div>
       </div>
 
-      <Dialog open={confirm} onOpenChange={setConfirm}>
-        <DialogContent className="rounded-none border border-foreground p-6 shadow-none ring-0">
+      <Dialog open={stopOpen} onOpenChange={setStopOpen}>
+        <DialogContent className={dialogContent}>
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">Discard this session?</DialogTitle>
+            <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">Stop this block?</DialogTitle>
             <DialogDescription>
-              {fmtClock(elapsed)} of {trackName(timer?.track)} will not be saved. This cannot be undone.
+              {fmtDuration(elapsed)} of {trackName(timer?.track)} so far. Stop and save records it; Discard drops it.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-2">
+          <div className="flex flex-col gap-5">
+            <KeyValue
+              items={[
+                ["Elapsed", `${fmtCountdown(elapsed)} of ${fmtCountdown(plan)}`],
+                ["Paused", mmss((timer?.paused_total ?? 0) - (timer?.paused_for ?? 0) + pausedFor)],
+                ["Outcome", OUTCOME_LABEL[outcome]],
+              ]}
+            />
+            <p className="text-xs text-muted-foreground">
+              {outcome === "completed"
+                ? "Within a minute of the plan."
+                : outcome === "overtime"
+                  ? "Past the plan by more than a minute. The real minutes are saved."
+                  : pauseOver
+                    ? "Paused past the cap, so the block counts as abandoned."
+                    : "Stopped before the plan ran out, so the block counts as abandoned."}
+            </p>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="timer-reflection" className="label-caps">
+                Reflection
+              </Label>
+              <Textarea
+                id="timer-reflection"
+                value={reflection}
+                maxLength={500}
+                placeholder="What was hard, what next time?"
+                onChange={(e) => setReflection(e.target.value)}
+                className="min-h-20 rounded-none border-foreground shadow-none"
+              />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="timer-plan-item" className="label-caps">
+                  Plan tomorrow <span className="font-normal normal-case tracking-normal">(optional)</span>
+                </Label>
+                <Select value={planItem || NONE} onValueChange={(v) => setPlanItem(v === NONE ? "" : v)}>
+                  <SelectTrigger id="timer-plan-item" className={trigger}>
+                    <SelectValue placeholder="No plan" />
+                  </SelectTrigger>
+                  <SelectContent className={content}>
+                    <SelectItem value={NONE} className="rounded-none">
+                      No plan
+                    </SelectItem>
+                    {items.map((it) => (
+                      <SelectItem key={it.id} value={it.id} className="rounded-none">
+                        <span className="font-mono text-xs text-muted-foreground">{trackName(it.track)}</span>
+                        {it.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="timer-plan-time" className="label-caps">
+                  Time
+                </Label>
+                <Input
+                  id="timer-plan-time"
+                  type="time"
+                  value={planTime}
+                  disabled={!planItem}
+                  onChange={(e) => setPlanTime(e.target.value)}
+                  className={cn(field, "w-32 tabular-nums")}
+                />
+              </div>
+            </div>
+          </div>
+          <DialogFooter className={dialogFooter}>
             <DialogClose asChild>
-              <Button type="button" variant="outline" className={secondary}>
-                Keep recording
+              <Button type="button" variant="ghost" className={ghost}>
+                Keep going
               </Button>
             </DialogClose>
-            <Button type="button" className={primary} disabled={action.isPending} onClick={() => stop(true)}>
-              Discard session
+            <Button type="button" variant="outline" className={secondary} disabled={action.isPending} onClick={() => stop(true)}>
+              Discard
+            </Button>
+            <Button type="button" className={primary} disabled={action.isPending} onClick={() => stop(false)}>
+              Stop and save
             </Button>
           </DialogFooter>
         </DialogContent>

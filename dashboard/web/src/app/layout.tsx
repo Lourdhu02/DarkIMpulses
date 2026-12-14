@@ -8,7 +8,7 @@ const inter = Inter({ variable: "--font-sans", subsets: ["latin"], display: "swa
 const mono = JetBrains_Mono({ variable: "--font-mono", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "Practice", template: "%s · Practice" },
+  title: { default: "darkIMpulses", template: "%s · darkIMpulses" },
   description: "Learning tracker: time, tracks, proctored quizzes and analytics.",
 };
 

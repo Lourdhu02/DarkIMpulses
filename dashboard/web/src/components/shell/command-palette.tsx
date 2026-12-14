@@ -14,7 +14,7 @@ import {
   CommandSeparator,
   CommandShortcut,
 } from "@/components/ui/command";
-import { TRACKS, pad, quizHref, trackHref, trackName } from "@/lib/format";
+import { TRACKS, pad, quizHref, trackHref, trackName, workHref } from "@/lib/format";
 import { useTimerAction, useTopics } from "@/lib/queries";
 import { useLiveTimer } from "@/hooks/use-live-timer";
 import { NAV } from "./nav";
@@ -57,7 +57,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       open={open}
       onOpenChange={onOpenChange}
       title="Command palette"
-      description="Jump to a page, start a session or open a quiz"
+      description="Jump to a page, start a block or open a quiz"
       className="rounded-none! border border-foreground sm:max-w-[640px]"
     >
       <Command className="rounded-none">
@@ -73,34 +73,51 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           ))}
         </CommandGroup>
         <CommandSeparator />
-        <CommandGroup heading="Session">
+        <CommandGroup heading="Focus">
           {timer?.active ? (
             <>
-              {timer.running ? (
-                <CommandItem value="timer pause" onSelect={() => run("Session paused", { action: "pause" })}>
-                  Pause session
+              {timer.phase === "break" ? (
+                <CommandItem value="timer end break" onSelect={() => run("Break ended", { action: "stop" })}>
+                  End break
+                </CommandItem>
+              ) : timer.running ? (
+                <CommandItem value="timer pause" onSelect={() => run("Block paused", { action: "pause" })}>
+                  Pause block
                 </CommandItem>
               ) : (
-                <CommandItem value="timer resume" onSelect={() => run("Session resumed", { action: "resume" })}>
-                  Resume session
+                <CommandItem value="timer resume" onSelect={() => run("Block resumed", { action: "resume" })}>
+                  Resume block
                 </CommandItem>
               )}
-              <CommandItem value="timer stop save" onSelect={() => run("Session saved", { action: "stop" })}>
-                Stop and save session
-              </CommandItem>
+              {timer.phase !== "break" && (
+                <CommandItem value="timer stop save" onSelect={() => run("Block saved", { action: "stop" })}>
+                  Stop and save block
+                </CommandItem>
+              )}
             </>
           ) : (
             TRACKS.map((t) => (
               <CommandItem
                 key={t.id}
-                value={`start session ${t.name}`}
-                onSelect={() => run(`Session started · ${t.name}`, { action: "start", body: { track: t.id } })}
+                value={`start block ${t.name}`}
+                onSelect={() => run(`Block started · ${t.name}`, { action: "start", body: { track: t.id } })}
               >
-                Start session
+                Start block
                 <CommandShortcut className="tracking-normal">{t.name}</CommandShortcut>
               </CommandItem>
             ))
           )}
+        </CommandGroup>
+        <CommandSeparator />
+        <CommandGroup heading="Work">
+          <CommandItem value="work up next today" onSelect={() => go("/")}>
+            Up next
+          </CommandItem>
+          {TRACKS.map((t) => (
+            <CommandItem key={t.id} value={`work ${t.name}`} onSelect={() => go(workHref(t.id))}>
+              Work: {t.name}
+            </CommandItem>
+          ))}
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading="Tracks">

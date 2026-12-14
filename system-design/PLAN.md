@@ -49,7 +49,6 @@ system-design/
   blocks/              one note per building block, in your own words
   cases/               one design doc per case: NN-name.md
   build/               small Python implementations
-  review.csv           cases due for re-design
 ```
 
 ## The daily hour
@@ -59,7 +58,7 @@ system-design/
 | 0–10 | Recall: redraw one old design from memory on paper, then compare it with your doc |
 | 10–35 | Learn: one building block or one section of a case |
 | 35–55 | Do: build or design |
-| 55–60 | Update the case doc, `numbers.md` and `review.csv` |
+| 55–60 | Update the case doc and `numbers.md`, press Done in the dashboard |
 
 Weekends with more time: one full 45-minute mock, timed, drawn on paper or in Excalidraw.
 Cases come back after 3, 7, 14, 30 and 60 days.

@@ -1,4 +1,3 @@
-import csv
 import json
 import os
 import re
@@ -7,23 +6,25 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from db import Database
+
+SESSION_COLS = "id, track, topic, start, end, seconds, note, source, item, kind, plan_s, paused_s, outcome, reflection"
 TRACKS = ["python", "postgresql", "bash", "git", "dsa", "networking", "system-design", "ai"]
 
 DEFAULT_SETTINGS = {
     "target_weekday_min": 60,
     "target_weekend_min": 120,
+    "focus_min": 25,
+    "break_min": 5,
+    "long_break_min": 15,
+    "long_break_every": 4,
+    "pause_cap_min": 5,
+    "auto_break": False,
+    "sound": True,
+    "week_days": 5,
     "cooldown_hours": 24,
     "recheck_days": [30, 90],
 }
-
-REVIEW_SOURCES = [
-    ("dsa/review.csv", "next_review", "name", "DSA problem"),
-    ("system-design/review.csv", "next_review", "case", "System design case"),
-    ("ai/rebuild.csv", "next_rebuild", "name", "AI rebuild"),
-    ("python/rebuild.csv", "next_rebuild", "name", "Python rebuild"),
-    ("postgresql/review.csv", "next_review", "name", "PostgreSQL drill"),
-    ("bash/review.csv", "next_review", "file", "Bash script"),
-]
 
 BANK_DEFAULTS = {"phase": "Unsorted", "order": 999, "est_hours": 0, "pass_mark": 80, "time_limit_min": 20}
 
@@ -121,6 +122,14 @@ class Store:
         self.lock = threading.RLock()
         self._bank_sig = None
         self._bank_cache = ({}, [])
+        self.db = Database(self.db_path)
+        self.work = None
+        self.motivation = None
+        self._import_legacy()
+
+    @property
+    def db_path(self):
+        return self.data_dir / "adoptxp.db"
 
     @property
     def sessions_path(self):
@@ -129,6 +138,36 @@ class Store:
     @property
     def attempts_path(self):
         return self.results_dir / "attempts.jsonl"
+
+    def close(self):
+        self.db.close()
+
+    def _import_legacy(self):
+        with self.db.tx() as db:
+            if not db.one("SELECT 1 FROM sessions LIMIT 1"):
+                for row in self._read_jsonl(self.sessions_path):
+                    try:
+                        self._insert_session(self._clean_session(row, {"id": row.get("id"), "source": row.get("source")}))
+                    except AppError:
+                        continue
+            if not db.one("SELECT 1 FROM attempts LIMIT 1"):
+                for row in self._read_jsonl(self.attempts_path):
+                    if row.get("id"):
+                        self._insert_attempt(row)
+            for key, name in (("settings", "settings.json"), ("timer", "timer.json"),
+                              ("active_attempts", "active_attempts.json")):
+                if db.get_json(key) is None:
+                    value = self._read_json(self.data_dir / name, None)
+                    if isinstance(value, dict):
+                        db.set_json(key, value)
+            if not db.one("SELECT 1 FROM reviews LIMIT 1"):
+                folder = self.data_dir / "reviews"
+                if folder.is_dir():
+                    for f in folder.glob("*.json"):
+                        detail = self._read_json(f, None)
+                        if detail is not None:
+                            db.run("INSERT OR IGNORE INTO reviews (attempt_id, data) VALUES (?, ?)",
+                                   (f.stem, json.dumps(detail, ensure_ascii=False)))
 
     def _read_json(self, path, default):
         try:
@@ -172,8 +211,7 @@ class Store:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     def settings(self):
-        with self.lock:
-            saved = self._read_json(self.data_dir / "settings.json", {})
+        saved = self.db.get_json("settings", {})
         out = dict(DEFAULT_SETTINGS)
         if isinstance(saved, dict):
             out.update({k: v for k, v in saved.items() if k in DEFAULT_SETTINGS})
@@ -186,6 +224,13 @@ class Store:
         for key in ("target_weekday_min", "target_weekend_min"):
             if key in patch:
                 out[key] = _int_in(patch[key], 1, 1440, key)
+        for key, lo, hi in (("focus_min", 5, 180), ("break_min", 1, 60), ("long_break_min", 1, 90),
+                            ("long_break_every", 1, 12), ("pause_cap_min", 0, 60), ("week_days", 1, 7)):
+            if key in patch:
+                out[key] = _int_in(patch[key], lo, hi, key)
+        for key in ("auto_break", "sound"):
+            if key in patch:
+                out[key] = bool(patch[key])
         if "cooldown_hours" in patch:
             out["cooldown_hours"] = _num_in(patch["cooldown_hours"], 0, 720, "cooldown_hours")
         if "recheck_days" in patch:
@@ -193,13 +238,20 @@ class Store:
             if not isinstance(days, list) or not days:
                 raise AppError("recheck_days must be a non-empty list")
             out["recheck_days"] = [_int_in(d, 1, 3650, "recheck_days") for d in days]
-        with self.lock:
-            self._write_json(self.data_dir / "settings.json", out)
+        self.db.set_json("settings", out)
         return out
 
     def sessions(self):
-        with self.lock:
-            return self._read_jsonl(self.sessions_path)
+        rows = self.db.all(f"SELECT {SESSION_COLS} FROM sessions ORDER BY seq")
+        return [dict(r) for r in rows]
+
+    def _insert_session(self, row):
+        self.db.run(
+            f"INSERT INTO sessions ({SESSION_COLS}, seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (row["id"], row["track"], row["topic"], row["start"], row["end"], row["seconds"], row["note"],
+             row["source"], row.get("item"), row.get("kind") or "focus", int(row.get("plan_s") or 0),
+             int(row.get("paused_s") or 0), row.get("outcome") or "", row.get("reflection") or "",
+             self.db.next_seq("sessions")))
 
     def _clean_session(self, data, base=None):
         row = dict(base or {})
@@ -224,71 +276,118 @@ class Store:
             "seconds": seconds,
             "note": note,
             "source": row.get("source") or "manual",
+            "kind": row.get("kind") or "manual",
+            "reflection": str(data.get("reflection", row.get("reflection", "")) or "")[:500],
         })
         return row
 
     def add_session(self, data):
         row = self._clean_session(data)
-        with self.lock:
-            self._append_jsonl(self.sessions_path, row)
+        with self.db.tx():
+            self._insert_session(row)
         return row
 
     def update_session(self, sid, data):
-        with self.lock:
-            rows = self._read_jsonl(self.sessions_path)
-            for i, row in enumerate(rows):
-                if row.get("id") == sid:
-                    rows[i] = self._clean_session(data, row)
-                    self._write_jsonl(self.sessions_path, rows)
-                    return rows[i]
-        raise AppError("session not found", 404, "not_found")
+        with self.db.tx() as db:
+            base = db.one(f"SELECT {SESSION_COLS} FROM sessions WHERE id = ?", (sid,))
+            if not base:
+                raise AppError("session not found", 404, "not_found")
+            row = self._clean_session(data, dict(base))
+            db.run("UPDATE sessions SET track=?, topic=?, start=?, end=?, seconds=?, note=?, source=?, reflection=? WHERE id=?",
+                   (row["track"], row["topic"], row["start"], row["end"], row["seconds"], row["note"], row["source"],
+                    row["reflection"], sid))
+            return row
 
     def delete_session(self, sid):
-        with self.lock:
-            rows = self._read_jsonl(self.sessions_path)
-            kept = [r for r in rows if r.get("id") != sid]
-            if len(kept) == len(rows):
+        with self.db.tx() as db:
+            if db.run("DELETE FROM sessions WHERE id = ?", (sid,)).rowcount == 0:
                 raise AppError("session not found", 404, "not_found")
-            self._write_jsonl(self.sessions_path, kept)
 
     def _timer_raw(self):
-        state = self._read_json(self.data_dir / "timer.json", None)
+        state = self.db.get_json("timer", None)
         return state if isinstance(state, dict) and state.get("track") else None
+
+    def _elapsed(self, state, now):
+        elapsed = int(state.get("accumulated_s", 0))
+        if state.get("running_since"):
+            elapsed += max(0, int((now - parse_dt(state["running_since"])).total_seconds()))
+        return elapsed
 
     def _timer_view(self, state, now):
         if not state:
             return {"active": False}
-        elapsed = state.get("accumulated_s", 0)
+        settings = self.settings()
+        elapsed = self._elapsed(state, now)
         running = bool(state.get("running_since"))
-        if running:
-            elapsed += max(0, int((now - parse_dt(state["running_since"])).total_seconds()))
-        return {"active": True, "running": running, "elapsed": elapsed, "track": state["track"],
-                "topic": state.get("topic"), "note": state.get("note", ""), "started": state["started"]}
+        plan = int(state.get("plan_s") or 0)
+        paused_for = 0
+        if not running and state.get("paused_at"):
+            paused_for = max(0, int((now - parse_dt(state["paused_at"])).total_seconds()))
+        cap = int(settings["pause_cap_min"]) * 60
+        return {"active": True, "running": running, "phase": state.get("phase", "focus"), "elapsed": elapsed,
+                "plan": plan, "remaining": plan - elapsed, "overtime": plan > 0 and elapsed > plan,
+                "track": state["track"], "topic": state.get("topic"), "item": state.get("item"),
+                "note": state.get("note", ""), "started": state["started"],
+                "paused_for": paused_for, "paused_total": int(state.get("paused_s", 0)) + paused_for,
+                "pause_cap": cap, "pause_over": bool(cap) and paused_for > cap, "long": bool(state.get("long")),
+                "blocks_today": self.blocks_today(now), "long_break_every": int(settings["long_break_every"])}
+
+    def blocks_today(self, now):
+        day = now.date().isoformat()
+        row = self.db.one("SELECT COUNT(*) AS n FROM sessions WHERE kind = 'focus' AND outcome IN ('completed', 'overtime') "
+                          "AND substr(start, 1, 10) = ?", (day,))
+        return int(row["n"]) if row else 0
 
     def timer(self, now=None):
         with self.lock:
             return self._timer_view(self._timer_raw(), now or now_local())
 
-    def timer_start(self, track, topic=None, note="", now=None):
+    def timer_start(self, track, topic=None, note="", item=None, minutes=None, now=None):
         now = now or now_local()
         if track not in TRACKS:
             raise AppError("pick a track before starting the timer")
+        settings = self.settings()
+        plan_min = _int_in(minutes, 1, 240, "minutes") if minutes is not None else int(settings["focus_min"])
+        with self.lock:
+            current = self._timer_raw()
+            if current and current.get("phase") == "break":
+                self.db.delete_key("timer")
+            elif current:
+                raise AppError("a block is already running; stop it first", 409, "timer_running")
+            state = {"track": track, "topic": topic or None, "note": str(note or "")[:500], "item": item or None,
+                     "phase": "focus", "plan_s": plan_min * 60, "started": iso(now), "running_since": iso(now),
+                     "accumulated_s": 0, "paused_s": 0, "paused_at": None}
+            self.db.set_json("timer", state)
+            if item:
+                self.db.set_json("timer_item", item)
+            return self._timer_view(state, now)
+
+    def timer_break(self, now=None):
+        now = now or now_local()
+        settings = self.settings()
         with self.lock:
             if self._timer_raw():
-                raise AppError("a session is already running; stop it first", 409, "timer_running")
-            state = {"track": track, "topic": topic or None, "note": str(note or "")[:500],
-                     "started": iso(now), "running_since": iso(now), "accumulated_s": 0}
-            self._write_json(self.data_dir / "timer.json", state)
+                raise AppError("stop the running block first", 409, "timer_running")
+            blocks = self.blocks_today(now)
+            every = int(settings["long_break_every"])
+            long = blocks > 0 and blocks % every == 0
+            minutes = int(settings["long_break_min"] if long else settings["break_min"])
+            state = {"track": "break", "phase": "break", "plan_s": minutes * 60, "long": long, "started": iso(now),
+                     "running_since": iso(now), "accumulated_s": 0, "paused_s": 0, "paused_at": None}
+            self.db.set_json("timer", state)
             return self._timer_view(state, now)
 
     def timer_pause(self, now=None):
         now = now or now_local()
         with self.lock:
             state = self._require_timer()
+            if state.get("phase") == "break":
+                raise AppError("breaks cannot be paused")
             if state.get("running_since"):
-                state["accumulated_s"] = self._timer_view(state, now)["elapsed"]
+                state["accumulated_s"] = self._elapsed(state, now)
                 state["running_since"] = None
-                self._write_json(self.data_dir / "timer.json", state)
+                state["paused_at"] = iso(now)
+                self.db.set_json("timer", state)
             return self._timer_view(state, now)
 
     def timer_resume(self, now=None):
@@ -296,29 +395,51 @@ class Store:
         with self.lock:
             state = self._require_timer()
             if not state.get("running_since"):
+                if state.get("paused_at"):
+                    state["paused_s"] = int(state.get("paused_s", 0)) + max(
+                        0, int((now - parse_dt(state["paused_at"])).total_seconds()))
+                state["paused_at"] = None
                 state["running_since"] = iso(now)
-                self._write_json(self.data_dir / "timer.json", state)
+                self.db.set_json("timer", state)
             return self._timer_view(state, now)
 
-    def timer_stop(self, note=None, discard=False, now=None):
+    def timer_stop(self, note=None, discard=False, reflection="", now=None):
         now = now or now_local()
         with self.lock:
             state = self._require_timer()
-            seconds = self._timer_view(state, now)["elapsed"]
+            view = self._timer_view(state, now)
+            seconds = view["elapsed"]
             session = None
+            if state.get("phase") == "break":
+                self.db.delete_key("timer")
+                return {"timer": {"active": False}, "session": None, "next": None}
             if seconds >= 1 and not discard:
+                plan = int(state.get("plan_s") or 0)
+                if view["pause_over"]:
+                    outcome = "abandoned"
+                elif plan and seconds >= plan:
+                    outcome = "overtime" if seconds > plan + 60 else "completed"
+                else:
+                    outcome = "abandoned"
                 session = {
                     "id": new_id(), "track": state["track"], "topic": state.get("topic"),
                     "start": state["started"], "end": iso(now), "seconds": min(seconds, 86400),
                     "note": str(note if note is not None else state.get("note", ""))[:500],
-                    "source": "timer",
+                    "source": "timer", "item": state.get("item"), "kind": "focus", "plan_s": plan,
+                    "paused_s": view["paused_total"], "outcome": outcome, "reflection": str(reflection or "")[:500],
                 }
-                self._append_jsonl(self.sessions_path, session)
-            try:
-                (self.data_dir / "timer.json").unlink()
-            except OSError:
-                pass
-            return {"timer": {"active": False}, "session": session}
+                with self.db.tx():
+                    self._insert_session(session)
+            self.db.delete_key("timer")
+            self.db.delete_key("timer_item")
+            blocks = self.blocks_today(now)
+            every = int(self.settings()["long_break_every"])
+            nxt = None
+            if session and session["outcome"] != "abandoned":
+                long = blocks > 0 and blocks % every == 0
+                nxt = {"phase": "break", "long": long,
+                       "minutes": int(self.settings()["long_break_min" if long else "break_min"])}
+            return {"timer": {"active": False}, "session": session, "next": nxt}
 
     def _require_timer(self):
         state = self._timer_raw()
@@ -327,27 +448,33 @@ class Store:
         return state
 
     def attempts(self):
-        with self.lock:
-            return self._read_jsonl(self.attempts_path)
+        return [json.loads(r["data"]) for r in self.db.all("SELECT data FROM attempts ORDER BY seq")]
+
+    def _insert_attempt(self, record):
+        self.db.run("INSERT OR REPLACE INTO attempts (id, topic, status, finished, data, seq) VALUES (?,?,?,?,?,?)",
+                    (record["id"], record.get("topic"), record.get("status"), record.get("finished"),
+                     json.dumps(record, ensure_ascii=False), self.db.next_seq("attempts")))
 
     def append_attempt(self, record):
-        with self.lock:
-            self._append_jsonl(self.attempts_path, record)
+        with self.db.tx():
+            self._insert_attempt(record)
 
     def active_attempts(self):
-        data = self._read_json(self.data_dir / "active_attempts.json", {})
+        data = self.db.get_json("active_attempts", {})
         return data if isinstance(data, dict) else {}
 
     def save_active_attempts(self, data):
-        self._write_json(self.data_dir / "active_attempts.json", data)
+        self.db.set_json("active_attempts", data)
 
     def save_review(self, attempt_id, detail):
-        self._write_json(self.data_dir / "reviews" / f"{attempt_id}.json", detail)
+        self.db.run("INSERT OR REPLACE INTO reviews (attempt_id, data) VALUES (?, ?)",
+                    (attempt_id, json.dumps(detail, ensure_ascii=False)))
 
     def load_review(self, attempt_id):
         if not re.fullmatch(r"[0-9a-f]{6,32}", attempt_id or ""):
             return None
-        return self._read_json(self.data_dir / "reviews" / f"{attempt_id}.json", None)
+        row = self.db.one("SELECT data FROM reviews WHERE attempt_id = ?", (attempt_id,))
+        return json.loads(row["data"]) if row else None
 
     def banks(self):
         files = []
@@ -454,67 +581,6 @@ class Store:
         bank["time_limit_min"] = max(1, bank["time_limit_min"])
         bank["questions"] = questions
         return bank
-
-    def _review_rows(self, rel):
-        try:
-            with (self.root / rel).open(encoding="utf-8-sig", newline="") as fh:
-                return list(csv.DictReader(fh))
-        except (OSError, csv.Error, UnicodeDecodeError):
-            return []
-
-    def practice_log(self, today=None):
-        today = today or date.today()
-        items = []
-        for rel, date_col, name_col, label in REVIEW_SOURCES:
-            for row in self._review_rows(rel):
-                row = {k.strip(): (v or "").strip() for k, v in row.items() if k}
-                first_col = next((k for k in row if k.startswith("first_")), None)
-                first = _iso_or_none(row.get(first_col)) if first_col else None
-                if not first:
-                    continue
-                last_col = next((k for k in row if k.startswith("last_")), None)
-                nxt = _iso_or_none(row.get(date_col))
-                step = row.get("step", "")
-                assisted = row.get("assisted", "").lower()
-                items.append({
-                    "track": rel.split("/")[0], "source": rel, "kind": label,
-                    "id": row.get("id", ""), "name": row.get(name_col) or row.get("id", ""),
-                    "group": row.get("pattern") or row.get("phase") or "",
-                    "difficulty": row.get("difficulty", ""),
-                    "first": first, "last": _iso_or_none(row.get(last_col)) if last_col else None,
-                    "next": nxt, "due": bool(nxt) and nxt <= today.isoformat(),
-                    "step": int(step) if step.isdigit() else None,
-                    "assisted": True if assisted in ("yes", "y", "true", "1") else False if assisted in ("no", "n", "false", "0") else None,
-                })
-        items.sort(key=lambda r: (r["first"], r["source"], r["name"]), reverse=True)
-        return {"today": today.isoformat(), "items": items}
-
-    def due_reviews(self, today=None):
-        today = today or date.today()
-        due = []
-        for rel, date_col, name_col, label in REVIEW_SOURCES:
-            for row in self._review_rows(rel):
-                raw = (row.get(date_col) or "").strip()[:10]
-                try:
-                    when = date.fromisoformat(raw)
-                except ValueError:
-                    continue
-                if when <= today:
-                    due.append({
-                        "source": rel, "kind": label, "id": (row.get("id") or "").strip(),
-                        "name": (row.get(name_col) or row.get("id") or "").strip(),
-                        "due": when.isoformat(), "overdue_days": (today - when).days,
-                    })
-        due.sort(key=lambda r: (r["due"], r["source"], r["name"]))
-        return due
-
-
-def _iso_or_none(raw):
-    try:
-        return date.fromisoformat((raw or "").strip()[:10]).isoformat()
-    except ValueError:
-        return None
-
 
 def _num_in(value, low, high, name):
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
