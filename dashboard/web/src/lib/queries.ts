@@ -10,6 +10,7 @@ import type {
   Overview,
   AuthState,
   Profile,
+  Rewards,
   UpNext,
   User,
   WorkItemDetail,
@@ -36,6 +37,7 @@ export const keys = {
   health: ["health"] as const,
   auth: ["auth"] as const,
   profile: ["profile"] as const,
+  rewards: ["rewards"] as const,
   work: ["work"] as const,
   workNext: ["work", "next"] as const,
   workTrack: (id: string) => ["work", "track", id] as const,
@@ -68,6 +70,25 @@ export const useAuth = () =>
   useQuery({ queryKey: keys.auth, queryFn: () => api.get<AuthState>("/api/auth"), staleTime: 60_000, retry: false });
 
 export const useProfile = () => useQuery({ queryKey: keys.profile, queryFn: () => api.get<Profile>("/api/profile") });
+
+export const useRewards = () =>
+  useQuery({ queryKey: keys.rewards, queryFn: () => api.get<Rewards>("/api/rewards"), staleTime: 10_000 });
+
+export function useRewardAction() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { method: "POST" | "PUT" | "DELETE"; path: string; body?: unknown }) =>
+      input.method === "DELETE"
+        ? api.del<Record<string, unknown>>(input.path)
+        : input.method === "PUT"
+          ? api.put<Record<string, unknown>>(input.path, input.body)
+          : api.post<Record<string, unknown>>(input.path, input.body ?? {}),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: keys.rewards });
+      qc.invalidateQueries({ queryKey: keys.overview });
+    },
+  });
+}
 
 export const useWork = () =>
   useQuery({ queryKey: keys.work, queryFn: () => api.get<{ tracks: WorkTrackSummary[] }>("/api/work").then((r) => r.tracks) });

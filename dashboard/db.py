@@ -34,6 +34,16 @@ CREATE TABLE IF NOT EXISTS resumes (
 CREATE TABLE IF NOT EXISTS points (
   id TEXT PRIMARY KEY, day TEXT NOT NULL, track TEXT NOT NULL, item TEXT NOT NULL, kind TEXT NOT NULL,
   points INTEGER NOT NULL, detail TEXT NOT NULL DEFAULT '', seq INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS checkins (
+  day TEXT PRIMARY KEY, at TEXT NOT NULL, bonus INTEGER NOT NULL, streak INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS commits (
+  hash TEXT PRIMARY KEY, day TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', points INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS shop (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, cost INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '',
+  created TEXT NOT NULL, seq INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS redemptions (
+  id TEXT PRIMARY KEY, reward TEXT NOT NULL, title TEXT NOT NULL, cost INTEGER NOT NULL, at TEXT NOT NULL,
+  seq INTEGER NOT NULL);
 """
 
 SESSION_COLUMNS = {
@@ -44,6 +54,8 @@ SESSION_COLUMNS = {
     "outcome": "TEXT NOT NULL DEFAULT ''",
     "reflection": "TEXT NOT NULL DEFAULT ''",
 }
+
+POINT_COLUMNS = {"bonus": "INTEGER NOT NULL DEFAULT 0"}
 
 
 class Database:
@@ -56,10 +68,11 @@ class Database:
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
         self.conn.executescript(SCHEMA)
-        have = {r["name"] for r in self.conn.execute("PRAGMA table_info(sessions)")}
-        for name, decl in SESSION_COLUMNS.items():
-            if name not in have:
-                self.conn.execute(f"ALTER TABLE sessions ADD COLUMN {name} {decl}")
+        for table, columns in (("sessions", SESSION_COLUMNS), ("points", POINT_COLUMNS)):
+            have = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})")}
+            for name, decl in columns.items():
+                if name not in have:
+                    self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {decl}")
 
     def close(self):
         with self.lock:

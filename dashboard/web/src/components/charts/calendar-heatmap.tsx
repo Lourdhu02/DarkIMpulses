@@ -1,10 +1,15 @@
 "use client";
 
 import { addDays, differenceInCalendarDays, format, parseISO, startOfWeek } from "date-fns";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { motion } from "@/components/kit";
 import { fmtMinutes } from "@/lib/format";
-import { HEAT, heatLevel } from "./theme";
+import { HEAT, INK, MUTED, heatLevel } from "./theme";
+import { tipCard } from "./tip";
+
+const LEFT = 28;
+const TOP = 18;
 
 export function CalendarHeatmap({
   days,
@@ -21,16 +26,19 @@ export function CalendarHeatmap({
   gap?: number;
   end?: Date;
 }) {
+  const scroller = useRef<HTMLDivElement>(null);
+
   const grid = useMemo(() => {
     const last = startOfWeek(end, { weekStartsOn: 1 });
     const first = addDays(last, -7 * (weeks - 1));
-    const cols: { date: Date; key: string; minutes: number; future: boolean }[][] = [];
+    const cols: { date: Date; key: string; minutes: number; future: boolean; today: boolean }[][] = [];
     for (let w = 0; w < weeks; w++) {
       const col = [];
       for (let d = 0; d < 7; d++) {
         const date = addDays(first, w * 7 + d);
         const key = format(date, "yyyy-MM-dd");
-        col.push({ date, key, minutes: days[key] ?? 0, future: differenceInCalendarDays(date, end) > 0 });
+        const offset = differenceInCalendarDays(date, end);
+        col.push({ date, key, minutes: days[key] ?? 0, future: offset > 0, today: offset === 0 });
       }
       cols.push(col);
     }
@@ -50,53 +58,80 @@ export function CalendarHeatmap({
     return out.filter((m, i) => i === 0 || m.col - out[i - 1].col >= 3);
   }, [grid]);
 
+  useEffect(() => {
+    const node = scroller.current;
+    if (node) node.scrollLeft = node.scrollWidth;
+  }, [weeks]);
+
   const step = cell + gap;
-  const width = weeks * step - gap + 28;
-  const height = 7 * step - gap + 18;
+  const width = weeks * step - gap + LEFT + 2;
+  const height = 7 * step - gap + TOP + 2;
 
   return (
-    <div className="w-full overflow-x-auto">
-      <svg width={width} height={height} role="img" aria-label="Daily study minutes" className="block">
-        {months.map((m) => (
-          <text key={m.col} x={28 + m.col * step} y={10} fontSize={10} fill="#6b6b6b">
-            {m.label}
-          </text>
-        ))}
-        {["Mon", "Wed", "Fri"].map((d, i) => (
-          <text key={d} x={0} y={18 + (i * 2) * step + cell - 2} fontSize={10} fill="#6b6b6b">
-            {d}
-          </text>
-        ))}
-        {grid.map((col, w) =>
-          col.map((c, d) =>
-            c.future ? null : (
-              <Tooltip key={c.key}>
-                <TooltipTrigger asChild>
-                  <rect
-                    x={28 + w * step}
-                    y={18 + d * step}
-                    width={cell}
-                    height={cell}
-                    fill={HEAT[heatLevel(c.minutes, target)]}
-                    className="outline-none"
-                    tabIndex={-1}
-                  />
-                </TooltipTrigger>
-                <TooltipContent className="rounded-none bg-foreground px-2 py-1 text-xs text-background">
-                  {format(c.date, "EEE d MMM yyyy")} · {c.minutes ? fmtMinutes(c.minutes) : "no study"}
-                </TooltipContent>
-              </Tooltip>
-            ),
-          ),
-        )}
-      </svg>
-      <div className="mt-3 flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
-        Less
-        {HEAT.map((c) => (
-          <span key={c} className="inline-block h-2.5 w-2.5" style={{ background: c }} />
-        ))}
-        More
-        <span className="ml-3">Full square = daily target met</span>
+    <div className="w-full min-w-0">
+      <div ref={scroller} className="no-scrollbar w-full overflow-x-auto">
+        <svg width={width} height={height} role="img" aria-label="Daily study minutes" className="block">
+          {months.map((m) => (
+            <text key={m.col} x={LEFT + m.col * step} y={10} fontSize={10} fill={MUTED}>
+              {m.label}
+            </text>
+          ))}
+          {["Mon", "Wed", "Fri"].map((d, i) => (
+            <text key={d} x={0} y={TOP + i * 2 * step + cell - 2} fontSize={10} fill={MUTED}>
+              {d}
+            </text>
+          ))}
+          {grid.map((col, w) => (
+            <motion.g
+              key={col[0].key}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.3, delay: Math.min(0.6, w * 0.012) }}
+            >
+              {col.map((c, d) =>
+                c.future ? null : (
+                  <Tooltip key={c.key}>
+                    <TooltipTrigger asChild>
+                      <rect
+                        x={LEFT + w * step}
+                        y={TOP + d * step}
+                        width={cell}
+                        height={cell}
+                        rx={3}
+                        fill={HEAT[heatLevel(c.minutes, target)]}
+                        stroke={c.today ? INK : "transparent"}
+                        strokeWidth={1.5}
+                        className="outline-none transition-[stroke] duration-150 hover:stroke-foreground"
+                        tabIndex={-1}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent sideOffset={6} className={`${tipCard} flex-col items-start gap-0.5 px-2.5 py-1.5 [&_svg]:hidden`}>
+                      <span className="font-semibold">
+                        {c.minutes ? fmtMinutes(c.minutes) : "No study"}
+                        {c.today ? " · today" : ""}
+                      </span>
+                      <span className="text-muted-foreground">{format(c.date, "EEE d MMM yyyy")}</span>
+                    </TooltipContent>
+                  </Tooltip>
+                ),
+              )}
+            </motion.g>
+          ))}
+        </svg>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.6875rem] text-muted-foreground">
+        <span className="flex items-center gap-1.5">
+          Less
+          {HEAT.map((c) => (
+            <span key={c} className="inline-block size-2.5 rounded-[3px]" style={{ background: c }} />
+          ))}
+          More
+        </span>
+        <span>Full colour = daily target met</span>
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block size-2.5 rounded-[3px] border-[1.5px] border-foreground" />
+          Today
+        </span>
       </div>
     </div>
   );

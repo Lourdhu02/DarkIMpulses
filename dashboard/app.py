@@ -20,6 +20,7 @@ from auth import COOKIE, SESSION_DAYS, Auth
 from profile import Profile
 from quizengine import Engine
 from motivation import Motivation
+from rewards import Rewards
 from store import AppError, Store, now_local
 from work import Work
 
@@ -53,6 +54,7 @@ def ui_root():
 def build_routes(store, engine, auth):
     work = store.work
     motivation = store.motivation
+    rewards = store.rewards
     profile = Profile(store)
     def body_str(body, key, required=True):
         value = body.get(key)
@@ -91,9 +93,10 @@ def build_routes(store, engine, auth):
         return auth.set_password(body_str(b, "password"))
 
     def repair_streak():
-        now = now_local()
-        active = stats.active_days(store.sessions(), store.attempts()) | work.done_days()
-        return motivation.repair(active, now.date(), store.settings()["week_days"])
+        return motivation.repair(stats.active_set(store), now_local().date(), store.settings()["week_days"])
+
+    def rewards_state(*_):
+        return rewards.state(stats.active_set(store))
 
     def set_plan(b):
         item = b.get("item")
@@ -155,6 +158,13 @@ def build_routes(store, engine, auth):
         ("POST", r"/api/plan", lambda m, q, b: {"plan": set_plan(b)}),
         ("POST", r"/api/plan/week",
          lambda m, q, b: {"week_plan": motivation.set_week_plan(b.get("minutes", 0), b.get("note") or "")}),
+        ("GET", r"/api/rewards", rewards_state),
+        ("POST", r"/api/rewards/ack", lambda m, q, b: rewards.ack(b.get("badges"), b.get("level"))),
+        ("POST", r"/api/rewards/shop", lambda m, q, b: rewards.save_reward(b)),
+        ("PUT", r"/api/rewards/shop/([0-9a-f]+)", lambda m, q, b: rewards.save_reward(b, m.group(1))),
+        ("DELETE", r"/api/rewards/shop/([0-9a-f]+)", lambda m, q, b: rewards.delete_reward(m.group(1))),
+        ("POST", r"/api/rewards/shop/([0-9a-f]+)/redeem", lambda m, q, b: rewards.redeem(m.group(1))),
+        ("DELETE", r"/api/rewards/redemptions/([0-9a-f]+)", lambda m, q, b: rewards.refund(m.group(1))),
         ("POST", r"/api/profile/avatar",
          lambda m, q, b: profile.set_avatar(body_str(b, "filename"), decode_file(b.get("data")))),
         ("DELETE", r"/api/profile/avatar", lambda m, q, b: profile.delete_avatar()),
@@ -391,6 +401,7 @@ def create_server(port=DEFAULT_PORT, store=None, engine=None):
     store.work = Work(store)
     store.motivation = Motivation(store)
     store.work.motivation = store.motivation
+    store.rewards = Rewards(store)
     engine = engine or Engine(store)
     handler = make_handler(store, engine, Auth(store.db))
     server = ThreadingHTTPServer((HOST, port), handler)

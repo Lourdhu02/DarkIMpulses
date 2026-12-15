@@ -14,11 +14,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FileText, Trash2, Upload } from "lucide-react";
 import { Section } from "@/components/swiss";
+import { buttonClass } from "@/components/kit";
 import { useProfileMutation } from "@/lib/queries";
 import { fmtDate } from "@/lib/format";
 import type { Profile, Resume } from "@/lib/types";
-import { dialogClass, failToast, footerClass, inputClass, primary, secondary, tdClass, thClass } from "./shared";
+import { dialogClass, failToast, footerClass, inputClass, primary, secondary } from "./shared";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ACCEPT = ".pdf,.docx,.md,.txt";
@@ -42,7 +44,7 @@ function readBase64(file: File) {
   });
 }
 
-export function ResumesSection({ profile }: { profile: Profile }) {
+export function ResumesSection({ profile, className }: { profile: Profile; className?: string }) {
   const [file, setFile] = useState<File | null>(null);
   const [label, setLabel] = useState("");
   const [reading, setReading] = useState(false);
@@ -102,67 +104,53 @@ export function ResumesSection({ profile }: { profile: Profile }) {
     <Section
       label="Resumes"
       title={`${profile.resumes.length} on file`}
+      className={className}
       actions={
         <button
           type="button"
           aria-expanded={showForm}
           aria-controls="resume-upload"
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex h-8 items-center border border-foreground px-3 text-xs font-medium hover:bg-foreground hover:text-background"
+          className={buttonClass(showForm ? "outline" : "solid", "sm")}
         >
+          {!showForm && <Upload className="size-3.5" />}
           {showForm ? "Close" : "Upload"}
         </button>
       }
     >
       {profile.resumes.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[36rem] text-sm">
-            <thead>
-              <tr>
-                <th scope="col" className={thClass}>Label</th>
-                <th scope="col" className={thClass}>File</th>
-                <th scope="col" className={`${thClass} text-right`}>Size</th>
-                <th scope="col" className={thClass}>Uploaded</th>
-                <th scope="col" className={thClass}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {profile.resumes.map((r) => (
-                <tr key={r.id}>
-                  <td className={`${tdClass} font-medium`}>{r.label || "–"}</td>
-                  <td className={`${tdClass} font-mono text-xs`}>{r.filename}</td>
-                  <td className={`${tdClass} text-right tabular-nums text-muted-foreground`}>{fmtBytes(r.size)}</td>
-                  <td className={`${tdClass} whitespace-nowrap tabular-nums text-muted-foreground`}>{fmtDate(r.uploaded)}</td>
-                  <td className={`${tdClass} whitespace-nowrap text-right`}>
-                    <a
-                      href={`/api/profile/resumes/${r.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs font-medium underline-offset-4 hover:underline"
-                    >
-                      Open
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setDoomed(r)}
-                      className="ml-3 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ul className="flex flex-col gap-2">
+          {profile.resumes.map((r) => (
+            <li key={r.id} className="group flex items-center gap-3 rounded-xl border border-border bg-card p-3 transition-colors hover:border-ocean-line hover:bg-ocean-soft/40">
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-paper text-graphite">
+                <FileText className="size-4" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">{r.label || r.filename}</span>
+                <span className="block truncate font-mono text-xs text-muted-foreground">
+                  {r.filename} · {fmtBytes(r.size)} · {fmtDate(r.uploaded)}
+                </span>
+              </span>
+              <a href={`/api/profile/resumes/${r.id}`} target="_blank" rel="noreferrer" aria-label={`Open ${r.label || r.filename}`} className={buttonClass("outline", "sm")}>
+                Open
+              </a>
+              <button
+                type="button"
+                onClick={() => setDoomed(r)}
+                aria-label={`Delete ${r.label || r.filename}`}
+                className="grid size-8 place-items-center rounded-lg border border-border text-muted-foreground transition-colors hover:border-cherry hover:text-cherry"
+              >
+                <Trash2 className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">No resumes yet.</p>
+        <p className="text-sm text-muted-foreground">No resumes yet. Upload a PDF, DOCX, Markdown or text file.</p>
       )}
 
       {showForm && (
-        <form id="resume-upload" onSubmit={submit} noValidate className="mt-6 grid grid-cols-1 gap-4 border-t border-border pt-6 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+        <form id="resume-upload" onSubmit={submit} noValidate className="mt-6 grid grid-cols-1 gap-4 border-t border-border pt-6 sm:grid-cols-2 sm:items-end">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="resume-file" className="label-caps">
               File
@@ -173,7 +161,7 @@ export function ResumesSection({ profile }: { profile: Profile }) {
               type="file"
               accept={ACCEPT}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className={`${inputClass} py-1.5 file:mr-3 file:h-6 file:border file:border-foreground file:px-2 file:text-xs`}
+              className={`${inputClass} py-1.5 file:mr-3 file:h-6 file:rounded-md file:border file:border-input file:px-2 file:text-xs`}
             />
             <p className="text-xs text-muted-foreground">
               {file && tooBig

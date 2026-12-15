@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { EmptyState, ErrorState, LoadingBlock, Section, Tag } from "@/components/swiss";
+import { ArrowRight, ListChecks } from "lucide-react";
+import { EmptyState, ErrorState, LoadingBlock, Tag } from "@/components/swiss";
+import { Chip, Panel, PanelHeader, buttonClass } from "@/components/kit";
+import { Carousel } from "@/components/kit/carousel";
 import { useUpNext } from "@/lib/queries";
-import { WORK_TYPE_LABEL, fmtDate, itemHref, trackName } from "@/lib/format";
+import { WORK_TYPE_LABEL, fmtShortDate, itemHref, trackName } from "@/lib/format";
 import type { PlanState, WorkSlim } from "@/lib/types";
-import { metaLine, outlineButton, solidButton, useStartItem } from "@/components/work/work-shared";
+import { metaLine, useStartItem } from "@/components/work/work-shared";
+import { cn } from "@/lib/utils";
 
 const REASON: Record<NonNullable<WorkSlim["reason"]>, string> = {
   review: "Review due",
@@ -13,91 +17,104 @@ const REASON: Record<NonNullable<WorkSlim["reason"]>, string> = {
   next: "Next",
 };
 
-function Row({ item, planned, floor }: { item: WorkSlim; planned?: string; floor?: boolean }) {
+function NextCard({ item, planned, floor }: { item: WorkSlim; planned?: string; floor?: boolean }) {
   const { start, pending, variables } = useStartItem();
   const busy = pending && variables?.body.id === item.id;
   const reason = item.reason ?? "next";
+  const review = !floor && planned === undefined && reason === "review";
   return (
-    <li className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-3 border-b border-border py-4">
-      <div className="min-w-0">
-        <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="label-caps text-foreground">{trackName(item.track)}</span>
-          <Tag>{WORK_TYPE_LABEL[item.type] ?? item.type}</Tag>
+    <article className={cn("lift flex h-full min-h-[188px] flex-col gap-3 rounded-xl border bg-card p-4", review ? "border-cherry-line" : "border-border")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="label-caps text-foreground">{trackName(item.track)}</span>
+        <Tag>{WORK_TYPE_LABEL[item.type] ?? item.type}</Tag>
+        <span className="ml-auto">
           {planned !== undefined ? (
-            <Tag solid>Planned{planned ? ` ${planned}` : ""}</Tag>
+            <Chip tone="ink">Planned{planned ? ` ${planned}` : ""}</Chip>
           ) : floor ? (
-            <Tag>Floor</Tag>
+            <Chip title="Shortest item, for a bad day">Floor</Chip>
           ) : (
-            <Tag solid={reason === "review"}>{REASON[reason]}</Tag>
+            <Chip tone={review ? "cherry" : reason === "in_progress" ? "ocean" : "neutral"}>{REASON[reason]}</Chip>
           )}
-        </div>
-        <Link
-          href={itemHref(item.id)}
-          className="block truncate text-lg font-semibold tracking-[-0.01em] hover:underline hover:underline-offset-4"
-        >
-          {item.title}
-        </Link>
-        <div className="mt-0.5 text-xs text-muted-foreground">
-          {metaLine([
-            floor ? "shortest item, for a bad day" : null,
-            item.phase_title,
-            item.difficulty,
-            item.minutes ? `${item.minutes} min` : null,
-            !floor && reason === "review" && item.next_review ? `due ${fmtDate(item.next_review)}` : null,
-          ])}
-        </div>
+        </span>
       </div>
-      <div className="flex items-center gap-2">
-        <Link href={itemHref(item.id)} aria-label={`Open ${item.title}`} className={outlineButton}>
-          Open
-        </Link>
+      <Link href={itemHref(item.id)} className="line-clamp-2 text-[1.0625rem] font-semibold leading-snug tracking-[-0.01em] transition-colors hover:text-ocean-deep">
+        {item.title}
+      </Link>
+      <div className="text-xs text-muted-foreground">
+        {metaLine([
+          item.phase_title,
+          item.difficulty,
+          item.minutes ? `${item.minutes} min` : null,
+          review && item.next_review ? `due ${fmtShortDate(item.next_review)}` : null,
+        ])}
+      </div>
+      <div className="mt-auto flex items-center gap-2 pt-1">
         <button
           type="button"
           onClick={() => start(item.id, item.title)}
           disabled={busy}
           aria-label={`Start ${item.title}`}
-          className={solidButton}
+          className={buttonClass(review ? "cherry" : "solid", "sm", "flex-1")}
         >
-          Start
+          {review ? "Review" : reason === "in_progress" ? "Continue" : "Start"}
         </button>
+        <Link href={itemHref(item.id)} aria-label={`Open ${item.title}`} className={buttonClass("outline", "sm")}>
+          Open
+        </Link>
       </div>
-    </li>
+    </article>
   );
 }
 
-export function UpNext({ plan }: { plan?: PlanState | null }) {
+export function UpNext({ plan, className }: { plan?: PlanState | null; className?: string }) {
   const next = useUpNext();
   const planned = plan?.is_today ? plan.item : null;
   const items = (next.data?.items ?? []).filter((it) => it.id !== planned?.id);
   const floor = next.data?.floor ?? null;
   const count = items.length + (planned ? 1 : 0);
   const empty = count === 0 && !floor;
-  return (
-    <Section
-      label="Up next"
-      title={next.data ? `${count} ${count === 1 ? "track" : "tracks"} with work waiting` : undefined}
-      className="col-span-12"
-      actions={
-        <Link href="/work/" className="text-sm font-medium underline-offset-4 hover:underline">
-          All work →
-        </Link>
-      }
-    >
-      {next.isLoading ? (
-        <LoadingBlock rows={3} />
-      ) : next.error ? (
-        <ErrorState error={next.error} retry={() => next.refetch()} />
-      ) : empty ? (
-        <EmptyState title="Nothing waiting">Every item in every track is done or skipped.</EmptyState>
-      ) : (
-        <ul className="flex flex-col">
-          {planned && <Row key={`plan-${planned.id}`} item={planned} planned={plan?.time ?? ""} />}
-          {items.map((it) => (
-            <Row key={it.id} item={it} />
-          ))}
-          {floor && <Row key={`floor-${floor.id}`} item={floor} floor />}
-        </ul>
+
+  const header = (
+    <div className="flex items-center gap-2.5">
+      <span className="grid size-7 place-items-center rounded-md bg-card text-foreground shadow-card">
+        <ListChecks className="size-4 text-ocean" />
+      </span>
+      <h2 className="label-caps text-foreground">Up next</h2>
+      {next.data && (
+        <span className="hidden text-sm text-muted-foreground sm:inline">
+          {count} {count === 1 ? "track" : "tracks"} with work waiting
+        </span>
       )}
-    </Section>
+      <Link href="/work/" className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-ocean-deep underline-offset-4 hover:underline">
+        All work <ArrowRight className="size-3" />
+      </Link>
+    </div>
+  );
+
+  if (next.isLoading || next.error || empty) {
+    return (
+      <Panel className={className}>
+        <PanelHeader label="Up next" icon={<ListChecks className="size-4 text-ocean" />} />
+        {next.isLoading ? (
+          <LoadingBlock rows={3} />
+        ) : next.error ? (
+          <ErrorState error={next.error} retry={() => next.refetch()} />
+        ) : (
+          <EmptyState title="Nothing waiting">Every item in every track is done or skipped.</EmptyState>
+        )}
+      </Panel>
+    );
+  }
+
+  const slides = [
+    ...(planned ? [<NextCard key={`plan-${planned.id}`} item={planned} planned={plan?.time ?? ""} />] : []),
+    ...items.map((it) => <NextCard key={it.id} item={it} />),
+    ...(floor ? [<NextCard key={`floor-${floor.id}`} item={floor} floor />] : []),
+  ];
+
+  return (
+    <Carousel label="Up next" header={header} className={className} slideClassName="basis-[86%] sm:basis-[48%] lg:basis-[34%] 2xl:basis-[26%]">
+      {slides}
+    </Carousel>
   );
 }

@@ -77,9 +77,25 @@ A day is active with a minute of study, a finished quiz or a Done. The streak ne
 (Settings, Streak); two rest days a week are free. A third miss breaks it; within 48 hours, with today active,
 one repair restores it, at most one per 14 days. After a break Today shows longest and current.
 
-Points come only from work: difficulty, type, unassisted recall and the review step, plus a small amount for a
-passed quiz. Today shows this week, last week, an eight-week trend and the unassisted ratio per track. There
-are no badges or levels. On Monday or the first of the month Today asks for the week's minutes contract.
+Points come from work: difficulty, type, unassisted recall and the review step, plus a small amount for a
+passed quiz. Today shows this week, last week, an eight-week trend and the unassisted ratio per track. On
+Monday or the first of the month Today asks for the week's minutes contract.
+
+## Rewards
+
+Every point is also XP. The rail, Today, Rewards and Profile all show the same numbers.
+
+| Source | Rule |
+|---|---|
+| Daily check-in | The first signed-in visit of a day gives 5 points, plus 1 for each earlier day in a row, up to 15 |
+| Combo | Each day in a row adds 5% to item, review and quiz points, up to 1.5 times. A missed day resets it |
+| Commits | 3 points per commit, first 5 per day. The server reads `git log` of the repo it runs in, your commits only |
+| Levels | Level 1 needs 100 XP, each level 50 more than the last. Titles change at 5, 10, 15, 20 and 30 |
+| Badges | 32, counted from work, reviews, quizzes, streaks, focus hours, commits and level |
+| Shop | Rewards you write yourself with a price. Redeeming spends the balance, never XP or level |
+
+Commit points need the server running, git on the PATH and a `.git` folder at the repo root. The log is read
+at most every two minutes and nothing leaves the machine. A refund in the shop puts the points back.
 
 ## Login, profile and database
 
@@ -88,9 +104,10 @@ lasts 30 days; five wrong passwords lock the login for a minute. Everything the 
 that database: sessions, quiz attempts and reviews, work progress, points, settings, the timer, the profile.
 `dashboard/data/` is git-ignored because it holds the password hash, your picture and your resumes.
 
-The profile is a card: picture, name, headline, location, contact row (emails, phone, GitHub, LeetCode,
-LinkedIn, website, other links), summary; then the companies you are talking to with a status, and resumes
-(pdf, docx, md or txt). Press Edit on a section to change it.
+The profile is the hub: picture, name, headline, location, contact chips and level on top, then six totals
+(streak, check-ins, items, hours, quizzes, commits). Overview holds badges, progress per track, the check-in
+strip, the activity heatmap and recent points. Career holds companies with a status and resumes (pdf, docx,
+md or txt). Account holds the display name and password.
 
 ## Working on the UI
 
@@ -104,15 +121,18 @@ cd dashboard/web && npm run dev
 Open http://localhost:3000. The dev server forwards `/api/*` to `DASH_API` (default
 `http://127.0.0.1:8765`). Before committing, run `npx tsc --noEmit`, `npm run lint` and `npm run build`.
 
-Stack: Next.js (App Router, static export), React, Tailwind CSS, shadcn/ui on Radix, Recharts,
-TanStack Query, cmdk, react-markdown. Type is Inter and JetBrains Mono. The design is Swiss and
-monochrome: white page, black and greys only, square corners, no shadows. Status uses glyphs
-(■ passed, × failed, ◩ re-check, ◧ in progress, □ not started) instead of colour.
+Stack: Next.js (App Router, static export), React, Tailwind CSS, shadcn/ui on Radix, Motion, Embla
+Carousel, Recharts, TanStack Query, cmdk, react-markdown. Type is Inter and JetBrains Mono.
+
+The design is a light card layout: off-white page, white cards with a 12 px radius and a soft shadow on
+hover. Two accents carry meaning. Ocean `#0b6fb8` is progress, focus and links. Cherry `#c8102e` is streaks,
+XP, rewards and anything overdue. Black stays the default button. Colour is never the only signal: a label,
+glyph or icon sits beside it. Motion is short (0.2 to 0.5 s) and follows the system reduced-motion setting.
 
 | Path | Holds |
 |---|---|
 | `web/src/app/` | One folder per page |
-| `web/src/components/` | Views per page, the shell, charts, shared Swiss parts and `ui/` (shadcn) |
+| `web/src/components/` | Views per page, the shell, charts, `kit/` (motion parts, carousel), `swiss/` (page parts) and `ui/` (shadcn) |
 | `web/src/lib/` | API client, query hooks, types and formatters |
 
 Routes that need an id use the query string (`/track/?name=`, `/quiz/?topic=`, `/result/?id=`) so the
@@ -122,13 +142,14 @@ whole app exports as static files.
 
 Press Ctrl+K anywhere (except during a quiz) to jump to a page, start or stop the timer, or open any track, work list or quiz.
 
-- **Today**: up next per track with the planned item and a floor item, streak week, score, the week's contract, the focus timer, minutes against the daily target, due reviews, quizzes due for a re-check, next topic per track, a 26-week heatmap and a 14-day chart.
+- **Today**: minutes ring and totals, level and XP, the planned item, up next as a carousel with a floor item, the focus timer, today's loop, streak week, score, the week's contract, due reviews, quiz re-checks, quiz tracks as a carousel, a 26-week heatmap and a 14-day chart.
 - **Work**: every track with its counts; per track, every item by phase with status, filters and search; per item, the question, hint, check, links, file, Start, Done, Skip, Reset, LeetCode tick.
 - **Quizzes**: mastery and hours per track; each track lists its phases and topics with status, best score, attempts, time and a quiz button.
+- **Rewards**: level ring, today's loop, check-in strip, XP by source, commits, closest badges, the shop, the points ledger and every badge.
 - **Analytics**: year heatmap, hours per track per week, score trend, skill radar, accuracy by difficulty and by type, weakest topics, pace projection, violations.
 - **History**: sessions (add, edit, delete) and every quiz attempt with its review.
 - **Health**: banks and work files found per track and every warning.
-- **Profile**: the card with picture and contacts, companies, resumes, display name and password.
+- **Profile**: identity and level, totals, badges, track progress, check-ins, activity, points; companies and resumes; display name and password.
 - **Settings**: daily targets, focus block and breaks, streak days per week, cooldown, re-check intervals.
 
 ## Data files

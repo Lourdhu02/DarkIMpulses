@@ -112,7 +112,115 @@ export interface ScoreState {
   total: number;
   weeks: { week_start: string; points: number }[];
   by_track: { track: TrackId; points: number }[];
-  recent: { day: string; track: TrackId; item: string; kind: "item" | "review" | "quiz"; points: number; detail: string }[];
+  recent: LedgerRow[];
+}
+
+export type PointKind = "item" | "review" | "quiz" | "login" | "commit";
+
+export interface LedgerRow {
+  day: string;
+  track: TrackId | "";
+  item: string;
+  kind: PointKind;
+  points: number;
+  bonus: number;
+  detail: string;
+}
+
+export interface LevelState {
+  level: number;
+  title: string;
+  into: number;
+  need: number;
+  pct: number;
+  to_next: number;
+  next_title: string;
+}
+
+export type BadgeGroup = "work" | "review" | "quiz" | "streak" | "focus" | "code" | "level";
+
+export interface Badge {
+  id: string;
+  title: string;
+  description: string;
+  group: BadgeGroup;
+  value: number;
+  target: number;
+  unlocked: boolean;
+  unlocked_on: string | null;
+  fresh: boolean;
+}
+
+export interface ShopReward {
+  id: string;
+  title: string;
+  cost: number;
+  note: string;
+  created: string;
+}
+
+export interface Redemption {
+  id: string;
+  reward: string;
+  title: string;
+  cost: number;
+  at: string;
+}
+
+export interface RewardStats {
+  items_done: number;
+  unassisted: number;
+  hard_done: number;
+  tracks_touched: number;
+  reviews: number;
+  quizzes_passed: number;
+  perfect_quizzes: number;
+  blocks: number;
+  hours: number;
+  sessions: number;
+  commits: number;
+  streak: number;
+  streak_longest: number;
+  login_longest: number;
+  level: number;
+  redeemed: number;
+}
+
+export interface Rewards {
+  xp: number;
+  spent: number;
+  balance: number;
+  level: LevelState;
+  today: { points: number; counts: Record<PointKind, number> };
+  login: {
+    streak: number;
+    longest: number;
+    total_days: number;
+    checked_today: boolean;
+    bonus_today: number;
+    next_bonus: number;
+    multiplier: number;
+    next_multiplier: number;
+    max_multiplier: number;
+    days: { date: string; checked: boolean; today: boolean }[];
+  };
+  commits: {
+    available: boolean;
+    today: number;
+    week: number;
+    total: number;
+    points_each: number;
+    daily_cap: number;
+    capped_today: boolean;
+    recent: { hash: string; day: string; subject: string; points: number }[];
+  };
+  badges: Badge[];
+  fresh: { badges: string[]; level: number | null };
+  sources: Record<PointKind, number>;
+  ledger: LedgerRow[];
+  shop: ShopReward[];
+  redemptions: Redemption[];
+  stats: RewardStats;
 }
 
 export interface AssistedRatio {

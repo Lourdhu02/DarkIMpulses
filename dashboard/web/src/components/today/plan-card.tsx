@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
-import { Section, Tag } from "@/components/swiss";
+import { CalendarCheck } from "lucide-react";
+import { Tag } from "@/components/swiss";
+import { Chip, Panel, buttonClass } from "@/components/kit";
 import { useMotivationAction, useTimerAction } from "@/lib/queries";
 import { WORK_TYPE_LABEL, itemHref, trackName } from "@/lib/format";
 import type { PlanState } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { failMessage, metaLine, outlineButton, solidButton } from "@/components/work/work-shared";
+import { failMessage, metaLine } from "@/components/work/work-shared";
 
 export function PlanCard({ plan, timerActive, className }: { plan: PlanState; timerActive: boolean; className?: string }) {
   const timer = useTimerAction();
@@ -36,53 +38,40 @@ export function PlanCard({ plan, timerActive, className }: { plan: PlanState; ti
     );
 
   return (
-    <Section
-      label="Plan"
-      title={title}
-      className={cn("col-span-12", className)}
-      actions={
-        <button
-          type="button"
-          onClick={clear}
-          disabled={motivation.isPending}
-          className="text-sm font-medium underline-offset-4 hover:underline disabled:opacity-50"
-        >
-          Clear
-        </button>
-      }
-    >
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-3">
-        <div className="min-w-0">
-          <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="label-caps text-foreground">{trackName(item.track)}</span>
-            <Tag>{WORK_TYPE_LABEL[item.type] ?? item.type}</Tag>
-            {plan.time && <Tag solid>{plan.time}</Tag>}
-          </div>
-          <Link
-            href={itemHref(item.id)}
-            className="block truncate text-lg font-semibold tracking-[-0.01em] hover:underline hover:underline-offset-4"
-          >
-            {item.title}
-          </Link>
-          <div className="mt-0.5 text-xs text-muted-foreground">
-            {metaLine([item.phase_title, item.difficulty, item.minutes ? `${item.minutes} min` : null])}
-          </div>
+    <Panel tone="ocean" className={cn("flex flex-wrap items-center gap-x-6 gap-y-4", className)}>
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ocean text-white">
+        <CalendarCheck className="size-5" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex flex-wrap items-center gap-2">
+          <span className="label-caps text-ocean-deep">{title}</span>
+          <Tag>{WORK_TYPE_LABEL[item.type] ?? item.type}</Tag>
+          {plan.time && <Chip tone="ink">{plan.time}</Chip>}
         </div>
-        <div className="flex items-center gap-2">
-          <Link href={itemHref(item.id)} aria-label={`Open ${item.title}`} className={outlineButton}>
-            Open
-          </Link>
-          <button
-            type="button"
-            onClick={start}
-            disabled={timer.isPending || timerActive}
-            aria-label={`Start a block on ${item.title}`}
-            className={solidButton}
-          >
-            Start
-          </button>
+        <Link href={itemHref(item.id)} className="block truncate text-lg font-semibold tracking-[-0.01em] underline-offset-4 hover:underline">
+          {item.title}
+        </Link>
+        <div className="mt-0.5 text-xs text-foreground/70">
+          {metaLine([trackName(item.track), item.phase_title, item.difficulty, item.minutes ? `${item.minutes} min` : null])}
         </div>
       </div>
-    </Section>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={clear} disabled={motivation.isPending} className={buttonClass("ghost", "md")}>
+          Clear
+        </button>
+        <Link href={itemHref(item.id)} aria-label={`Open ${item.title}`} className={buttonClass("outline", "md")}>
+          Open
+        </Link>
+        <button
+          type="button"
+          onClick={start}
+          disabled={timer.isPending || timerActive}
+          aria-label={`Start a block on ${item.title}`}
+          className={buttonClass("ocean", "md")}
+        >
+          Start block
+        </button>
+      </div>
+    </Panel>
   );
 }

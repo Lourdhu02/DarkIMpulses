@@ -20,6 +20,14 @@
    "assisted": 1,
    "leetcode": 1,
    "updated": "2026-12-14T20:44:49"
+  },
+  "dsa-0242": {
+   "status": "done",
+   "first_done": "2026-12-15",
+   "last_review": "2026-12-15",
+   "next_review": "2026-12-16",
+   "step": 1,
+   "updated": "2026-12-15T07:55:12"
   }
  }
 }

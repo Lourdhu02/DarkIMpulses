@@ -56,6 +56,10 @@ def longest_streak(sessions, attempts):
     return best
 
 
+def active_set(store):
+    return active_days(store.sessions(), store.attempts()) | store.work.done_days()
+
+
 def _topic_view(bank, state):
     return {"topic": bank["topic"], "track": bank["track"], "title": bank["title"], "phase": bank["phase"],
             "order": bank["order"], "est_hours": bank["est_hours"], "plan_ref": bank["plan_ref"],
@@ -116,9 +120,9 @@ def overview(store, engine, now=None):
     _, warnings = store.banks()
     warnings = warnings + store.work.items()[1]
     moti = store.motivation
-    active = active_days(sessions, attempts)
-    for d in store.work.done_days():
-        active.add(d)
+    active = active_days(sessions, attempts) | store.work.done_days()
+    if store.rewards:
+        store.rewards.touch(now)
     streak_state = moti.streak(active, today, settings["week_days"])
     plan = moti.plan(today)
     if plan:

@@ -40,15 +40,15 @@ type Outcome = "completed" | "overtime" | "abandoned";
 type Suggested = NonNullable<TimerStop["next"]>;
 
 const NONE = "__none__";
-const trigger = "h-9 w-full rounded-none border-foreground px-3 shadow-none";
-const content = "rounded-none border border-foreground shadow-none ring-0";
-const primary = "h-9 rounded-none px-4";
-const secondary = "h-9 rounded-none border-foreground px-4";
-const ghost = "h-9 rounded-none px-4 underline-offset-4 hover:bg-transparent hover:underline";
-const field = "h-9 rounded-none border-foreground shadow-none";
-const radio = "rounded-none border-foreground shadow-none data-checked:bg-foreground";
-const dialogContent = "rounded-none border border-foreground p-6 shadow-none ring-0 sm:max-w-lg";
-const dialogFooter = "mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-2";
+const trigger = "h-10 w-full border-input bg-card px-3 shadow-none";
+const content = "rounded-xl border border-border shadow-lift ring-0";
+const primary = "h-10 rounded-lg px-5 transition-transform active:scale-[0.97]";
+const secondary = "h-10 rounded-lg border-input bg-card px-5 transition-transform hover:border-foreground active:scale-[0.97]";
+const ghost = "h-10 rounded-lg px-4 text-muted-foreground hover:bg-paper hover:text-foreground";
+const field = "h-10 border-input bg-card shadow-none focus-visible:border-ocean";
+const radio = "border-input shadow-none data-checked:border-ocean data-checked:bg-ocean";
+const dialogContent = "rounded-2xl border border-border p-6 shadow-pop ring-0 sm:max-w-lg";
+const dialogFooter = "mx-0 mb-0 gap-2 border-t-0 bg-transparent p-0 pt-2";
 
 const OUTCOME_LABEL: Record<Outcome, string> = { completed: "Completed", overtime: "Overtime", abandoned: "Abandoned" };
 
@@ -97,15 +97,19 @@ function ItemPicker({
   floorId: string | null;
 }) {
   return (
-    <RadioGroup value={value || NONE} onValueChange={(v) => onChange(v === NONE ? "" : v)} className="gap-0">
-      <div className="flex items-center gap-3 border-b border-border py-2">
+    <RadioGroup
+      value={value || NONE}
+      onValueChange={(v) => onChange(v === NONE ? "" : v)}
+      className="max-h-48 w-full min-w-0 grid-cols-[minmax(0,1fr)] gap-0 overflow-y-auto rounded-lg border border-input bg-card px-3"
+    >
+      <div className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
         <RadioGroupItem value={NONE} id={`${id}-none`} className={radio} />
         <Label htmlFor={`${id}-none`} className="text-sm font-normal">
           No item
         </Label>
       </div>
       {items.map((it) => (
-        <div key={it.id} className="flex items-center gap-3 border-b border-border py-2">
+        <div key={it.id} className="flex items-center gap-3 border-b border-border py-2 last:border-b-0">
           <RadioGroupItem value={it.id} id={`${id}-${it.id}`} className={radio} />
           <Label htmlFor={`${id}-${it.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-normal">
             <span className="label-caps text-foreground">{trackName(it.track)}</span>
@@ -119,7 +123,7 @@ function ItemPicker({
   );
 }
 
-export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: Draft) => void }) {
+export function SessionTimer({ draft, setDraft, className }: { draft: Draft; setDraft: (d: Draft) => void; className?: string }) {
   const { timer, elapsed, remaining, overtime, pausedFor, pauseOver, isLoading } = useLiveTimer();
   const settings = useSettings();
   const topics = useTopics();
@@ -332,15 +336,16 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
   const itemTitle = timer?.item ? (item.data?.title ?? timer.item) : null;
 
   return (
-    <Section label="Focus" title={status} className="col-span-12">
-      <div className="grid grid-cols-12 gap-x-6 gap-y-8">
-        <div className="col-span-12 lg:col-span-7">
-          <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+    <Section label="Focus" title={status} className={cn("col-span-12", className)}>
+      <div className="grid grid-cols-12 gap-x-0 gap-y-6 md:gap-x-8">
+        <div className="col-span-12 min-w-0 md:col-span-5">
+          <div className="flex flex-col items-center gap-5 text-center">
             <FocusRing
               value={active && plan > 0 ? elapsed / plan : 0}
               label={ringLabel}
               muted={!active || (!running && !isBreak)}
-              className={cn("max-w-[260px] shrink-0 sm:w-[240px]", !active && "text-[var(--ash)]")}
+              tone={overtime && !isBreak ? "cherry" : "ocean"}
+              className="w-full max-w-[220px] shrink-0"
             >
               <div className="label-caps">{active ? status : "Idle"}</div>
               <div
@@ -348,8 +353,9 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                 aria-label={ringLabel}
                 className={cn(
                   "mt-2 font-mono text-[2.75rem] leading-none tracking-[-0.04em] tabular-nums sm:text-5xl",
-                  !active && "text-[var(--ash)]",
-                  active && !running && !isBreak && "text-[var(--graphite)]",
+                  !active && "text-ash",
+                  active && !running && !isBreak && "text-graphite",
+                  active && overtime && !isBreak && "text-cherry",
                 )}
               >
                 {clock}
@@ -359,11 +365,11 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
               </div>
             </FocusRing>
 
-            <div className="flex min-w-0 flex-1 flex-col gap-3">
+            <div className="flex w-full min-w-0 flex-col items-center gap-2">
               {active && timer ? (
                 <>
-                  <div className="flex flex-wrap items-baseline gap-x-3 text-lg font-semibold tracking-[-0.01em]">
-                    <span className={cn("h-2 w-2 self-center bg-foreground", running && "animate-pulse")} aria-hidden />
+                  <div className="flex flex-wrap items-baseline justify-center gap-x-3 text-lg font-semibold tracking-[-0.01em]">
+                    <span className={cn("size-2 self-center rounded-full bg-ocean", running && "animate-pulse")} aria-hidden />
                     {isBreak ? (
                       status
                     ) : timer.item && itemTitle ? (
@@ -414,9 +420,9 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
           </div>
         </div>
 
-        <div className="col-span-12 lg:col-span-5">
+        <div className="col-span-12 min-w-0 md:col-span-7">
           {active ? (
-            <div className="flex flex-col gap-3 border-l-2 border-foreground pl-5">
+            <div className="flex flex-col gap-3 rounded-xl border border-ocean-line bg-ocean-soft p-5">
               <div className="flex flex-wrap gap-2">
                 {isBreak ? (
                   <Button type="button" className={primary} disabled={action.isPending} onClick={endBreak}>
@@ -446,7 +452,7 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
               </p>
             </div>
           ) : suggested ? (
-            <div className="flex flex-col gap-3 border-l-2 border-foreground pl-5">
+            <div className="flex flex-col gap-3 rounded-xl border border-ocean-line bg-ocean-soft p-5">
               <div className="text-lg font-semibold tracking-[-0.01em]">
                 {suggested.long ? "Long break" : "Break"}: {suggested.minutes} min
               </div>
@@ -468,7 +474,7 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                 e.preventDefault();
                 startBlock();
               }}
-              className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0"
             >
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="timer-track" className="label-caps">
@@ -483,7 +489,7 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                   </SelectTrigger>
                   <SelectContent className={content}>
                     {TRACKS.map((t) => (
-                      <SelectItem key={t.id} value={t.id} className="rounded-none">
+                      <SelectItem key={t.id} value={t.id} className="">
                         {t.name}
                       </SelectItem>
                     ))}
@@ -554,11 +560,11 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                     <SelectValue placeholder="No specific topic" />
                   </SelectTrigger>
                   <SelectContent className={content}>
-                    <SelectItem value={NONE} className="rounded-none">
+                    <SelectItem value={NONE} className="">
                       No specific topic
                     </SelectItem>
                     {topicOptions.map((t) => (
-                      <SelectItem key={t.topic} value={t.topic} className="rounded-none">
+                      <SelectItem key={t.topic} value={t.topic} className="">
                         <span className="font-mono text-xs text-muted-foreground">{pad(t.order)}</span>
                         {t.title}
                       </SelectItem>
@@ -583,7 +589,7 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                 <Button
                   id="timer-start"
                   type="submit"
-                  className="h-11 w-full rounded-none px-6 text-[0.9375rem] sm:w-auto"
+                  className="h-12 w-full rounded-lg bg-ocean px-7 text-[0.9375rem] text-white transition-[background-color,transform] hover:bg-ocean-deep active:scale-[0.97] sm:w-auto"
                   disabled={!draft.track || !minutesOk || action.isPending}
                 >
                   Start block
@@ -629,7 +635,7 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                 maxLength={500}
                 placeholder="What was hard, what next time?"
                 onChange={(e) => setReflection(e.target.value)}
-                className="min-h-20 rounded-none border-foreground shadow-none"
+                className="min-h-20 border-input bg-card shadow-none focus-visible:border-ocean"
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
@@ -642,11 +648,11 @@ export function SessionTimer({ draft, setDraft }: { draft: Draft; setDraft: (d: 
                     <SelectValue placeholder="No plan" />
                   </SelectTrigger>
                   <SelectContent className={content}>
-                    <SelectItem value={NONE} className="rounded-none">
+                    <SelectItem value={NONE} className="">
                       No plan
                     </SelectItem>
                     {items.map((it) => (
-                      <SelectItem key={it.id} value={it.id} className="rounded-none">
+                      <SelectItem key={it.id} value={it.id} className="">
                         <span className="font-mono text-xs text-muted-foreground">{trackName(it.track)}</span>
                         {it.title}
                       </SelectItem>

@@ -1,11 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { Briefcase, Code2, GitBranch, Globe, Link as LinkIcon, Mail, MapPin, Pencil, Phone } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useProfileMutation } from "@/lib/queries";
-import type { Profile } from "@/lib/types";
+import type { Profile, Rewards } from "@/lib/types";
+import { Bar, CountUp, Panel, buttonClass } from "@/components/kit";
+import { LevelRing } from "@/components/rewards/parts";
 import { Avatar } from "./avatar";
 import { AreaField, TextField, failToast, inputClass } from "./shared";
 
@@ -47,57 +51,99 @@ const same = (a: Draft, b: Draft) => (Object.keys(a) as (keyof Draft)[]).every((
 
 const bare = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
-const titleClass = "text-[clamp(2.5rem,5vw,4.5rem)] font-semibold leading-[0.95] tracking-[-0.035em]";
 const linkClass = "underline-offset-4 hover:underline";
-const smallButton = "inline-flex h-8 items-center border border-foreground px-3 text-xs font-medium hover:bg-foreground hover:text-background disabled:opacity-50";
+const smallButton = buttonClass("outline", "sm");
+
+const CONTACT_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
+  mail: Mail,
+  phone: Phone,
+  github: GitBranch,
+  leetcode: Code2,
+  linkedin: Briefcase,
+  website: Globe,
+  extra: LinkIcon,
+};
 
 function ContactRow({ profile }: { profile: Profile }) {
-  const items: { key: string; href: string; text: string }[] = [
-    ...profile.emails.map((e) => ({ key: `mail-${e}`, href: `mailto:${e}`, text: e })),
-    ...(profile.phone ? [{ key: "phone", href: `tel:${profile.phone.replace(/\s+/g, "")}`, text: profile.phone }] : []),
-    ...LINK_KEYS.filter((k) => profile[k]).map((k) => ({ key: k, href: profile[k], text: LINK_LABEL[k] })),
-    ...profile.links.map((l) => ({ key: `extra-${l.id}`, href: l.url, text: l.label })),
+  const items: { key: string; kind: string; href: string; text: string }[] = [
+    ...profile.emails.map((e) => ({ key: `mail-${e}`, kind: "mail", href: `mailto:${e}`, text: e })),
+    ...(profile.phone ? [{ key: "phone", kind: "phone", href: `tel:${profile.phone.replace(/\s+/g, "")}`, text: profile.phone }] : []),
+    ...LINK_KEYS.filter((k) => profile[k]).map((k) => ({ key: k, kind: k, href: profile[k], text: LINK_LABEL[k] })),
+    ...profile.links.map((l) => ({ key: `extra-${l.id}`, kind: "extra", href: l.url, text: l.label })),
   ];
-  if (!items.length) return <p className="text-sm text-muted-foreground">No contact details yet.</p>;
+  if (!items.length) return <p className="text-sm text-muted-foreground">No contact details yet. Edit the profile to add them.</p>;
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-      {items.map((i) => (
-        <li key={i.key}>
-          <a
-            href={i.href}
-            target={i.href.startsWith("http") ? "_blank" : undefined}
-            rel={i.href.startsWith("http") ? "noreferrer" : undefined}
-            title={i.href.startsWith("http") ? bare(i.href) : undefined}
-            className={linkClass}
-          >
-            {i.text}
-          </a>
-        </li>
-      ))}
+    <ul className="flex flex-wrap gap-2">
+      {items.map((i) => {
+        const Icon = CONTACT_ICON[i.kind] ?? LinkIcon;
+        const external = i.href.startsWith("http");
+        return (
+          <li key={i.key}>
+            <a
+              href={i.href}
+              target={external ? "_blank" : undefined}
+              rel={external ? "noreferrer" : undefined}
+              title={external ? bare(i.href) : undefined}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium transition-colors hover:border-ocean hover:text-ocean-deep"
+            >
+              <Icon className="size-3.5" />
+              {i.text}
+            </a>
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-function ViewCard({ profile, onEdit }: { profile: Profile; onEdit: () => void }) {
+function ViewCard({ profile, rewards, onEdit }: { profile: Profile; rewards?: Rewards; onEdit: () => void }) {
   return (
-    <div className="flex flex-col gap-6 sm:flex-row sm:gap-8">
-      <Avatar profile={profile} />
-      <div className="flex min-w-0 flex-1 flex-col gap-4">
-        <div className="flex items-start justify-between gap-6">
-          <h2 className={titleClass}>{profile.name || <span className="text-muted-foreground">No name yet</span>}</h2>
-          <button type="button" onClick={onEdit} className={smallButton}>
-            Edit
-          </button>
-        </div>
-        {(profile.headline || profile.location) && (
-          <div className="flex flex-col gap-1">
-            {profile.headline && <p className="text-lg leading-snug">{profile.headline}</p>}
-            {profile.location && <p className="text-sm text-muted-foreground">{profile.location}</p>}
+    <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
+      <div className="flex min-w-0 flex-1 flex-col gap-5 sm:flex-row sm:gap-6">
+        <Avatar profile={profile} />
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] font-semibold leading-[1.05] tracking-[-0.03em]">
+                {profile.name || <span className="text-muted-foreground">No name yet</span>}
+              </h2>
+              {profile.headline && <p className="mt-1.5 text-base leading-snug">{profile.headline}</p>}
+              {profile.location && (
+                <p className="mt-1 inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <MapPin className="size-3.5" />
+                  {profile.location}
+                </p>
+              )}
+            </div>
+            <button type="button" onClick={onEdit} className={smallButton}>
+              <Pencil className="size-3.5" />
+              Edit
+            </button>
           </div>
-        )}
-        <ContactRow profile={profile} />
-        {profile.summary && <p className="max-w-[62ch] text-[0.9375rem] leading-relaxed text-muted-foreground">{profile.summary}</p>}
+          <ContactRow profile={profile} />
+          {profile.summary && <p className="max-w-[66ch] text-sm leading-relaxed text-muted-foreground">{profile.summary}</p>}
+        </div>
       </div>
+      {rewards && (
+        <Link
+          href="/rewards/"
+          className="lift flex shrink-0 items-center gap-4 rounded-xl border border-cherry-line bg-card p-4 lg:w-[300px]"
+          aria-label={`Level ${rewards.level.level}, ${rewards.xp} XP. Open rewards`}
+        >
+          <LevelRing rewards={rewards} size={88} />
+          <div className="min-w-0 flex-1">
+            <div className="label-caps text-cherry-deep">{rewards.level.title}</div>
+            <div className="mt-1 flex items-baseline gap-1">
+              <CountUp value={rewards.xp} className="numeral text-3xl" />
+              <span className="text-xs font-medium text-muted-foreground">XP</span>
+            </div>
+            <Bar value={rewards.level.into} max={rewards.level.need} tone="cherry" className="mt-2" label="Progress to next level" />
+            <div className="mt-1.5 text-xs text-muted-foreground">
+              {rewards.level.to_next} to level {rewards.level.level + 1}
+            </div>
+          </div>
+        </Link>
+      )}
     </div>
   );
 }
@@ -133,7 +179,7 @@ function ExtraLinks({ profile }: { profile: Profile }) {
     <div className="flex flex-col gap-4">
       <div className="label-caps">Extra links</div>
       {profile.links.length ? (
-        <ul className="flex flex-col divide-y divide-border border-y border-border text-sm">
+        <ul className="flex flex-col divide-y divide-border rounded-lg border border-border px-3 text-sm">
           {profile.links.map((l) => (
             <li key={l.id} className="flex items-center gap-4 py-2">
               <span className="w-32 shrink-0 truncate font-medium">{l.label}</span>
@@ -144,7 +190,7 @@ function ExtraLinks({ profile }: { profile: Profile }) {
                 type="button"
                 disabled={extra.isPending}
                 onClick={() => remove(l.id, l.label)}
-                className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50"
+                className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-cherry hover:underline disabled:opacity-50"
               >
                 Delete
               </button>
@@ -170,7 +216,7 @@ function ExtraLinks({ profile }: { profile: Profile }) {
         <button
           type="submit"
           disabled={extra.isPending || !label.trim() || !url.trim()}
-          className="inline-flex h-9 items-center border border-foreground px-4 text-sm font-medium disabled:opacity-50"
+          className={buttonClass("outline", "md")}
         >
           Add link
         </button>
@@ -229,7 +275,7 @@ function EditCard({ profile, onDone }: { profile: Profile; onDone: () => void })
       <div className="flex min-w-0 flex-1 flex-col gap-10">
         <form onSubmit={submit} noValidate className="flex flex-col gap-6">
           <div className="flex items-center justify-between gap-6">
-            <div className="label-caps">Editing</div>
+            <div className="label-caps text-ocean-deep">Editing profile</div>
             <div className="flex items-center gap-2">
               <button type="button" onClick={onDone} disabled={save.isPending} className={smallButton}>
                 Cancel
@@ -237,7 +283,7 @@ function EditCard({ profile, onDone }: { profile: Profile; onDone: () => void })
               <button
                 type="submit"
                 disabled={save.isPending}
-                className="inline-flex h-8 items-center bg-foreground px-3 text-xs font-medium text-background disabled:opacity-50"
+                className={buttonClass("solid", "sm")}
               >
                 {save.isPending ? "Saving…" : "Save"}
               </button>
@@ -264,7 +310,7 @@ function EditCard({ profile, onDone }: { profile: Profile; onDone: () => void })
               />
             ))}
           </div>
-          <span className="text-xs text-muted-foreground" aria-live="polite">
+          <span className="text-xs text-cherry-deep" aria-live="polite">
             {dirty ? "Unsaved changes" : ""}
           </span>
         </form>
@@ -274,11 +320,15 @@ function EditCard({ profile, onDone }: { profile: Profile; onDone: () => void })
   );
 }
 
-export function ProfileCard({ profile }: { profile: Profile }) {
+export function ProfileCard({ profile, rewards, className }: { profile: Profile; rewards?: Rewards; className?: string }) {
   const [editing, setEditing] = useState(false);
   return (
-    <section className="border-t border-foreground pt-6">
-      {editing ? <EditCard profile={profile} onDone={() => setEditing(false)} /> : <ViewCard profile={profile} onEdit={() => setEditing(true)} />}
-    </section>
+    <Panel className={className}>
+      {editing ? (
+        <EditCard profile={profile} onDone={() => setEditing(false)} />
+      ) : (
+        <ViewCard profile={profile} rewards={rewards} onEdit={() => setEditing(true)} />
+      )}
+    </Panel>
   );
 }

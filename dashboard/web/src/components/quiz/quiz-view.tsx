@@ -3,19 +3,23 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ErrorState, LoadingBlock, Notice, PageHeader, Section, Stat } from "@/components/swiss";
+import { ClipboardList, Keyboard, Lock, Maximize, ShieldCheck } from "lucide-react";
+import { EmptyState, ErrorState, LoadingBlock, Notice, PageHeader, StatusMark } from "@/components/swiss";
 import { Markdown } from "@/components/swiss/markdown";
-import { Button } from "@/components/ui/button";
+import { Chip, CountUp, Panel, PanelHeader, Stagger, buttonClass } from "@/components/kit";
 import { ApiError } from "@/lib/api";
-import { TYPE_LABEL, fmtDateTime, pad, resultHref, trackHref, trackName } from "@/lib/format";
+import { TYPE_LABEL, fmtDateTime, resultHref, trackHref, trackName } from "@/lib/format";
 import { useQuizInfo } from "@/lib/queries";
 import type { QuestionType, QuizInfo } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { LiveQuiz } from "./live-quiz";
 import { QuizSession, type ReviewOut } from "./session";
 
-const btn = "h-9 rounded-none px-4";
-const outlineBtn = cn(btn, "border-foreground");
+const frame = "mx-auto w-full max-w-5xl";
+const narrow = "mx-auto w-full max-w-2xl";
+
+const fmtBest = (score: number | null | undefined) =>
+  score === null || score === undefined ? "—" : `${Math.round(score * 10) / 10}%`;
 
 export function QuizView() {
   const topic = useSearchParams().get("topic") ?? "";
@@ -43,25 +47,31 @@ function QuizRunner({ topic }: { topic: string }) {
 
   if (screen.kind === "grading") {
     return (
-      <div>
-        <PageHeader index={2} kicker={attempt?.title ?? "Quiz"} title="Grading" />
-        <p role="status" className="text-sm text-muted-foreground">
-          Checking answers and running code tests. This can take a few seconds.
-        </p>
+      <div className={narrow}>
+        <PageHeader kicker={attempt?.title ?? "Quiz"} title="Grading" />
+        <div className="surface flex flex-col gap-4 p-5 sm:p-6">
+          <p role="status" className="flex items-center gap-2.5 text-sm text-muted-foreground">
+            <span aria-hidden className="size-2 shrink-0 animate-pulse rounded-full bg-ocean" />
+            Checking answers and running code tests. This can take a few seconds.
+          </p>
+          <LoadingBlock rows={2} />
+        </div>
       </div>
     );
   }
 
   if (screen.kind === "submit-failed") {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader index={2} kicker={attempt?.title ?? "Quiz"} title="Submit failed" />
-        <ErrorState error={screen.error} />
-        <p className="text-sm">If the deadline had passed, the attempt is recorded as abandoned.</p>
-        <div>
-          <Button asChild variant="outline" className={outlineBtn}>
-            <Link href={attempt ? trackHref(attempt.track) : "/tracks/"}>Back to track</Link>
-          </Button>
+      <div className={narrow}>
+        <PageHeader kicker={attempt?.title ?? "Quiz"} title="Submit failed" />
+        <div className="surface flex flex-col gap-4 p-5 sm:p-6">
+          <ErrorState error={screen.error} />
+          <p className="text-sm">If the deadline had passed, the attempt is recorded as abandoned.</p>
+          <div>
+            <Link href={attempt ? trackHref(attempt.track) : "/tracks/"} className={buttonClass("outline")}>
+              Back to track
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -71,13 +81,26 @@ function QuizRunner({ topic }: { topic: string }) {
 
   if (!topic) {
     return (
-      <div className="flex flex-col gap-6">
-        <PageHeader index={2} back={{ href: "/tracks/", label: "Tracks" }} title="No quiz chosen" />
-        <p className="text-sm text-muted-foreground">Open a quiz from a track page.</p>
+      <div className={narrow}>
+        <PageHeader back={{ href: "/tracks/", label: "Tracks" }} title="No quiz chosen" />
+        <EmptyState title="No quiz chosen">
+          Open a quiz from a track page.
+          <div className="mt-4">
+            <Link href="/tracks/" className={buttonClass("solid", "sm")}>
+              Go to tracks
+            </Link>
+          </div>
+        </EmptyState>
       </div>
     );
   }
-  if (info.isPending) return <LoadingBlock rows={6} />;
+  if (info.isPending) {
+    return (
+      <div className={frame}>
+        <LoadingBlock rows={6} />
+      </div>
+    );
+  }
   if (info.error) return <StartError error={info.error} info={null} />;
 
   return <Rules info={info.data} session={session} starting={state.starting} startError={state.startError} />;
@@ -88,22 +111,23 @@ function StartError({ error, info }: { error: unknown; info: QuizInfo | null }) 
   const locked = typeof api?.body.locked_until === "string" ? api.body.locked_until : null;
   const message = error instanceof Error ? error.message : "Something went wrong.";
   return (
-    <div className="flex flex-col gap-8">
+    <div className={narrow}>
       <PageHeader
-        index={2}
         back={info ? { href: trackHref(info.track), label: trackName(info.track) } : { href: "/tracks/", label: "Tracks" }}
         title={api?.code === "violation" ? "Attempt ended" : "The quiz cannot start"}
       />
-      <Notice tone="strong">
-        <p>
-          {message}
-          {locked ? ` It unlocks on ${fmtDateTime(locked)}.` : ""}
-        </p>
-      </Notice>
-      <div>
-        <Button asChild variant="outline" className={outlineBtn}>
-          <Link href={info ? trackHref(info.track) : "/tracks/"}>Back to track</Link>
-        </Button>
+      <div className="surface flex flex-col gap-4 p-5 sm:p-6">
+        <Notice tone="strong">
+          <p>
+            {message}
+            {locked ? ` It unlocks on ${fmtDateTime(locked)}.` : ""}
+          </p>
+        </Notice>
+        <div>
+          <Link href={info ? trackHref(info.track) : "/tracks/"} className={buttonClass("outline")}>
+            Back to track
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -113,24 +137,24 @@ function ViolationScreen({ reason, track, attemptId }: { reason: string; track: 
   const first = useRef<HTMLAnchorElement>(null);
   useEffect(() => first.current?.focus(), []);
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader index={2} kicker="Quiz" title="Attempt ended" />
-      <Notice tone="strong" title="Rule broken">
-        <p>{reason}.</p>
-      </Notice>
-      <p className="max-w-[62ch] text-[0.9375rem] leading-relaxed">
-        The attempt is recorded as a violation and counts as a fail. The topic is locked for the cooldown period before you
-        can try again.
-      </p>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild className={btn}>
-          <Link ref={first} href={trackHref(track)}>
+    <div className={narrow}>
+      <PageHeader kicker="Quiz" title="Attempt ended" />
+      <div className="surface flex flex-col gap-4 p-5 sm:p-6">
+        <Notice tone="strong" title="Rule broken">
+          <p>{reason}.</p>
+        </Notice>
+        <p className="max-w-[62ch] text-sm leading-relaxed">
+          The attempt is recorded as a violation and counts as a fail. The topic is locked for the cooldown period before
+          you can try again.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Link ref={first} href={trackHref(track)} className={buttonClass("solid")}>
             Back to track
           </Link>
-        </Button>
-        <Button asChild variant="outline" className={outlineBtn}>
-          <Link href={resultHref(attemptId)}>View record</Link>
-        </Button>
+          <Link href={resultHref(attemptId)} className={buttonClass("outline")}>
+            View record
+          </Link>
+        </div>
       </div>
     </div>
   );
@@ -146,6 +170,19 @@ const RULES = (info: QuizInfo, kinds: string) => [
   `A fail or a violation locks this topic for ${info.cooldown_hours} hours.`,
 ];
 
+function Fact({ label, value, unit, hint }: { label: string; value: React.ReactNode; unit?: string; hint?: string }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-paper p-3">
+      <div className="label-caps">{label}</div>
+      <div className="mt-1.5 flex items-baseline gap-1">
+        <span className="numeral text-3xl">{value}</span>
+        {unit && <span className="text-xs font-medium text-muted-foreground">{unit}</span>}
+      </div>
+      {hint && <div className="mt-1.5 truncate text-xs text-muted-foreground">{hint}</div>}
+    </div>
+  );
+}
+
 function Rules({
   info,
   session,
@@ -158,88 +195,133 @@ function Rules({
   startError: string | null;
 }) {
   const locked = info.state.locked_until;
-  const kinds = Object.entries(info.types)
-    .map(([k, n]) => `${n} ${TYPE_LABEL[k as QuestionType].toLowerCase()}`)
-    .join(", ");
+  const types = Object.entries(info.types) as [QuestionType, number][];
+  const kinds = types.map(([k, n]) => `${n} ${TYPE_LABEL[k].toLowerCase()}`).join(", ");
 
   return (
-    <div className="flex flex-col gap-16">
+    <div className={frame}>
       <PageHeader
-        index={2}
         back={{ href: trackHref(info.track), label: trackName(info.track) }}
         title={info.title}
         description={
           <>
-            {trackName(info.track)} <span className="text-[var(--ash)]">·</span> {info.phase}
+            {trackName(info.track)} <span className="text-ash">·</span> {info.phase}
           </>
         }
       />
 
-      <div className="grid grid-cols-12 gap-x-6 gap-y-10">
-        <Stat
-          className="col-span-12 sm:col-span-4"
-          size="xl"
-          label="Questions"
-          value={info.draw}
-          hint={`Drawn from a pool of ${info.pool}`}
-        />
-        <Stat className="col-span-12 sm:col-span-4" size="xl" label="Time limit" value={info.time_limit_min} unit="min" />
-        <Stat className="col-span-12 sm:col-span-4" size="xl" label="Pass mark" value={info.pass_mark} unit="%" />
-      </div>
+      <Stagger className="grid grid-cols-12 items-start gap-5">
+        <Panel className="col-span-12 flex flex-col gap-5 lg:col-span-5">
+          <PanelHeader
+            label="The quiz"
+            icon={<ClipboardList className="size-4 text-ocean" />}
+            actions={<StatusMark status={info.state.status} />}
+            className="mb-0"
+          />
 
-      {(locked || info.attempt_open) && (
-        <div className="flex flex-col gap-3">
-          {locked && (
-            <Notice title="Locked.">
-              The last attempt did not pass. You can try again on {fmtDateTime(locked)}.
-            </Notice>
+          <div className="grid grid-cols-2 gap-3">
+            <Fact label="Questions" value={<CountUp value={info.draw} />} hint={`Drawn from a pool of ${info.pool}`} />
+            <Fact label="Time limit" value={<CountUp value={info.time_limit_min} />} unit="min" hint="Server clock" />
+            <Fact label="Pass mark" value={<CountUp value={info.pass_mark} />} unit="%" />
+            <Fact label="Cooldown" value={<CountUp value={info.cooldown_hours} />} unit="h" hint="After a fail or violation" />
+          </div>
+
+          <div>
+            <div className="label-caps mb-2">Question types in the pool</div>
+            <div className="flex flex-wrap gap-2">
+              {types.map(([k, n]) => (
+                <Chip key={k}>
+                  {TYPE_LABEL[k]}
+                  <span className="font-mono text-muted-foreground">{n}</span>
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          <dl className="grid grid-cols-3 gap-3 border-t border-border pt-4">
+            {[
+              ["Best", fmtBest(info.state.best)],
+              ["Last", fmtBest(info.state.last_score)],
+              ["Attempts", String(info.state.attempts)],
+            ].map(([k, v]) => (
+              <div key={k} className="min-w-0">
+                <dt className="label-caps">{k}</dt>
+                <dd className="mt-1 font-mono text-sm font-semibold tabular-nums">{v}</dd>
+              </div>
+            ))}
+          </dl>
+
+          {(locked || info.attempt_open) && (
+            <div className="flex flex-col gap-3">
+              {locked && (
+                <Notice title="Locked.">
+                  The last attempt did not pass. You can try again on {fmtDateTime(locked)}.
+                </Notice>
+              )}
+              {info.attempt_open && (
+                <Notice tone="strong" title="An attempt is already open.">
+                  Starting again here ends that attempt as a violation.
+                </Notice>
+              )}
+            </div>
           )}
-          {info.attempt_open && (
-            <Notice tone="strong" title="An attempt is already open.">
-              Starting again here ends that attempt as a violation.
-            </Notice>
-          )}
-        </div>
-      )}
 
-      <Section label="Rules">
-        <ol className="flex flex-col">
-          {RULES(info, kinds).map((rule, i) => (
-            <li key={i} className="grid grid-cols-[2.5rem_1fr] gap-x-4 border-b border-border py-3 text-[0.9375rem] leading-relaxed">
-              <span className="font-mono text-xs leading-7 text-muted-foreground">{pad(i + 1)}</span>
-              <span className="max-w-[72ch]">{rule}</span>
-            </li>
-          ))}
-        </ol>
-        <p className="mt-4 text-sm text-muted-foreground">
-          Keyboard: <kbd className="font-mono text-foreground">Alt+N</kbd> next question,{" "}
-          <kbd className="font-mono text-foreground">Alt+P</kbd> previous. In the code editor Tab indents, so use these to
-          move on.
-        </p>
-      </Section>
+          <div className="flex flex-col gap-3">
+            {startError && <Notice tone="strong">{startError}</Notice>}
+            <button
+              type="button"
+              className={buttonClass("ocean", "lg", "w-full")}
+              disabled={!!locked || starting}
+              onClick={() => void session.start()}
+            >
+              {locked ? <Lock className="size-4" aria-hidden /> : <Maximize className="size-4" aria-hidden />}
+              Enter fullscreen and start
+            </button>
+            <Link href={trackHref(info.track)} className={buttonClass("ghost", "md", "w-full")}>
+              Not now
+            </Link>
+          </div>
+        </Panel>
 
-      <div className="grid grid-cols-12 gap-x-6 gap-y-4">
-        <Notice className="col-span-12 lg:col-span-8" title="What this does and does not do.">
-          These checks make looking things up on this computer costly. They cannot see a phone, a second computer or a book
-          on the desk. The result only means something if you answer unaided.
-        </Notice>
-        <p className="col-span-12 text-sm text-muted-foreground lg:col-span-8">
-          Before you start, silence notifications and close anything that might take focus: a pop-up that grabs focus counts
-          as leaving.
-        </p>
-      </div>
+        <Panel className="col-span-12 flex flex-col gap-5 lg:col-span-7">
+          <PanelHeader label="Rules" icon={<ShieldCheck className="size-4 text-ocean" />} className="mb-0" />
+          <ol className="flex flex-col gap-3">
+            {RULES(info, kinds).map((rule, i) => (
+              <li key={i} className="grid grid-cols-[1.75rem_1fr] gap-x-3 text-sm leading-relaxed">
+                <span className="grid size-6 place-items-center rounded-full bg-paper font-mono text-[0.6875rem] font-semibold text-graphite">
+                  {i + 1}
+                </span>
+                <span className="max-w-[72ch]">{rule}</span>
+              </li>
+            ))}
+          </ol>
+          <p className="flex items-start gap-2.5 rounded-lg bg-paper px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+            <Keyboard className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              <kbd className="rounded border border-border bg-card px-1 font-mono text-foreground">Alt+N</kbd> next question,{" "}
+              <kbd className="rounded border border-border bg-card px-1 font-mono text-foreground">Alt+P</kbd> previous. In the
+              code editor Tab indents, so use these to move on.
+            </span>
+          </p>
+          <Notice title="What this does and does not do.">
+            These checks make looking things up on this computer costly. They cannot see a phone, a second computer or a
+            book on the desk. The result only means something if you answer unaided.
+          </Notice>
+          <p className="text-sm text-muted-foreground">
+            Before you start, silence notifications and close anything that might take focus: a pop-up that grabs focus
+            counts as leaving.
+          </p>
+        </Panel>
+      </Stagger>
+    </div>
+  );
+}
 
-      <div className="flex flex-col gap-4 border-t border-foreground pt-6">
-        {startError && <Notice tone="strong">{startError}</Notice>}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" className={btn} disabled={!!locked || starting} onClick={() => void session.start()}>
-            Enter fullscreen and start
-          </Button>
-          <Button asChild variant="ghost" className={cn(btn, "hover:bg-transparent hover:underline")}>
-            <Link href={trackHref(info.track)}>Not now</Link>
-          </Button>
-        </div>
-      </div>
+function AnswerBlock({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div className="label-caps">{label}</div>
+      <div className="h-full rounded-lg border border-border bg-paper px-4 py-3 text-sm leading-relaxed">{children}</div>
     </div>
   );
 }
@@ -268,70 +350,78 @@ function RubricReview({ session, out, title }: { session: QuizSession; out: Revi
   };
 
   return (
-    <div className="flex flex-col gap-16">
+    <div className={frame}>
       <PageHeader
-        index={2}
         kicker={title}
         title="Mark your written answers"
         description="The proctored part is over. Compare each answer with the model answer and tick only what you actually wrote. Do this now: if you leave, unticked answers score zero after 30 minutes."
       />
-      {out.items.map((item, n) => {
-        const blank = !item.your_answer.trim();
-        return (
-          <Section key={item.id} label={`Written answer ${n + 1} of ${out.items.length}`}>
-            <div className="flex flex-col gap-8">
-              <Markdown className="text-[1.0625rem]">{item.prompt}</Markdown>
-              <div className="grid grid-cols-12 gap-x-6 gap-y-8">
-                <div className="col-span-12 lg:col-span-6">
-                  <div className="label-caps mb-2">Your answer</div>
-                  <div className="border-l-2 border-foreground bg-[var(--paper)] px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">
-                    {blank ? "No answer given." : item.your_answer}
-                  </div>
-                </div>
-                <div className="col-span-12 lg:col-span-6">
-                  <div className="label-caps mb-2">Model answer</div>
-                  <div className="border-l-2 border-foreground bg-[var(--paper)] px-4 py-3">
-                    <Markdown className="text-sm">{item.model_answer}</Markdown>
-                  </div>
-                </div>
+      <Stagger className="grid grid-cols-12 gap-5">
+        {out.items.map((item, n) => {
+          const blank = !item.your_answer.trim();
+          const picked = ticks[item.id]?.length ?? 0;
+          return (
+            <Panel key={item.id} className="col-span-12 flex flex-col gap-5">
+              <PanelHeader
+                label={`Written answer ${n + 1} of ${out.items.length}`}
+                actions={
+                  <Chip tone={picked > 0 ? "ocean" : "neutral"}>
+                    {picked} of {item.rubric.length} ticked
+                  </Chip>
+                }
+                className="mb-0"
+              />
+              <Markdown className="text-base">{item.prompt}</Markdown>
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                <AnswerBlock label="Your answer">
+                  <div className="whitespace-pre-wrap">{blank ? "No answer given." : item.your_answer}</div>
+                </AnswerBlock>
+                <AnswerBlock label="Model answer">
+                  <Markdown className="text-sm">{item.model_answer}</Markdown>
+                </AnswerBlock>
               </div>
               <fieldset className="m-0 border-0 p-0">
-                <legend className="label-caps mb-3">
+                <legend className="label-caps mb-2">
                   {blank ? "No answer, so no points can be ticked" : "Tick each point your answer really covered"}
                 </legend>
-                <div className="flex flex-col">
-                  {item.rubric.map((point, i) => (
-                    <label
-                      key={i}
-                      className={cn(
-                        "flex items-start gap-4 border-b border-border py-3",
-                        blank ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:bg-[var(--paper)]",
-                      )}
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={blank}
-                        checked={ticks[item.id]?.includes(i) ?? false}
-                        onChange={(e) => toggle(item.id, i, e.target.checked)}
-                        className="mt-1 size-4 shrink-0 accent-foreground"
-                      />
-                      <Markdown className="min-w-0 flex-1 text-sm">{point}</Markdown>
-                    </label>
-                  ))}
+                <div className="flex flex-col gap-1.5">
+                  {item.rubric.map((point, i) => {
+                    const on = ticks[item.id]?.includes(i) ?? false;
+                    return (
+                      <label
+                        key={i}
+                        className={cn(
+                          "flex items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors",
+                          on ? "border-ocean-line bg-ocean-soft" : "border-border bg-card",
+                          blank ? "cursor-not-allowed opacity-50" : "cursor-pointer hover:border-ocean-line",
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={blank}
+                          checked={on}
+                          onChange={(e) => toggle(item.id, i, e.target.checked)}
+                          className="mt-1 size-4 shrink-0 accent-ocean"
+                        />
+                        <Markdown className="min-w-0 flex-1 text-sm">{point}</Markdown>
+                      </label>
+                    );
+                  })}
                 </div>
               </fieldset>
-            </div>
-          </Section>
-        );
-      })}
-      <div className="flex flex-col gap-4 border-t border-foreground pt-6">
-        {error !== null && <ErrorState error={error} />}
-        <div>
-          <Button type="button" className={btn} disabled={saving} onClick={() => void save()}>
-            Save and see results
-          </Button>
-        </div>
-      </div>
+            </Panel>
+          );
+        })}
+        <Panel className="col-span-12 flex flex-col gap-4">
+          {error !== null && <ErrorState error={error} />}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted-foreground">Saving records the ticks and opens the result.</p>
+            <button type="button" className={buttonClass("ocean", "lg")} disabled={saving} onClick={() => void save()}>
+              Save and see results
+            </button>
+          </div>
+        </Panel>
+      </Stagger>
     </div>
   );
 }

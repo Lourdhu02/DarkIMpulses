@@ -5,15 +5,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-export const inputClass = "h-9 rounded-none border-foreground shadow-none";
-export const textareaClass = "min-h-24 rounded-none border-foreground shadow-none";
-export const primary = "h-9 rounded-none px-4";
-export const secondary = "h-9 rounded-none border-foreground px-4";
-export const dialogClass = "rounded-none border border-foreground p-6 shadow-none ring-0";
-export const footerClass = "mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-2";
-export const selectTrigger = "h-9 w-full rounded-none border-foreground px-3 shadow-none";
-export const selectContent = "rounded-none border border-foreground shadow-none ring-0";
-export const thClass = "label-caps h-9 border-b border-foreground px-2 text-left align-bottom font-semibold first:pl-0";
+export const inputClass = "h-10 border-input bg-card shadow-none focus-visible:border-ocean";
+export const textareaClass = "min-h-24 border-input bg-card shadow-none focus-visible:border-ocean";
+export const primary = "h-9 px-4";
+export const secondary = "h-9 border-input px-4";
+export const dialogClass = "rounded-2xl border border-border p-6 shadow-pop ring-0";
+export const footerClass = "mx-0 mb-0 gap-2 border-t-0 bg-transparent p-0 pt-2";
+export const selectTrigger = "h-10 w-full border-input bg-card px-3 shadow-none";
+export const selectContent = "rounded-xl border border-border shadow-lift ring-0";
+export const thClass = "label-caps h-9 border-b border-border px-2 text-left align-bottom font-semibold first:pl-0";
 export const tdClass = "border-b border-border px-2 py-2.5 align-middle first:pl-0";
 
 export const failToast = (err: unknown) => (err instanceof Error ? err.message : "Request failed");
@@ -137,7 +137,7 @@ export function SaveRow({
       <button
         type="submit"
         disabled={pending || !dirty}
-        className="inline-flex h-9 items-center bg-foreground px-4 text-sm font-medium text-background disabled:opacity-50"
+        className="inline-flex h-9 items-center rounded-lg bg-foreground px-4 text-sm font-medium text-background transition-transform active:scale-[0.97] disabled:opacity-50"
       >
         {pending ? "Saving…" : label}
       </button>
@@ -146,7 +146,7 @@ export function SaveRow({
           type="button"
           disabled={pending || !dirty}
           onClick={onReset}
-          className="inline-flex h-9 items-center border border-foreground px-4 text-sm font-medium disabled:opacity-50"
+          className="inline-flex h-9 items-center rounded-lg border border-input bg-card px-4 text-sm font-medium transition-colors hover:border-foreground disabled:opacity-50"
         >
           Reset
         </button>

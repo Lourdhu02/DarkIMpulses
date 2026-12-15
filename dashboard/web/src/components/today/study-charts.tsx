@@ -5,14 +5,28 @@ import { addDays, format, startOfDay } from "date-fns";
 import { Bar, CartesianGrid, Cell, ComposedChart, Line, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { CalendarHeatmap } from "@/components/charts/calendar-heatmap";
-import { ASH, INK, axis, grid } from "@/components/charts/theme";
+import { axis, grid } from "@/components/charts/theme";
 import { LoadingBlock, Section } from "@/components/swiss";
 import { fmtMinutes } from "@/lib/format";
 import { useSettings } from "@/lib/queries";
 
-const config = { minutes: { label: "Minutes", color: INK }, target: { label: "Target", color: INK } } satisfies ChartConfig;
+const MET = "var(--ocean)";
+const BELOW = "var(--ash)";
+const TARGET = "var(--cherry)";
 
-export function StudyHeatmap({ days, target, loading }: { days: Record<string, number>; target: number; loading: boolean }) {
+const config = { minutes: { label: "Minutes", color: MET }, target: { label: "Target", color: TARGET } } satisfies ChartConfig;
+
+export function StudyHeatmap({
+  days,
+  target,
+  loading,
+  className,
+}: {
+  days: Record<string, number>;
+  target: number;
+  loading: boolean;
+  className?: string;
+}) {
   const { total, active } = useMemo(() => {
     const cutoff = format(addDays(new Date(), -26 * 7), "yyyy-MM-dd");
     const recent = Object.entries(days).filter(([k]) => k >= cutoff);
@@ -20,24 +34,34 @@ export function StudyHeatmap({ days, target, loading }: { days: Record<string, n
   }, [days]);
 
   return (
-    <Section label="Study calendar" title="Last 26 weeks" className="col-span-12">
+    <Section label="Study calendar" title="Last 26 weeks" className={className}>
       {loading ? (
         <LoadingBlock rows={2} />
       ) : (
         <>
-          <p className="mb-6 text-sm text-muted-foreground">
+          <p className="mb-5 text-sm text-muted-foreground">
             {active
               ? `${fmtMinutes(total)} across ${active} active day${active === 1 ? "" : "s"}.`
               : "No study logged in the last 26 weeks yet."}
           </p>
-          <CalendarHeatmap days={days} weeks={26} target={target} />
+          <CalendarHeatmap days={days} weeks={26} target={target} cell={15} gap={4} />
         </>
       )}
     </Section>
   );
 }
 
-export function FortnightChart({ days, target, loading }: { days: Record<string, number>; target: number; loading: boolean }) {
+export function FortnightChart({
+  days,
+  target,
+  loading,
+  className,
+}: {
+  days: Record<string, number>;
+  target: number;
+  loading: boolean;
+  className?: string;
+}) {
   const settings = useSettings().data;
   const data = useMemo(() => {
     const today = startOfDay(new Date());
@@ -54,7 +78,7 @@ export function FortnightChart({ days, target, loading }: { days: Record<string,
   const avg = data.reduce((s, d) => s + d.minutes, 0) / data.length;
 
   return (
-    <Section label="Last 14 days" title="Minutes per day" className="col-span-12">
+    <Section label="Last 14 days" title="Minutes per day" className={className}>
       {loading ? (
         <LoadingBlock rows={4} />
       ) : (
@@ -71,7 +95,7 @@ export function FortnightChart({ days, target, loading }: { days: Record<string,
                 cursor={{ fill: "var(--paper)" }}
                 content={
                   <ChartTooltipContent
-                    className="rounded-none border-foreground shadow-none"
+                    className="rounded-lg border-border bg-card shadow-lift"
                     hideIndicator
                     formatter={(value, name) => (
                       <span className="flex w-full justify-between gap-4">
@@ -82,17 +106,17 @@ export function FortnightChart({ days, target, loading }: { days: Record<string,
                   />
                 }
               />
-              <Bar dataKey="minutes" maxBarSize={28} isAnimationActive={false}>
+              <Bar dataKey="minutes" maxBarSize={28} radius={[4, 4, 0, 0]} animationDuration={700}>
                 {data.map((d) => (
-                  <Cell key={d.key} fill={d.minutes >= d.target ? INK : ASH} />
+                  <Cell key={d.key} fill={d.minutes >= d.target ? MET : BELOW} />
                 ))}
               </Bar>
               <Line
                 dataKey="target"
                 type="step"
-                stroke={INK}
+                stroke={TARGET}
                 strokeDasharray="4 4"
-                strokeWidth={1}
+                strokeWidth={1.25}
                 dot={false}
                 activeDot={false}
                 isAnimationActive={false}
@@ -101,13 +125,13 @@ export function FortnightChart({ days, target, loading }: { days: Record<string,
           </ChartContainer>
           <div className="mt-3 flex items-center gap-4 text-[0.6875rem] text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5" style={{ background: INK }} /> Target met
+              <span className="inline-block size-2.5 rounded-sm" style={{ background: MET }} /> Target met
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-2.5" style={{ background: ASH }} /> Below target
+              <span className="inline-block size-2.5 rounded-sm" style={{ background: BELOW }} /> Below target
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block w-4 border-t border-dashed border-foreground" /> Daily target
+              <span className="inline-block w-4 border-t border-dashed border-cherry" /> Daily target
             </span>
           </div>
         </>

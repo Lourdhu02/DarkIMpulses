@@ -113,3 +113,13 @@ export const WORK_STATUS_LABEL: Record<string, string> = {
   review_due: "Review due",
   skipped: "Skipped",
 };
+
+export const POINT_KIND_LABEL: Record<string, string> = {
+  item: "Item",
+  review: "Review",
+  quiz: "Quiz",
+  login: "Check-in",
+  commit: "Commit",
+};
+
+export const fmtMultiplier = (m: number) => `×${m.toFixed(2).replace(/0$/, "")}`;

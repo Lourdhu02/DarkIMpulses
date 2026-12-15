@@ -16,7 +16,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Section, Tag } from "@/components/swiss";
+import { Building2, ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
+import { EmptyState, Section } from "@/components/swiss";
+import { AnimatePresence, Chip, EASE, buttonClass, motion, type Tone } from "@/components/kit";
+import { cn } from "@/lib/utils";
 import { useProfileMutation } from "@/lib/queries";
 import { fmtDate } from "@/lib/format";
 import type { Company, CompanyStatus, Profile } from "@/lib/types";
@@ -29,10 +32,18 @@ import {
   secondary,
   selectContent,
   selectTrigger,
-  tdClass,
   textareaClass,
-  thClass,
 } from "./shared";
+
+const iconButton = "grid size-7 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:border-foreground hover:text-foreground";
+const STATUS_TONE: Record<CompanyStatus, Tone> = {
+  interested: "neutral",
+  applied: "neutral",
+  interviewing: "ocean",
+  offer: "ink",
+  rejected: "cherry",
+  closed: "neutral",
+};
 
 const STATUSES: CompanyStatus[] = ["interested", "applied", "interviewing", "offer", "rejected", "closed"];
 const STATUS_LABEL: Record<CompanyStatus, string> = {
@@ -112,7 +123,7 @@ function CompanyDialog({
                 </SelectTrigger>
                 <SelectContent className={selectContent}>
                   {STATUSES.map((s) => (
-                    <SelectItem key={s} value={s} className="rounded-none">
+                    <SelectItem key={s} value={s} className="">
                       {STATUS_LABEL[s]}
                     </SelectItem>
                   ))}
@@ -148,7 +159,7 @@ function CompanyDialog({
   );
 }
 
-export function CompaniesSection({ profile }: { profile: Profile }) {
+export function CompaniesSection({ profile, className }: { profile: Profile; className?: string }) {
   const [editor, setEditor] = useState<{ open: boolean; company: Company | null; key: number }>({ open: false, company: null, key: 0 });
   const [doomed, setDoomed] = useState<Company | null>(null);
   const del = useProfileMutation();
@@ -170,76 +181,82 @@ export function CompaniesSection({ profile }: { profile: Profile }) {
     );
   };
 
+  const live = profile.companies.filter((c) => c.status === "interviewing" || c.status === "offer").length;
+
   return (
     <Section
       label="Companies"
-      title={`${profile.companies.length} tracked`}
+      title={`${profile.companies.length} tracked${live ? `, ${live} live` : ""}`}
+      className={className}
       actions={
-        <button
-          type="button"
-          onClick={() => openEditor(null)}
-          className="inline-flex h-8 items-center border border-foreground px-3 text-xs font-medium hover:bg-foreground hover:text-background"
-        >
+        <button type="button" onClick={() => openEditor(null)} className={buttonClass("solid", "sm")}>
+          <Plus className="size-3.5" />
           Add
         </button>
       }
     >
       {profile.companies.length ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[48rem] text-sm">
-            <thead>
-              <tr>
-                <th scope="col" className={thClass}>Name</th>
-                <th scope="col" className={thClass}>Role</th>
-                <th scope="col" className={thClass}>Status</th>
-                <th scope="col" className={thClass}>Link</th>
-                <th scope="col" className={thClass}>Note</th>
-                <th scope="col" className={thClass}>Updated</th>
-                <th scope="col" className={thClass}>
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {profile.companies.map((c) => (
-                <tr key={c.id}>
-                  <td className={`${tdClass} font-medium`}>{c.name}</td>
-                  <td className={`${tdClass} text-muted-foreground`}>{c.role || "–"}</td>
-                  <td className={tdClass}>
-                    <Tag solid={c.status === "offer" || c.status === "interviewing"}>{STATUS_LABEL[c.status] ?? c.status}</Tag>
-                  </td>
-                  <td className={`${tdClass} max-w-[14rem] truncate font-mono text-xs`}>
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+          <AnimatePresence initial={false}>
+            {profile.companies.map((c) => (
+              <motion.li
+                key={c.id}
+                layout
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.25, ease: EASE }}
+                className="lift flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-paper text-graphite">
+                      <Building2 className="size-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold">{c.name}</div>
+                      <div className="truncate text-xs text-muted-foreground">{c.role || "No role set"}</div>
+                    </div>
+                  </div>
+                  <Chip tone={STATUS_TONE[c.status]}>{STATUS_LABEL[c.status] ?? c.status}</Chip>
+                </div>
+                {c.note && (
+                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground" title={c.note}>
+                    {c.note}
+                  </p>
+                )}
+                <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3 text-xs">
+                  <span className="min-w-0 truncate text-muted-foreground">
                     {c.url ? (
-                      <a href={c.url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">
-                        {c.url.replace(/^https?:\/\//, "")}
+                      <a href={c.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-ocean-deep underline-offset-4 hover:underline">
+                        <ExternalLink className="size-3" />
+                        {c.url.replace(/^https?:\/\//, "").replace(/\/.*$/, "")}
                       </a>
+                    ) : c.updated ? (
+                      `Updated ${fmtDate(c.updated)}`
                     ) : (
-                      "–"
+                      "No link"
                     )}
-                  </td>
-                  <td className={`${tdClass} max-w-[18rem] truncate text-muted-foreground`} title={c.note}>
-                    {c.note || "–"}
-                  </td>
-                  <td className={`${tdClass} whitespace-nowrap tabular-nums text-muted-foreground`}>{c.updated ? fmtDate(c.updated) : "–"}</td>
-                  <td className={`${tdClass} whitespace-nowrap text-right`}>
-                    <button type="button" onClick={() => openEditor(c)} className="text-xs font-medium underline-offset-4 hover:underline">
-                      Edit
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1">
+                    <button type="button" onClick={() => openEditor(c)} aria-label={`Edit ${c.name}`} className={iconButton}>
+                      <Pencil className="size-3.5" />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => setDoomed(c)}
-                      className="ml-3 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    >
-                      Delete
+                    <button type="button" onClick={() => setDoomed(c)} aria-label={`Delete ${c.name}`} className={cn(iconButton, "hover:border-cherry hover:text-cherry")}>
+                      <Trash2 className="size-3.5" />
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </span>
+                </div>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">No companies yet. Add the first one.</p>
+        <EmptyState title="No companies yet">
+          <button type="button" onClick={() => openEditor(null)} className={buttonClass("outline", "sm", "mt-1")}>
+            Add the first one
+          </button>
+        </EmptyState>
       )}
 
       {editor.open && <CompanyDialog key={editor.key} open={editor.open} company={editor.company} onClose={closeEditor} />}

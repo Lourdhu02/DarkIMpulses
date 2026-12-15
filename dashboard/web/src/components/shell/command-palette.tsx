@@ -58,9 +58,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       onOpenChange={onOpenChange}
       title="Command palette"
       description="Jump to a page, start a block or open a quiz"
-      className="rounded-none! border border-foreground sm:max-w-[640px]"
+      className="rounded-2xl border border-border shadow-pop sm:max-w-[640px]"
     >
-      <Command className="rounded-none">
+      <Command className="">
       <CommandInput placeholder="Type a page, track or topic" />
       <CommandList className="max-h-[420px]">
         <CommandEmpty>No match.</CommandEmpty>

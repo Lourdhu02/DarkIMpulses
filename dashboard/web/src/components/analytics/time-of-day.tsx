@@ -36,9 +36,9 @@ function level(minutes: number, max: number) {
 export function TimeOfDayGrid({ grid }: { grid: number[][] }) {
   const max = Math.max(...grid.flat());
   return (
-    <div className="overflow-x-auto">
-      <div className="min-w-[40rem]">
-        <div className="grid grid-cols-[2.5rem_repeat(24,minmax(0,1fr))] gap-[2px]" role="table" aria-label="Minutes studied by weekday and hour">
+    <div className="no-scrollbar overflow-x-auto">
+      <div className="min-w-[30rem]">
+        <div className="grid grid-cols-[2.25rem_repeat(24,minmax(0,1fr))] gap-[3px]" role="table" aria-label="Minutes studied by weekday and hour">
           <div role="row" className="contents">
             <span role="columnheader" />
             {Array.from({ length: 24 }, (_, h) => (
@@ -56,7 +56,7 @@ export function TimeOfDayGrid({ grid }: { grid: number[][] }) {
                 <span
                   key={h}
                   role="cell"
-                  className="aspect-square min-h-3"
+                  className="aspect-square min-h-3 rounded-[3px] transition-transform duration-150 hover:scale-125"
                   style={{ background: HEAT[level(m, max)] }}
                   title={`${WEEKDAYS[d]} ${pad(h)}:00 · ${m > 0 ? fmtMinutes(m) : "none"}`}
                   aria-label={`${WEEKDAYS[d]} ${pad(h)}:00, ${m > 0 ? fmtMinutes(m) : "no study"}`}
@@ -65,13 +65,15 @@ export function TimeOfDayGrid({ grid }: { grid: number[][] }) {
             </div>
           ))}
         </div>
-        <div className="mt-3 flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
-          Less
-          {HEAT.map((c) => (
-            <span key={c} className="inline-block h-2.5 w-2.5" style={{ background: c }} />
-          ))}
-          More
-          <span className="ml-3">Shades are relative to your busiest hour</span>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.6875rem] text-muted-foreground">
+          <span className="flex items-center gap-1.5">
+            Less
+            {HEAT.map((c) => (
+              <span key={c} className="inline-block size-2.5 rounded-[3px]" style={{ background: c }} />
+            ))}
+            More
+          </span>
+          <span>Shades are relative to your busiest hour</span>
         </div>
       </div>
     </div>

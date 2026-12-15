@@ -19,24 +19,25 @@ export const WORK_GLYPH: Record<WorkStatus, string> = {
 export const WORK_STATUSES: WorkStatus[] = ["not_started", "in_progress", "done", "review_due", "skipped"];
 
 export const linkButton =
-  "inline-flex h-9 items-center justify-center whitespace-nowrap border px-4 text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50";
-export const solidButton = cn(linkButton, "border-foreground bg-foreground text-background hover:bg-[var(--charcoal)]");
-export const outlineButton = cn(linkButton, "border-foreground text-foreground hover:bg-[var(--paper)]");
+  "inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-4 text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50";
+export const solidButton = cn(linkButton, "border-foreground bg-foreground text-background hover:border-charcoal hover:bg-charcoal");
+export const outlineButton = cn(linkButton, "border-input bg-card text-foreground hover:border-foreground");
 export const smallSolid = cn(solidButton, "h-8 px-3 text-xs");
 export const smallOutline = cn(outlineButton, "h-8 px-3 text-xs");
 
 export const failMessage = (err: unknown) => (err instanceof Error ? err.message : "Request failed");
 
 export function WorkStatusMark({ status, className }: { status: WorkStatus; className?: string }) {
-  const strong = status === "done" || status === "review_due";
+  const tone =
+    status === "done"
+      ? "text-ocean-deep"
+      : status === "review_due"
+        ? "text-cherry-deep"
+        : status === "in_progress"
+          ? "text-foreground"
+          : "text-muted-foreground";
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap",
-        strong ? "text-foreground" : "text-muted-foreground",
-        className,
-      )}
-    >
+    <span className={cn("inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap", tone, className)}>
       <span aria-hidden className="font-mono text-[0.8rem] leading-none">
         {WORK_GLYPH[status] ?? "□"}
       </span>

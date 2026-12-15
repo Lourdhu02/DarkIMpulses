@@ -1,11 +1,11 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, BarStack, CartesianGrid, LabelList, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
-import { axis, grid } from "@/components/charts/theme";
-import { TRACKS, TRACK_SHADES, fmtHours, fmtShortDate } from "@/lib/format";
+import { BAR_RADIUS, INK, TRACK_COLORS, axis, cursorFill, enter, grid } from "@/components/charts/theme";
+import { ChartTip, Legend, TipRow } from "@/components/charts/tip";
+import { TRACKS, fmtHours, fmtShortDate, trackName } from "@/lib/format";
 import type { Analytics, TrackId } from "@/lib/types";
-import { Swatch, TipBox } from "./parts";
 
 type Row = { label: string; week: string; total: number; totalLabel: string } & Partial<Record<TrackId, number>>;
 
@@ -14,22 +14,12 @@ function WeekTip({ active, payload, used }: { active?: boolean; payload?: Readon
   if (!active || !row) return null;
   const items = used.filter((t) => (row[t] ?? 0) > 0).reverse();
   return (
-    <TipBox>
-      <div className="font-semibold">Week of {fmtShortDate(row.week)}</div>
+    <ChartTip title={`Week of ${fmtShortDate(row.week)}`}>
       {items.map((t) => (
-        <div key={t} className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <Swatch color={TRACK_SHADES[t]} />
-            {TRACKS.find((x) => x.id === t)?.name}
-          </span>
-          <span className="font-mono tabular-nums">{fmtHours(row[t] ?? 0)}</span>
-        </div>
+        <TipRow key={t} label={trackName(t)} color={TRACK_COLORS[t]} value={fmtHours(row[t] ?? 0)} />
       ))}
-      <div className="mt-1 flex justify-between gap-4 border-t border-border pt-1 font-medium">
-        <span>Total</span>
-        <span className="font-mono tabular-nums">{fmtHours(row.total)}</span>
-      </div>
-    </TipBox>
+      <TipRow label="Total" value={fmtHours(row.total)} strong />
+    </ChartTip>
   );
 }
 
@@ -45,36 +35,30 @@ export function WeeklyHoursChart({ weeks }: { weeks: Analytics["weeks"] }) {
       ...w.hours,
     };
   });
-  const config: ChartConfig = Object.fromEntries(
-    used.map((id) => [id, { label: TRACKS.find((t) => t.id === id)?.name, color: TRACK_SHADES[id] }]),
-  );
+  const config: ChartConfig = Object.fromEntries(used.map((id) => [id, { label: trackName(id), color: TRACK_COLORS[id] }]));
 
   return (
     <div>
-      <ChartContainer config={config} className="aspect-auto h-72 w-full">
+      <ChartContainer config={config} className="aspect-auto h-64 w-full">
         <BarChart data={data} margin={{ top: 20, right: 0, left: 0, bottom: 0 }} accessibilityLayer>
           <CartesianGrid {...grid} />
           <XAxis dataKey="label" {...axis} interval="preserveStartEnd" minTickGap={16} />
           <YAxis {...axis} width={36} tickFormatter={(v: number) => `${v}h`} allowDecimals={false} />
-          <ChartTooltip cursor={{ fill: "var(--paper)" }} content={<WeekTip used={used} />} />
-          {used.map((id, i) => (
-            <Bar key={id} dataKey={id} stackId="hours" fill={TRACK_SHADES[id]} stroke="#ffffff" strokeWidth={0.5} isAnimationActive={false}>
-              {i === used.length - 1 && (
-                <LabelList dataKey="totalLabel" position="top" fontSize={11} fill="#0a0a0a" className="tabular-nums" />
-              )}
-            </Bar>
-          ))}
+          <ChartTooltip cursor={cursorFill} content={<WeekTip used={used} />} />
+          <BarStack stackId="hours" radius={BAR_RADIUS}>
+            {used.map((id, i) => (
+              <Bar key={id} dataKey={id} fill={TRACK_COLORS[id]} stroke="#ffffff" strokeWidth={1} maxBarSize={44} {...enter}>
+                {i === used.length - 1 && <LabelList dataKey="totalLabel" position="top" fontSize={11} fill={INK} className="tabular-nums" />}
+              </Bar>
+            ))}
+          </BarStack>
         </BarChart>
       </ChartContainer>
-      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground" aria-label="Tracks, bottom of stack first">
-        <li className="label-caps">Bottom to top</li>
-        {used.map((id) => (
-          <li key={id} className="flex items-center gap-1.5">
-            <Swatch color={TRACK_SHADES[id]} />
-            {TRACKS.find((t) => t.id === id)?.name}
-          </li>
-        ))}
-      </ul>
+      <Legend
+        className="mt-4"
+        label="Tracks, bottom of stack first"
+        items={used.map((id) => ({ label: trackName(id), color: TRACK_COLORS[id] }))}
+      />
     </div>
   );
 }

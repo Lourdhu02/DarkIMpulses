@@ -7,6 +7,7 @@ DIFFICULTY = {"easy": 1, "medium": 2, "hard": 3, "": 2}
 TYPE_WEIGHT = {"problem": 1, "drill": 1, "topic": 1, "case": 2, "build": 2, "lab": 2}
 REPAIR_WINDOW_DAYS = 2
 REPAIR_COOLDOWN_DAYS = 14
+COMBO_KINDS = ("item", "review", "quiz")
 
 
 def monday(day):
@@ -34,14 +35,20 @@ class Motivation:
         self.db = store.db
 
     def award(self, track, item, kind, points, detail="", day=None):
-        day = (day or now_local().date()).isoformat()
+        day = day or now_local().date()
+        points = int(points)
+        bonus = 0
+        rewards = getattr(self.store, "rewards", None)
+        if rewards and kind in COMBO_KINDS:
+            bonus = int(round(points * (rewards.multiplier(day) - 1)))
         with self.db.tx() as db:
-            db.run("INSERT INTO points (id, day, track, item, kind, points, detail, seq) VALUES (?,?,?,?,?,?,?,?)",
-                   (new_id(), day, track, item, kind, int(points), detail, db.next_seq("points")))
-        return points
+            db.run("INSERT INTO points (id, day, track, item, kind, points, bonus, detail, seq) VALUES (?,?,?,?,?,?,?,?,?)",
+                   (new_id(), day.isoformat(), track, item, kind, points + bonus, bonus, detail, db.next_seq("points")))
+        return points + bonus
 
     def points(self):
-        return [dict(r) for r in self.db.all("SELECT day, track, item, kind, points, detail FROM points ORDER BY seq")]
+        return [dict(r) for r in
+                self.db.all("SELECT day, track, item, kind, points, bonus, detail FROM points ORDER BY seq")]
 
     def repairs(self):
         raw = self.db.get_json("streak_repairs", [])

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft, ChevronRight, Send, Timer } from "lucide-react";
 import { Markdown } from "@/components/swiss/markdown";
-import { Meter, Tag } from "@/components/swiss";
-import { Button } from "@/components/ui/button";
+import { Bar, Chip, buttonClass, motion } from "@/components/kit";
 import { LEVEL_LABEL, TYPE_LABEL } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ClientQuestion, QuizStart } from "@/lib/types";
@@ -18,8 +18,7 @@ const noAssist = {
 } as const;
 
 const fieldLabel = "label-caps mb-2 block";
-const btn = "h-9 rounded-none px-4";
-const outlineBtn = cn(btn, "border-foreground");
+const field = "border border-input bg-card transition-colors focus-visible:border-ocean";
 
 const words = (t: string) => (t.trim() ? t.trim().split(/\s+/).length : 0);
 
@@ -36,7 +35,7 @@ function AnswerInput({
 
   if (q.type === "mcq") {
     return (
-      <fieldset data-options className="m-0 flex flex-col gap-2 border-0 p-0">
+      <fieldset data-options className="m-0 flex flex-col gap-2.5 border-0 p-0">
         <legend className="sr-only">Choose one answer</legend>
         {(q.options ?? []).map((opt, i) => {
           const selected = value === i;
@@ -44,17 +43,32 @@ function AnswerInput({
             <label
               key={i}
               className={cn(
-                "flex cursor-pointer items-start gap-4 border px-4 py-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-foreground",
+                "flex cursor-pointer items-start gap-4 rounded-xl border px-4 py-4 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ocean",
                 selected
-                  ? "border-foreground bg-foreground text-background [&_code]:bg-white/15 [&_pre]:bg-white/10"
-                  : "border-[var(--ash)] hover:border-foreground",
+                  ? "border-ocean bg-ocean-soft [&_code]:bg-card [&_pre]:bg-card"
+                  : "border-input bg-card hover:border-foreground hover:bg-paper",
               )}
             >
               <input type="radio" name="opt" className="sr-only" checked={selected} onChange={() => onChange(i)} />
-              <span aria-hidden className={cn("mt-0.5 font-mono text-xs", selected ? "text-background" : "text-muted-foreground")}>
+              <span
+                aria-hidden
+                className={cn(
+                  "grid size-7 shrink-0 place-items-center rounded-full font-mono text-xs font-semibold",
+                  selected ? "bg-ocean text-white" : "bg-paper text-graphite",
+                )}
+              >
                 {String.fromCharCode(65 + i)}
               </span>
-              <Markdown className="min-w-0 flex-1">{opt}</Markdown>
+              <Markdown className="min-w-0 flex-1 pt-0.5">{opt}</Markdown>
+              <span
+                aria-hidden
+                className={cn(
+                  "mt-1 grid size-5 shrink-0 place-items-center rounded-full border",
+                  selected ? "border-ocean bg-ocean text-white" : "border-input bg-card text-transparent",
+                )}
+              >
+                <Check className="size-3" strokeWidth={3} />
+              </span>
             </label>
           );
         })}
@@ -73,7 +87,7 @@ function AnswerInput({
           inputMode={number ? "decimal" : undefined}
           defaultValue={typeof value === "string" ? value : ""}
           onInput={(e) => onChange(e.currentTarget.value)}
-          className="h-12 w-full max-w-[480px] border border-foreground bg-background px-3 font-mono text-base outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          className={cn(field, "h-12 w-full max-w-[480px] rounded-lg px-3 font-mono text-base")}
         />
       </label>
     );
@@ -90,7 +104,10 @@ function AnswerInput({
           defaultValue={typeof value === "string" ? value : (q.starter ?? "")}
           onKeyDown={editorKeys}
           onInput={(e) => onChange(e.currentTarget.value)}
-          className="block w-full resize-y overflow-x-auto border border-foreground bg-[var(--paper)] p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre outline-none [tab-size:4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          className={cn(
+            field,
+            "block w-full resize-y overflow-x-auto rounded-lg bg-paper p-4 font-mono text-[0.8125rem] leading-relaxed whitespace-pre [tab-size:4]",
+          )}
         />
       </label>
     );
@@ -108,7 +125,7 @@ function AnswerInput({
             setCount(words(e.currentTarget.value));
             onChange(e.currentTarget.value);
           }}
-          className="block w-full resize-y border border-foreground bg-background p-4 text-[0.9375rem] leading-relaxed outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+          className={cn(field, "block w-full resize-y rounded-lg p-4 font-mono text-sm leading-relaxed")}
         />
       </label>
       <span className="font-mono text-xs text-muted-foreground" aria-live="polite">
@@ -144,108 +161,146 @@ export function LiveQuiz({ session, state, attempt }: { session: QuizSession; st
 
   return (
     <div ref={scrollRef} className="fixed inset-0 z-50 overflow-y-auto bg-background text-foreground">
-      <div className="sticky top-0 z-10 border-b border-foreground bg-background">
-        <div className="mx-auto flex max-w-[960px] items-center justify-between gap-6 px-5 py-4 sm:px-8">
+      <div className="sticky top-0 z-10 border-b border-border bg-card">
+        <div className="mx-auto flex max-w-[960px] items-center justify-between gap-4 px-4 py-2.5 sm:px-8">
           <div className="min-w-0">
             <div className="label-caps truncate">{attempt.title}</div>
-            <h1 className="mt-1 text-lg font-semibold tracking-[-0.01em]">
-              Question <span className="font-mono">{idx + 1}</span> of <span className="font-mono">{qs.length}</span>
+            <h1 className="mt-0.5 flex flex-wrap items-baseline gap-x-3 text-sm font-semibold">
+              <span>
+                Question <span className="font-mono">{idx + 1}</span> of <span className="font-mono">{qs.length}</span>
+              </span>
+              <span className="font-mono text-xs font-normal text-muted-foreground">
+                {done} of {qs.length} answered
+              </span>
             </h1>
           </div>
           <div
             role="timer"
             aria-label="Time left"
             className={cn(
-              "shrink-0 px-3 py-1 font-mono text-3xl font-medium tabular-nums tracking-[-0.02em] sm:text-4xl",
-              state.low ? "bg-foreground text-background" : "text-foreground",
+              "inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border px-3 font-mono text-xl font-semibold tabular-nums tracking-[-0.02em]",
+              state.low ? "border-cherry-line bg-cherry-soft text-cherry-deep" : "border-border bg-paper text-foreground",
             )}
           >
+            <Timer className="size-4" aria-hidden />
             {state.clock}
           </div>
         </div>
-        <Meter value={done} max={qs.length} />
+        <Bar value={done} max={qs.length} tone="ocean" className="h-1 rounded-none" label="Questions answered" />
       </div>
 
-      <div className="mx-auto flex max-w-[960px] flex-col gap-10 px-5 py-10 sm:px-8">
-        <div className="flex items-center gap-2">
-          <Tag>{TYPE_LABEL[q.type]}</Tag>
-          {LEVEL_LABEL[q.difficulty] && <Tag>{LEVEL_LABEL[q.difficulty]}</Tag>}
-        </div>
+      <div className="mx-auto flex max-w-[960px] flex-col gap-5 px-4 py-6 sm:px-8 sm:py-8">
+        <div className="surface flex flex-col gap-6 p-5 sm:p-8">
+          <motion.div
+            key={q.id}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.2 }}
+            className="flex flex-col gap-6"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip tone="ocean">{TYPE_LABEL[q.type]}</Chip>
+              {LEVEL_LABEL[q.difficulty] && <Chip>{LEVEL_LABEL[q.difficulty]}</Chip>}
+            </div>
 
-        <Markdown className="text-[1.0625rem] leading-relaxed">{q.prompt}</Markdown>
+            <Markdown className="text-[1.0625rem] leading-relaxed">{q.prompt}</Markdown>
 
-        <AnswerInput key={q.id} q={q} value={state.answers[q.id]} onChange={(v) => session.setAnswer(q.id, v)} />
+            <AnswerInput key={q.id} q={q} value={state.answers[q.id]} onChange={(v) => session.setAnswer(q.id, v)} />
+          </motion.div>
 
-        <div className="flex flex-wrap items-center justify-between gap-4 border-t border-foreground pt-6">
-          <Button type="button" variant="outline" className={outlineBtn} disabled={idx === 0} onClick={() => session.go(idx - 1)}>
-            Previous
-          </Button>
-          <span className="font-mono text-xs text-muted-foreground">
-            {done} of {qs.length} answered
-          </span>
-          {last ? (
-            <Button type="button" className={btn} onClick={session.askSubmit}>
-              Submit quiz
-            </Button>
-          ) : (
-            <Button type="button" className={btn} onClick={() => session.go(idx + 1)}>
-              Next
-            </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+            <button type="button" className={buttonClass("outline")} disabled={idx === 0} onClick={() => session.go(idx - 1)}>
+              <ChevronLeft className="size-4" aria-hidden />
+              Previous
+            </button>
+            {last ? (
+              <button type="button" className={buttonClass("ocean")} onClick={session.askSubmit}>
+                <Send className="size-4" aria-hidden />
+                Submit quiz
+              </button>
+            ) : (
+              <button type="button" className={buttonClass("solid")} onClick={() => session.go(idx + 1)}>
+                Next
+                <ChevronRight className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
+
+          {state.confirm && (
+            <div
+              role="alertdialog"
+              aria-label="Confirm submit"
+              className="rounded-xl border border-ocean-line bg-ocean-soft p-5 text-sm"
+            >
+              <p>
+                <strong className="font-semibold text-ocean-deep">Submit the quiz? </strong>
+                {open ? `${open} question${open === 1 ? " is" : "s are"} unanswered. ` : "Every question has an answer. "}
+                You cannot come back.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button ref={confirmRef} type="button" className={buttonClass("ocean")} onClick={() => void session.submit()}>
+                  Submit now
+                </button>
+                <button type="button" className={buttonClass("outline")} onClick={session.cancelSubmit}>
+                  Keep working
+                </button>
+              </div>
+            </div>
           )}
         </div>
 
-        <nav aria-label="Questions" className="flex flex-wrap gap-2">
-          {qs.map((x, i) => {
-            const answered = isAnswered(x, state.answers[x.id]);
-            const current = i === idx;
-            return (
-              <button
-                key={x.id}
-                type="button"
-                aria-current={current ? "true" : undefined}
-                aria-label={`Question ${i + 1}${answered ? ", answered" : ""}`}
-                onClick={() => session.go(i)}
-                className={cn(
-                  "size-10 border font-mono text-sm tabular-nums transition-colors",
-                  answered ? "border-foreground bg-foreground text-background" : "border-[var(--ash)] hover:border-foreground",
-                  current && "outline-2 outline-offset-2 outline-foreground",
-                )}
-              >
-                {i + 1}
-              </button>
-            );
-          })}
-        </nav>
-
-        {!last && (
-          <div>
-            <button
-              type="button"
-              onClick={session.askSubmit}
-              className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-            >
-              Submit quiz early
-            </button>
-          </div>
-        )}
-
-        {state.confirm && (
-          <div role="alertdialog" aria-label="Confirm submit" className="border-l-2 border-foreground bg-[var(--paper)] p-5 text-sm">
-            <p>
-              <strong className="font-semibold">Submit the quiz? </strong>
-              {open ? `${open} question${open === 1 ? " is" : "s are"} unanswered. ` : "Every question has an answer. "}
-              You cannot come back.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button ref={confirmRef} type="button" className={btn} onClick={() => void session.submit()}>
-                Submit now
-              </Button>
-              <Button type="button" variant="outline" className={outlineBtn} onClick={session.cancelSubmit}>
-                Keep working
-              </Button>
+        <div className="surface flex flex-col gap-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
+            <h2 className="label-caps text-foreground">Questions</h2>
+            <div aria-hidden className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-ocean" />
+                Answered
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-foreground" />
+                Current
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full border border-input bg-card" />
+                Unanswered
+              </span>
             </div>
           </div>
-        )}
+          <nav aria-label="Questions" className="flex flex-wrap gap-2">
+            {qs.map((x, i) => {
+              const answered = isAnswered(x, state.answers[x.id]);
+              const current = i === idx;
+              return (
+                <button
+                  key={x.id}
+                  type="button"
+                  aria-current={current ? "true" : undefined}
+                  aria-label={`Question ${i + 1}${answered ? ", answered" : ""}`}
+                  onClick={() => session.go(i)}
+                  className={cn(
+                    "grid size-9 place-items-center rounded-full border font-mono text-xs font-medium tabular-nums transition-colors",
+                    current
+                      ? "border-foreground bg-foreground text-background"
+                      : answered
+                        ? "border-ocean bg-ocean text-white hover:border-ocean-deep hover:bg-ocean-deep"
+                        : "border-input bg-card text-foreground hover:border-foreground",
+                    current && answered && "ring-2 ring-ocean ring-offset-2 ring-offset-card",
+                  )}
+                >
+                  {i + 1}
+                </button>
+              );
+            })}
+          </nav>
+          {!last && (
+            <div>
+              <button type="button" onClick={session.askSubmit} className={buttonClass("ghost", "sm", "-ml-3")}>
+                Submit quiz early
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

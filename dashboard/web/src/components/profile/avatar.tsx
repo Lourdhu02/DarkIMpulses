@@ -55,7 +55,7 @@ async function cropSquare(file: File) {
 }
 
 export function AvatarImage({ profile, className }: { profile: Profile; className?: string }) {
-  const base = "flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden bg-foreground text-background";
+  const base = "flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-foreground text-background";
   if (profile.avatar) {
     return (
       <Image
@@ -128,7 +128,7 @@ export function Avatar({ profile, editable }: { profile: Profile; editable?: boo
         disabled={busy}
         onClick={() => fileRef.current?.click()}
         aria-label="Change picture"
-        className="group relative block h-28 w-28 disabled:opacity-50"
+        className="group relative block h-28 w-28 overflow-hidden rounded-2xl disabled:opacity-50"
       >
         <AvatarImage profile={profile} />
         <span className="absolute inset-0 hidden items-center justify-center bg-background/85 text-xs font-medium group-hover:flex group-focus-visible:flex">
@@ -144,17 +144,17 @@ export function Avatar({ profile, editable }: { profile: Profile; editable?: boo
         onChange={(e) => pick(e.target.files?.[0] ?? null)}
       />
       <div className="flex flex-col gap-1 text-xs">
-        <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="text-left font-medium underline-offset-4 hover:underline disabled:opacity-50">
+        <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="text-left font-medium text-ocean-deep underline-offset-4 hover:underline disabled:opacity-50">
           {busy ? "Saving…" : "Change picture"}
         </button>
         {profile.avatar && (
-          <button type="button" disabled={busy} onClick={remove} className="text-left text-muted-foreground underline-offset-4 hover:text-foreground hover:underline disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={remove} className="text-left text-muted-foreground underline-offset-4 hover:text-cherry hover:underline disabled:opacity-50">
             Remove picture
           </button>
         )}
       </div>
       {error && (
-        <p role="alert" className="text-xs text-muted-foreground">
+        <p role="alert" className="text-xs text-cherry-deep">
           {error}
         </p>
       )}

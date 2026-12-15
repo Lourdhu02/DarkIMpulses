@@ -3,13 +3,20 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { buttonClass, motion } from "@/components/kit";
 import { EmptyState, ErrorState, LoadingBlock, StatusMark } from "@/components/swiss";
 import { useAttempts } from "@/lib/queries";
 import { STATUS_LABEL, TRACKS, fmtDateTime, fmtDuration, resultHref, trackName } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import type { AttemptStatus, TrackId } from "@/lib/types";
-import { NativeSelect, Pager, numClass, tdClass, thClass } from "./controls";
+import { NativeSelect, Pager, Segmented, numClass, rowClass, rowMotion, tableWrap, tdClass, thClass } from "./controls";
 
 const STATUSES: AttemptStatus[] = ["passed", "failed", "violation", "timeout", "abandoned"];
+const STATUS_OPTIONS: { id: AttemptStatus | ""; label: string }[] = [
+  { id: "", label: "All results" },
+  ...STATUSES.map((s) => ({ id: s, label: STATUS_LABEL[s] })),
+];
 const PAGE = 50;
 
 export function AttemptsPanel() {
@@ -28,11 +35,17 @@ export function AttemptsPanel() {
   const rows = filtered.slice(current * PAGE, (current + 1) * PAGE);
   const passed = filtered.filter((a) => a.status === "passed").length;
 
+  const clear = () => {
+    setTrack("");
+    setStatus("");
+    setPage(0);
+  };
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="grid grid-cols-12 gap-4 lg:flex lg:items-end">
-        <div className="col-span-12 flex flex-col gap-1.5 sm:col-span-6 lg:w-44">
-          <label htmlFor="a-track" className="label-caps text-foreground">
+    <div className="flex flex-col gap-5">
+      <div className="surface flex flex-wrap items-center gap-3 p-3">
+        <div className="w-full sm:w-44">
+          <label htmlFor="a-track" className="sr-only">
             Track
           </label>
           <NativeSelect
@@ -51,94 +64,101 @@ export function AttemptsPanel() {
             ))}
           </NativeSelect>
         </div>
-        <div className="col-span-12 flex flex-col gap-1.5 sm:col-span-6 lg:w-44">
-          <label htmlFor="a-status" className="label-caps text-foreground">
-            Result
-          </label>
-          <NativeSelect
-            id="a-status"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value as AttemptStatus | "");
-              setPage(0);
-            }}
-          >
-            <option value="">All results</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s]}
-              </option>
-            ))}
-          </NativeSelect>
-        </div>
+        <Segmented
+          id="attempt-status"
+          label="Result"
+          options={STATUS_OPTIONS}
+          value={status}
+          onChange={(s) => {
+            setStatus(s);
+            setPage(0);
+          }}
+          className="max-w-full"
+        />
       </div>
 
       {attempts.isPending ? (
-        <LoadingBlock rows={6} />
+        <div className="surface p-5">
+          <LoadingBlock rows={6} />
+        </div>
       ) : attempts.isError ? (
         <ErrorState error={attempts.error} retry={() => attempts.refetch()} />
       ) : !attempts.data.length ? (
         <EmptyState title="No attempts yet">
           Open a track and start a quiz. Every attempt, including violations, is listed here.
+          <div>
+            <Link href="/tracks/" className={buttonClass("solid", "sm", "mt-3")}>
+              Open quizzes
+              <ArrowRight className="size-3.5" />
+            </Link>
+          </div>
         </EmptyState>
       ) : (
-        <div>
-          <p className="mb-4 border-t border-foreground pt-4 text-sm" aria-live="polite">
-            <span className="font-semibold tabular-nums">{filtered.length}</span>{" "}
-            {filtered.length === 1 ? "attempt" : "attempts"}, <span className="font-semibold tabular-nums">{passed}</span> passed
+        <div className="surface overflow-hidden">
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-border px-5 py-3.5 text-sm" aria-live="polite">
+            <span>
+              <span className="font-mono font-semibold tabular-nums">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "attempt" : "attempts"},{" "}
+              <span className="font-mono font-semibold tabular-nums text-ocean-deep">{passed}</span> passed
+            </span>
             {filtered.length !== attempts.data.length && (
-              <span className="text-muted-foreground"> · filtered from {attempts.data.length}</span>
+              <span className="text-xs text-muted-foreground">filtered from {attempts.data.length}</span>
             )}
           </p>
           {filtered.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[56rem] text-sm">
+            <div className={tableWrap}>
+              <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr>
                     <th scope="col" className={thClass}>Finished</th>
                     <th scope="col" className={thClass}>Topic</th>
                     <th scope="col" className={thClass}>Track</th>
                     <th scope="col" className={thClass}>Result</th>
-                    <th scope="col" className={`${thClass} ${numClass}`}>Score</th>
-                    <th scope="col" className={`${thClass} ${numClass}`}>Questions</th>
-                    <th scope="col" className={`${thClass} ${numClass}`}>Time</th>
+                    <th scope="col" className={cn(thClass, numClass)}>Score</th>
+                    <th scope="col" className={cn(thClass, numClass)}>Questions</th>
+                    <th scope="col" className={cn(thClass, numClass)}>Time</th>
                     <th scope="col" className={thClass}>Violation</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((a) => (
-                    <tr
-                      key={a.id}
-                      className="cursor-pointer hover:bg-[var(--paper)]"
-                      onClick={() => router.push(resultHref(a.id))}
-                    >
-                      <td className={`${tdClass} whitespace-nowrap tabular-nums`}>{fmtDateTime(a.finished)}</td>
-                      <td className={`${tdClass} max-w-72`}>
+                  {rows.map((a, i) => (
+                    <motion.tr key={a.id} className={cn(rowClass, "cursor-pointer")} onClick={() => router.push(resultHref(a.id))} {...rowMotion(i)}>
+                      <td className={cn(tdClass, "whitespace-nowrap tabular-nums")}>{fmtDateTime(a.finished)}</td>
+                      <td className={cn(tdClass, "max-w-72")}>
                         <Link
                           href={resultHref(a.id)}
-                          className="block truncate font-medium underline-offset-4 hover:underline"
+                          className="block truncate font-medium underline-offset-4 transition-colors hover:text-ocean-deep hover:underline group-hover:text-ocean-deep"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {a.title}
                         </Link>
                       </td>
-                      <td className={`${tdClass} whitespace-nowrap text-muted-foreground`}>{trackName(a.track)}</td>
+                      <td className={cn(tdClass, "whitespace-nowrap text-muted-foreground")}>{trackName(a.track)}</td>
                       <td className={tdClass}>
                         <StatusMark status={a.status} />
                       </td>
-                      <td className={`${tdClass} ${numClass} font-mono`}>{Math.round(a.score)}%</td>
-                      <td className={`${tdClass} ${numClass}`}>{a.questions || "—"}</td>
-                      <td className={`${tdClass} ${numClass} whitespace-nowrap`}>{fmtDuration(a.duration_s)}</td>
-                      <td className={`${tdClass} max-w-56 truncate text-xs text-muted-foreground`} title={a.violation ?? undefined}>
+                      <td className={cn(tdClass, numClass, "font-mono text-[0.8125rem] font-medium")}>{Math.round(a.score)}%</td>
+                      <td className={cn(tdClass, numClass)}>{a.questions || "—"}</td>
+                      <td className={cn(tdClass, numClass, "whitespace-nowrap font-mono text-[0.8125rem]")}>{fmtDuration(a.duration_s)}</td>
+                      <td className={cn(tdClass, "max-w-56 truncate text-xs text-cherry-deep")} title={a.violation ?? undefined}>
                         {a.violation ?? ""}
                       </td>
-                    </tr>
+                    </motion.tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <EmptyState title="No attempts match">Change the track or result filter.</EmptyState>
+            <div className="p-5">
+              <EmptyState title="No attempts match">
+                Change the track or result filter.
+                <div>
+                  <button type="button" className={buttonClass("outline", "sm", "mt-3")} onClick={clear}>
+                    Clear filters
+                  </button>
+                </div>
+              </EmptyState>
+            </div>
           )}
           <Pager page={current} pages={pages} onPage={setPage} total={filtered.length} size={PAGE} />
         </div>

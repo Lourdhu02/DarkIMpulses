@@ -188,3 +188,46 @@ Left out on purpose: random rewards, badges, leaderboards, identity levels.
 `POST /api/profile/avatar {filename, data}`, `GET/DELETE /api/profile/avatar`. Overview carries `streak`,
 `score`, `assisted`, `plan`, `week_plan` and `today.blocks`; `/api/work/next` carries `floor`. Sessions carry
 item, kind, plan_s, paused_s, outcome and reflection. Points are rows in a `points` table.
+
+## Upgrade: rewards and the card layout
+
+Asked for after using the motivation layer: the app looked flat and the streak and score were hard to find.
+This reverses "no badges, levels or titles" above. The owner chose levels, badges, a check-in combo and a
+shop, knowing the earlier evidence; the rules below keep points tied to work so the rewards cannot be farmed
+without studying.
+
+### Rewards rules
+
+- XP is the lifetime sum of the `points` table. Balance is XP minus redeemed costs, so spending never lowers
+  a level.
+- Check-in: the first authenticated overview of a day writes a `checkins` row. Bonus = min(15, 5 + streak - 1).
+- Combo: multiplier = min(1.5, 1 + 0.05 x (check-in streak - 1)), applied to item, review and quiz points and
+  stored in `points.bonus`. Check-in and commit points take no multiplier.
+- Commits: `git log` on the repo root, filtered to `git config user.email` or `user.name`, 365 days back, read
+  at most every 120 s. 3 points each, first 5 per day, one row per hash in `commits`. Skipped without `.git`
+  or git on the PATH.
+- Level n needs 100 + 50 x (n - 1) XP. Titles: Spark 1, Pulse 5, Current 10, Surge 15, Storm 20, Tempest 30.
+- Badges: 32 targets over counted stats (items, unassisted, hard, tracks touched, reviews, quizzes, perfect
+  quizzes, blocks, hours, commits, streak, check-in streak, level). Unlock dates live in kv `badges`; a new
+  unlock or level stays "fresh" until `POST /api/rewards/ack`, which is what the celebration dialog calls.
+- Shop: `shop` rows are the owner's own rewards with a cost; `redemptions` rows record a purchase. Redeem
+  returns 409 `not_enough` when the balance is short; deleting a redemption refunds it.
+
+API: `GET /api/rewards`, `POST /api/rewards/ack`, `POST /api/rewards/shop`, `PUT|DELETE /api/rewards/shop/{id}`,
+`POST /api/rewards/shop/{id}/redeem`, `DELETE /api/rewards/redemptions/{id}`.
+
+### Layout and motion
+
+- Approaches: keep Swiss monochrome and only add motion; a dark neon dashboard; a light card layout with two
+  accents. The third was picked: it fixes the flat look without losing legibility, and the owner chose to stay
+  light.
+- Tokens in `globals.css`: canvas `#f6f6f3`, cards white, radius 12 px, ocean `#0b6fb8` for progress and
+  focus, cherry `#c8102e` for streaks, XP and overdue. Shadows only through `surface`, `lift`, `glow-*`.
+- Motion library: Motion (`motion/react`). GSAP was considered and left out: the app needs layout and presence
+  animation tied to React state, not timelines, and one library is enough. Embla drives the carousels.
+- `components/kit`: Stagger, Panel, Reveal, CountUp, Ring, Bar, Chip, Sparkbars, buttonClass, Carousel.
+  Pages are one staggered 12-column grid of cards with a 20 px gap.
+- Rules: animate transform and opacity only, 0.2 to 0.5 s, nothing loops except a running-timer pulse,
+  `MotionConfig reducedMotion="user"` plus a CSS reduced-motion rule.
+- The rail shows level, XP bar, streak, combo and balance on every page; a celebration dialog appears once
+  per new level or badge.

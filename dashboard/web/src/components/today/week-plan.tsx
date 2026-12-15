@@ -4,13 +4,15 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Meter, Section } from "@/components/swiss";
+import { CalendarRange } from "lucide-react";
+import { Bar, CountUp, Panel, PanelHeader, buttonClass } from "@/components/kit";
 import { useMotivationAction } from "@/lib/queries";
 import type { WeekPlan } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { failMessage, solidButton } from "@/components/work/work-shared";
+import { failMessage } from "@/components/work/work-shared";
 
-const field = "h-9 rounded-none border-foreground shadow-none";
+const field = "h-10 border-input bg-card shadow-none focus-visible:border-ocean";
+const icon = <CalendarRange className="size-4 text-ocean" />;
 
 export function WeekPlanCard({
   weekMinutes,
@@ -44,13 +46,10 @@ export function WeekPlanCard({
 
   if (plan.prompt) {
     return (
-      <Section
-        label="This week"
-        title={plan.fresh_start ? "Fresh start: plan this week" : "Plan this week"}
-        className={cn("flex flex-col gap-6", className)}
-      >
+      <Panel className={cn("flex flex-col gap-5", className)}>
+        <PanelHeader label="This week" title={plan.fresh_start ? "Fresh start: plan it" : "Plan this week"} icon={icon} className="mb-0" />
         <div className="flex items-baseline gap-1.5">
-          <span className="numeral text-5xl">{done}</span>
+          <CountUp value={done} className="numeral text-5xl" />
           <span className="text-sm font-medium text-muted-foreground">min so far</span>
         </div>
         <form onSubmit={submit} className="flex flex-col gap-4">
@@ -83,30 +82,31 @@ export function WeekPlanCard({
               className={field}
             />
           </div>
-          <button type="submit" disabled={action.isPending} className={cn(solidButton, "self-start")}>
+          <button type="submit" disabled={action.isPending} className={buttonClass("ocean", "md", "self-start")}>
             Set this week
           </button>
         </form>
-      </Section>
+      </Panel>
     );
   }
 
   const met = plan.minutes > 0 && done >= plan.minutes;
   return (
-    <Section
-      label="This week"
-      title={met ? "Plan met" : plan.minutes ? `${Math.max(0, plan.minutes - done)} min to go` : undefined}
-      className={cn("flex flex-col gap-6", className)}
-    >
+    <Panel className={cn("flex flex-col gap-5", className)}>
+      <PanelHeader
+        label="This week"
+        title={met ? "Plan met" : plan.minutes ? `${Math.max(0, plan.minutes - done)} min to go` : undefined}
+        icon={icon}
+        className="mb-0"
+      />
       <div className="flex flex-col gap-3">
         <div className="flex items-baseline gap-1.5">
-          <span className="numeral text-5xl">{done}</span>
-          <span className="text-sm font-medium text-muted-foreground">
-            / {plan.minutes} min{plan.note ? `, ${plan.note}` : ""}
-          </span>
+          <CountUp value={done} className="numeral text-5xl" />
+          <span className="text-sm font-medium text-muted-foreground">/ {plan.minutes} min</span>
         </div>
-        <Meter value={done} max={plan.minutes} thick />
+        <Bar value={done} max={plan.minutes} thick tone="ocean" label="Week plan progress" />
+        {plan.note && <p className="text-sm text-muted-foreground">{plan.note}</p>}
       </div>
-    </Section>
+    </Panel>
   );
 }

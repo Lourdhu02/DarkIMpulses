@@ -125,6 +125,7 @@ class Store:
         self.db = Database(self.db_path)
         self.work = None
         self.motivation = None
+        self.rewards = None
         self._import_legacy()
 
     @property

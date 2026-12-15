@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Check, Copy, Play, RotateCcw, SkipForward } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -20,33 +21,33 @@ import { useMotivationAction, useUpNext, useWorkAction } from "@/lib/queries";
 import { trackName } from "@/lib/format";
 import type { WorkItemDetail, WorkSlim } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { buttonClass } from "@/components/kit";
 import { failMessage, outlineButton, solidButton, useStartItem } from "@/components/work/work-shared";
 
-const dialogContent = "rounded-none border border-foreground p-6 shadow-none ring-0";
-const dialogFooter = "mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-2";
-const radio = "rounded-none border-foreground shadow-none data-checked:bg-foreground";
-const field = "h-9 rounded-none border-foreground shadow-none";
-const selectTrigger = "h-9 w-full rounded-none border-foreground px-3 shadow-none";
-const selectContent = "rounded-none border border-foreground shadow-none ring-0";
+const dialogContent = "gap-5 rounded-2xl border border-border p-6 shadow-pop ring-0 sm:max-w-md";
+const dialogTitle = "text-lg font-semibold leading-tight tracking-[-0.01em]";
+const dialogFooter = "mx-0 mb-0 gap-2 rounded-none border-t-0 bg-transparent p-0 pt-1";
+const radio = "border-input shadow-none data-checked:border-foreground data-checked:bg-foreground";
+const option =
+  "flex h-9 min-w-20 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium transition-colors hover:border-foreground has-[[data-state=checked]]:border-foreground has-[[data-state=checked]]:bg-paper";
+const field = "h-10 border-input bg-card shadow-none focus-visible:border-ocean";
+const selectTrigger = "w-full min-w-0 border-input bg-card px-3 shadow-none focus-visible:border-ocean data-[size=default]:h-10";
+const selectContent = "rounded-xl border border-border shadow-lift ring-0";
 const NO_PLAN = "__none__";
 
 function YesNo({ id, label, value, onChange }: { id: string; label: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="label-caps mb-2">{label}</legend>
-      <RadioGroup value={value ? "yes" : "no"} onValueChange={(v) => onChange(v === "yes")} className="flex gap-6">
-        <div className="flex items-center gap-2">
+      <RadioGroup value={value ? "yes" : "no"} onValueChange={(v) => onChange(v === "yes")} className="flex gap-2">
+        <Label htmlFor={`${id}-yes`} className={option}>
           <RadioGroupItem value="yes" id={`${id}-yes`} className={radio} />
-          <Label htmlFor={`${id}-yes`} className="text-sm">
-            Yes
-          </Label>
-        </div>
-        <div className="flex items-center gap-2">
+          Yes
+        </Label>
+        <Label htmlFor={`${id}-no`} className={option}>
           <RadioGroupItem value="no" id={`${id}-no`} className={radio} />
-          <Label htmlFor={`${id}-no`} className="text-sm">
-            No
-          </Label>
-        </div>
+          No
+        </Label>
       </RadioGroup>
     </fieldset>
   );
@@ -133,33 +134,28 @@ export function ItemActions({ item }: { item: WorkItemDetail }) {
   const showStart = item.status === "not_started" || (!!item.file && !item.file_exists);
 
   return (
-    <div className="flex flex-col gap-5">
-      {item.file && (
-        <div className="flex flex-col gap-2">
-          <div className="label-caps">File</div>
-          <div className="flex flex-wrap items-center gap-3">
-            <code className="break-all bg-[var(--paper)] px-2 py-1 font-mono text-xs">{item.file}</code>
-            <button type="button" onClick={copyPath} className="text-xs font-medium underline underline-offset-4 hover:text-[var(--graphite)]">
-              {copied ? "Copied" : "Copy path"}
-            </button>
-            {!item.file_exists && <span className="text-xs text-muted-foreground">Not created yet. Start creates it from the template.</span>}
-          </div>
-        </div>
-      )}
-
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         {showStart && (
-          <button type="button" disabled={busy} onClick={() => start(item.id, item.title)} className={solidButton}>
+          <button type="button" disabled={busy} onClick={() => start(item.id, item.title)} className={cn(solidButton, "flex-1")}>
+            <Play aria-hidden className="size-4" />
             Start
           </button>
         )}
         {item.status !== "skipped" && (
-          <button type="button" disabled={busy} onClick={() => setDoneOpen(true)} className={showStart ? outlineButton : solidButton}>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => setDoneOpen(true)}
+            className={cn(showStart ? outlineButton : solidButton, "flex-1")}
+          >
+            <Check aria-hidden className="size-4" />
             {review ? "Review done" : "Done"}
           </button>
         )}
         {item.status !== "skipped" && item.status !== "done" && (
-          <button type="button" disabled={busy} onClick={() => setStatus("skipped")} className={outlineButton}>
+          <button type="button" disabled={busy} onClick={() => setStatus("skipped")} className={cn(outlineButton, "flex-1")}>
+            <SkipForward aria-hidden className="size-4" />
             Skip
           </button>
         )}
@@ -168,26 +164,51 @@ export function ItemActions({ item }: { item: WorkItemDetail }) {
             type="button"
             disabled={busy}
             onClick={() => setResetOpen(true)}
-            className={cn(outlineButton, "border-[var(--ash)] text-muted-foreground hover:text-foreground")}
+            className={cn(outlineButton, "flex-1 border-border text-muted-foreground hover:border-cherry-line hover:text-cherry-deep")}
           >
+            <RotateCcw aria-hidden className="size-4" />
             Reset
           </button>
         )}
       </div>
 
+      {item.file && (
+        <div className="flex flex-col gap-2">
+          <div className="label-caps">File</div>
+          <div className="flex items-start gap-2 rounded-lg bg-paper p-2.5">
+            <code className="min-w-0 flex-1 self-center break-all font-mono text-xs leading-relaxed">{item.file}</code>
+            <button
+              type="button"
+              onClick={copyPath}
+              aria-label={copied ? "Path copied" : "Copy path"}
+              title={copied ? "Copied" : "Copy path"}
+              className={cn(
+                "grid size-7 shrink-0 place-items-center rounded-md border bg-card transition-[border-color,color,transform] duration-150 active:scale-[0.94]",
+                copied ? "border-ocean-line text-ocean-deep" : "border-border text-muted-foreground hover:border-foreground hover:text-foreground",
+              )}
+            >
+              {copied ? <Check aria-hidden className="size-3.5" /> : <Copy aria-hidden className="size-3.5" />}
+            </button>
+          </div>
+          {!item.file_exists && <p className="text-xs text-muted-foreground">Not created yet. Start creates it from the template.</p>}
+        </div>
+      )}
+
       <Dialog open={doneOpen} onOpenChange={setDoneOpen}>
         <DialogContent className={dialogContent}>
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">{review ? "Record this review" : "Mark as done"}</DialogTitle>
+            <DialogTitle className={dialogTitle}>{review ? "Record this review" : "Mark as done"}</DialogTitle>
             <DialogDescription>
               {review
                 ? "A pass moves the next review further out; a fail brings it back to 1 day."
                 : "Done is your word. The first review is due in 1 day."}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-6 py-2">
-            <YesNo id="assisted" label="Assisted?" value={assisted} onChange={setAssisted} />
-            {review && <YesNo id="passed" label="Passed?" value={passed} onChange={setPassed} />}
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap gap-x-8 gap-y-5">
+              <YesNo id="assisted" label="Assisted?" value={assisted} onChange={setAssisted} />
+              {review && <YesNo id="passed" label="Passed?" value={passed} onChange={setPassed} />}
+            </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="done-note" className="label-caps">
                 Reflection <span className="font-normal normal-case tracking-normal">(optional)</span>
@@ -198,13 +219,13 @@ export function ItemActions({ item }: { item: WorkItemDetail }) {
                 maxLength={500}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="What was hard, what next time?"
-                className="min-h-24 rounded-none border-foreground shadow-none"
+                className="min-h-24 border-input bg-card shadow-none focus-visible:border-ocean"
               />
             </div>
-            <fieldset className="flex flex-col gap-3">
-              <legend className="label-caps mb-2">Plan tomorrow</legend>
-              <div className="grid grid-cols-[1fr_auto] gap-3">
-                <div className="flex flex-col gap-1.5">
+            <fieldset className="rounded-xl border border-border bg-paper/60 p-4">
+              <legend className="label-caps px-1.5">Plan tomorrow</legend>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+                <div className="flex min-w-0 flex-col gap-1.5">
                   <Label htmlFor="plan-item" className="text-xs text-muted-foreground">
                     First item
                   </Label>
@@ -213,11 +234,11 @@ export function ItemActions({ item }: { item: WorkItemDetail }) {
                       <SelectValue placeholder="No plan" />
                     </SelectTrigger>
                     <SelectContent className={selectContent}>
-                      <SelectItem value={NO_PLAN} className="rounded-none">
+                      <SelectItem value={NO_PLAN} className="">
                         No plan
                       </SelectItem>
                       {planOptions.map((p) => (
-                        <SelectItem key={p.id} value={p.id} className="rounded-none">
+                        <SelectItem key={p.id} value={p.id} className="">
                           <span className="font-mono text-xs text-muted-foreground">{trackName(p.track)}</span>
                           {p.title}
                         </SelectItem>
@@ -257,7 +278,7 @@ export function ItemActions({ item }: { item: WorkItemDetail }) {
       <Dialog open={resetOpen} onOpenChange={setResetOpen}>
         <DialogContent className={dialogContent}>
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold tracking-[-0.01em]">Reset this item?</DialogTitle>
+            <DialogTitle className={dialogTitle}>Reset this item?</DialogTitle>
             <DialogDescription>
               Status goes back to not started and the review schedule is cleared. The file on disk is kept.
             </DialogDescription>
@@ -268,7 +289,7 @@ export function ItemActions({ item }: { item: WorkItemDetail }) {
                 Keep
               </button>
             </DialogClose>
-            <button type="button" disabled={action.isPending} onClick={() => setStatus("not_started")} className={solidButton}>
+            <button type="button" disabled={action.isPending} onClick={() => setStatus("not_started")} className={buttonClass("cherry", "md", "h-9")}>
               Reset
             </button>
           </DialogFooter>

@@ -229,7 +229,18 @@ class Http(unittest.TestCase):
         self.assertIsNone(self.call("DELETE", "/api/profile/avatar")[1]["avatar"])
         self.assertEqual(self.call("GET", "/api/profile/avatar")[0], 404)
         ov = self.call("GET", "/api/overview")[1]
-        self.assertEqual((ov["streak"]["days"], ov["score"]["week"], ov["plan"], ov["week_plan"]["set"]), (0, 0, None, False))
+        self.assertEqual((ov["streak"]["days"], ov["score"]["week"], ov["plan"], ov["week_plan"]["set"]), (0, 5, None, False))
+        rw = self.call("GET", "/api/rewards")[1]
+        self.assertEqual((rw["xp"], rw["login"]["streak"], rw["login"]["bonus_today"], rw["level"]["level"]), (5, 1, 5, 1))
+        self.assertEqual(self.call("POST", "/api/rewards/shop", {"title": "Film night", "cost": 0})[0], 400)
+        shop = self.call("POST", "/api/rewards/shop", {"title": "Film night", "cost": 4})[1]["shop"]
+        self.assertEqual(self.call("POST", f"/api/rewards/shop/{shop[0]['id']}/redeem")[1]["balance"], 1)
+        self.assertEqual(self.call("POST", f"/api/rewards/shop/{shop[0]['id']}/redeem")[0], 409)
+        rw = self.call("GET", "/api/rewards")[1]
+        self.assertEqual((rw["balance"], rw["spent"], rw["xp"], len(rw["redemptions"])), (1, 4, 5, 1))
+        self.assertEqual(self.call("DELETE", f"/api/rewards/redemptions/{rw['redemptions'][0]['id']}")[1]["balance"], 5)
+        self.assertEqual(self.call("DELETE", f"/api/rewards/shop/{shop[0]['id']}")[1]["shop"], [])
+        self.assertEqual(self.call("POST", "/api/rewards/ack", {"badges": ["first-item"], "level": 1})[1], {"ok": True})
         self.assertEqual(self.call("POST", "/api/streak/repair")[0], 409)
         wp = self.call("POST", "/api/plan/week", {"minutes": 240, "note": "two builds"})[1]["week_plan"]
         self.assertEqual((wp["set"], wp["minutes"]), (True, 240))

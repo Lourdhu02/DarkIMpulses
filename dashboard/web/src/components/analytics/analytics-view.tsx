@@ -3,11 +3,30 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { addDays, format, isWeekend, startOfWeek } from "date-fns";
+import {
+  ArrowRight,
+  CalendarDays,
+  ChartColumnStacked,
+  Clock,
+  GraduationCap,
+  Layers,
+  Radar,
+  Route,
+  ShieldX,
+  Shapes,
+  Sunrise,
+  Target,
+  Timer,
+  TrendingUp,
+} from "lucide-react";
 import { CalendarHeatmap, minutesByDay } from "@/components/charts/calendar-heatmap";
-import { EmptyState, ErrorState, LoadingBlock, PageHeader, Section, Stat } from "@/components/swiss";
+import { Bar, CountUp, Panel, PanelHeader, Stagger, StaggerItem, buttonClass } from "@/components/kit";
+import { Carousel } from "@/components/kit/carousel";
+import { EmptyState, ErrorState, LoadingBlock, PageHeader, Tag } from "@/components/swiss";
 import { useAnalytics, useSessions, useSettings } from "@/lib/queries";
-import { LEVEL_LABEL, TYPE_LABEL, fmtDate, fmtHours, fmtMinutes, fmtPct, pad, quizHref, trackName } from "@/lib/format";
+import { LEVEL_LABEL, TYPE_LABEL, fmtDate, fmtHours, fmtMinutes, fmtPct, fmtShortDate, pad, quizHref, trackName } from "@/lib/format";
 import type { Analytics, Session, Settings } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { AccuracyBars } from "./accuracy-bars";
 import { OutcomesBar } from "./outcomes-bar";
 import { Takeaway, numClass, tdClass, thClass } from "./parts";
@@ -97,6 +116,15 @@ function timeTakeaway(grid: number[][]) {
   return `You study most on ${WEEKDAYS[topDay]} and around ${pad(best.h)}:00; overall ${lean}.`;
 }
 
+function Action({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={buttonClass("solid", "sm", "mt-3")}>
+      {children}
+      <ArrowRight className="size-3.5" />
+    </Link>
+  );
+}
+
 function SessionsBlock({
   sessions,
   render,
@@ -107,8 +135,138 @@ function SessionsBlock({
   if (sessions.isPending) return <LoadingBlock rows={3} />;
   if (sessions.isError) return <ErrorState error={sessions.error} retry={() => sessions.refetch()} />;
   if (!sessions.data.length)
-    return <EmptyState title="No sessions yet">Start the timer on Today, or add a past session under History.</EmptyState>;
+    return (
+      <EmptyState title="No sessions yet">
+        Start the timer on Today, or add a past session under History.
+        <div>
+          <Action href="/">Open Today</Action>
+        </div>
+      </EmptyState>
+    );
   return <>{render(sessions.data)}</>;
+}
+
+function StatCard({
+  label,
+  icon,
+  value,
+  decimals = 0,
+  suffix,
+  hint,
+  alert,
+  className,
+  children,
+}: {
+  label: string;
+  icon: React.ReactNode;
+  value: number | null;
+  decimals?: number;
+  suffix?: string;
+  hint?: React.ReactNode;
+  alert?: boolean;
+  className?: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <Panel tone={alert ? "cherry" : "neutral"} interactive pad={false} className={cn("flex flex-col gap-3 p-5", className)}>
+      <div className="flex items-center justify-between gap-3">
+        <span className={cn("label-caps", alert && "text-cherry-deep")}>{label}</span>
+        <span className={cn("grid size-7 shrink-0 place-items-center rounded-md", alert ? "bg-card text-cherry" : "bg-paper text-foreground")}>{icon}</span>
+      </div>
+      <div className="flex items-baseline gap-1">
+        {value === null ? (
+          <span className="numeral text-4xl text-steel">—</span>
+        ) : (
+          <CountUp value={value} decimals={decimals} className={cn("numeral text-4xl", alert && "text-cherry-deep")} />
+        )}
+        {suffix && value !== null && <span className="text-sm font-medium text-muted-foreground">{suffix}</span>}
+      </div>
+      {children}
+      {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+    </Panel>
+  );
+}
+
+function WeakCard({ w, passMark }: { w: Analytics["weakest"][number]; passMark: number }) {
+  const low = w.score < passMark;
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <Tag>{trackName(w.track)}</Tag>
+        <span className={cn("numeral text-3xl", low && "text-cherry")}>
+          {Math.round(w.score)}
+          <span className="text-sm font-medium tracking-normal">%</span>
+        </span>
+      </div>
+      <div className="min-w-0">
+        <div className="truncate text-sm font-semibold" title={w.title}>
+          {w.title}
+        </div>
+        <div className="mt-0.5 truncate text-xs text-muted-foreground">
+          {plural(w.attempts, "attempt")} · last {fmtShortDate(w.finished)}
+        </div>
+      </div>
+      <Bar value={w.score} tone={low ? "cherry" : "ocean"} label={`${w.title} latest score`} />
+      <div className="mt-auto flex items-center justify-between gap-3 text-xs">
+        <span className={low ? "font-medium text-cherry-deep" : "text-muted-foreground"}>{low ? `Below ${passMark}%` : `At or above ${passMark}%`}</span>
+        {w.available ? (
+          <span className="inline-flex items-center gap-1 font-medium text-ocean-deep">
+            Quiz
+            <ArrowRight className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Bank removed</span>
+        )}
+      </div>
+    </>
+  );
+  const shell = "surface flex h-full min-w-0 flex-col gap-3 p-4";
+  return w.available ? (
+    <Link href={quizHref(w.topic)} aria-label={`Quiz: ${w.title}`} className={cn(shell, "group lift")}>
+      {body}
+    </Link>
+  ) : (
+    <div className={cn(shell, "bg-paper/60")}>{body}</div>
+  );
+}
+
+function PaceTable({ pace }: { pace: Analytics["pace"] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[27rem] text-sm">
+        <thead>
+          <tr>
+            <th scope="col" className={thClass}>Track</th>
+            <th scope="col" className={cn(thClass, numClass)}>Hours left</th>
+            <th scope="col" className={cn(thClass, numClass)}>Per week</th>
+            <th scope="col" className={cn(thClass, numClass)}>Weeks left</th>
+            <th scope="col" className={cn(thClass, numClass)}>Finish</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pace.map((p) => (
+            <tr key={p.track} className="transition-colors hover:bg-paper/70 [&:last-child>td]:border-b-0">
+              <td className={cn(tdClass, "font-medium")}>{trackName(p.track)}</td>
+              <td className={cn(tdClass, numClass, "font-mono text-[0.8125rem]")}>{p.total ? p.remaining_hours.toFixed(1) : "—"}</td>
+              <td className={cn(tdClass, numClass, "font-mono text-[0.8125rem]")}>{p.weekly_hours.toFixed(1)}</td>
+              <td className={cn(tdClass, numClass, "font-mono text-[0.8125rem]")}>{p.weeks_left === null ? "—" : p.weeks_left}</td>
+              <td className={cn(tdClass, "text-right")}>
+                {!p.total ? (
+                  <span className="text-xs text-muted-foreground">No topics yet</span>
+                ) : p.weeks_left === 0 ? (
+                  <Tag tone="ocean">Complete</Tag>
+                ) : p.finish ? (
+                  <span className="whitespace-nowrap font-mono text-[0.8125rem] tabular-nums">{fmtDate(p.finish)}</span>
+                ) : (
+                  <span className="text-xs text-muted-foreground">{p.weekly_hours > 0 ? "Over 10 years away" : "No pace yet"}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export function AnalyticsView() {
@@ -120,12 +278,7 @@ export function AnalyticsView() {
   const weekHour = useMemo(() => minutesByWeekHour(sessions.data ?? []), [sessions.data]);
 
   const header = (
-    <PageHeader
-      index={3}
-      kicker="Analytics"
-      title="Analytics"
-      description="Where your time goes, how your scores move and what to work on next."
-    />
+    <PageHeader kicker="Analytics" title="Analytics" description="Where your time goes, how your scores move and what to work on next." />
   );
 
   if (analytics.isPending)
@@ -152,167 +305,117 @@ export function AnalyticsView() {
   const difficultyRows = d.by_difficulty.map((r) => ({ label: LEVEL_LABEL[Number(r.key)] ?? r.key, n: r.n, accuracy: r.accuracy }));
   const typeRows = d.by_type.map((r) => ({ label: TYPE_LABEL[r.key] ?? r.key, n: r.n, accuracy: r.accuracy }));
   const anyWeekly = d.weeks.some((w) => Object.values(w.hours).some((h) => h > 0));
+  const alert = d.violations.last_30_days > 0;
 
   return (
     <>
       {header}
-      <div className="flex flex-col gap-16">
-        <Section label="Totals">
-          <Takeaway>
-            {d.totals.sessions
-              ? `${fmtHours(d.totals.hours)} logged over ${plural(d.totals.sessions, "session")}; ${graded ? `${passedN} of ${graded} graded attempts passed.` : "no graded attempts yet."}`
-              : "Nothing logged yet. Totals fill in as you study and take quizzes."}
-          </Takeaway>
-          <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3 xl:grid-cols-5">
-            <Stat label="Hours" value={d.totals.hours.toFixed(1)} unit="h" />
-            <Stat label="Sessions" value={d.totals.sessions} />
-            <Stat label="Attempts" value={d.attempts.total} hint={graded ? `${graded} graded` : "None graded"} />
-            <Stat label="Pass rate" value={passRate === null ? "—" : Math.round(passRate)} unit={passRate === null ? undefined : "%"} hint="Of graded attempts" />
-            <Stat label="Violations" value={d.violations.last_30_days} hint={`Last 30 days · ${d.violations.total} all time`} />
-          </div>
-        </Section>
+      <Stagger className="mb-5 grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-5">
+        <StatCard
+          className="col-span-2 md:col-span-1"
+          label="Hours"
+          icon={<Clock className="size-4 text-ocean" />}
+          value={d.totals.hours}
+          decimals={1}
+          suffix="h"
+          hint={d.totals.sessions ? "Logged in total" : "Nothing logged yet"}
+        />
+        <StatCard label="Sessions" icon={<Timer className="size-4" />} value={d.totals.sessions} hint="Timer and manual" />
+        <StatCard
+          label="Attempts"
+          icon={<GraduationCap className="size-4" />}
+          value={d.attempts.total}
+          hint={graded ? `${graded} graded` : "None graded"}
+        />
+        <StatCard
+          label="Pass rate"
+          icon={<Target className="size-4 text-ocean" />}
+          value={passRate === null ? null : Math.round(passRate)}
+          suffix="%"
+          hint={graded ? `${passedN} of ${graded} graded` : "Of graded attempts"}
+        >
+          <Bar value={passRate ?? 0} tone="ocean" label="Pass rate" />
+        </StatCard>
+        <StatCard
+          label="Violations"
+          icon={<ShieldX className="size-4" />}
+          value={d.violations.last_30_days}
+          alert={alert}
+          hint={`Last 30 days · ${d.violations.total} all time`}
+        />
+      </Stagger>
 
-        <Section label="Year" title="Minutes studied per day, 53 weeks">
+      <Stagger className="grid grid-cols-12 gap-5">
+        <Panel className="col-span-12">
+          <PanelHeader label="Year" title="Minutes studied per day, 53 weeks" icon={<CalendarDays className="size-4 text-ocean" />} />
           <SessionsBlock
             sessions={sessions}
             render={() => (
               <>
                 <Takeaway>{heatTakeaway(days, settings.data)}</Takeaway>
-                <CalendarHeatmap days={days} weeks={53} target={settings.data?.target_weekday_min ?? 60} />
+                <CalendarHeatmap days={days} weeks={53} cell={13} target={settings.data?.target_weekday_min ?? 60} />
               </>
             )}
           />
-        </Section>
+        </Panel>
 
-        <div className="grid grid-cols-12 gap-x-6 gap-y-16">
-          <Section label="Weekly hours" title="By track, last 12 weeks" className="col-span-12 xl:col-span-6">
-            {anyWeekly ? (
-              <>
-                <Takeaway>{weeklyTakeaway(d.weeks)}</Takeaway>
-                <WeeklyHoursChart weeks={d.weeks} />
-              </>
-            ) : (
-              <EmptyState title="Nothing logged in the last 12 weeks">Sessions stack up here by track once you log time.</EmptyState>
-            )}
-          </Section>
-
-          <Section label="Score trend" title={`Last ${d.trend.length || 40} graded attempts`} className="col-span-12 xl:col-span-6">
-            {d.trend.length ? (
-              <>
-                <Takeaway>{trendTakeaway(d.trend)}</Takeaway>
-                <ScoreTrendChart trend={d.trend} passMark={passMark} />
-              </>
-            ) : (
-              <EmptyState title="No graded attempts yet">Take a quiz from a track page. Each graded attempt adds a point.</EmptyState>
-            )}
-          </Section>
-        </div>
-
-        <Section label="Skill radar" title="Mastery per track: topics passed of all topics">
-          <Takeaway>{radarTakeaway(d.radar)}</Takeaway>
-          <SkillRadar radar={d.radar} />
-        </Section>
-
-        <div className="grid grid-cols-12 gap-x-6 gap-y-16">
-          <Section label="By difficulty" title="Share of marks earned" className="col-span-12 lg:col-span-6">
-            <Takeaway>{accuracyTakeaway(difficultyRows)}</Takeaway>
-            <AccuracyBars rows={difficultyRows} />
-          </Section>
-          <Section label="By question type" title="Share of marks earned" className="col-span-12 lg:col-span-6">
-            <Takeaway>{accuracyTakeaway(typeRows)}</Takeaway>
-            <AccuracyBars rows={typeRows} />
-          </Section>
-        </div>
-
-        <Section label="Weakest topics" title="Lowest latest graded score first">
-          {d.weakest.length ? (
+        <Panel className="col-span-12 xl:col-span-6">
+          <PanelHeader label="Weekly hours" title="By track, last 12 weeks" icon={<ChartColumnStacked className="size-4" />} />
+          {anyWeekly ? (
             <>
-              <Takeaway>
-                {`Lowest right now: ${d.weakest[0].title} at ${Math.round(d.weakest[0].score)}%.`}
-                {d.weakest.some((w) => w.available) ? " Retake one when its cooldown ends." : ""}
-              </Takeaway>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[36rem] text-sm">
-                  <thead>
-                    <tr>
-                      <th scope="col" className={thClass}>Topic</th>
-                      <th scope="col" className={thClass}>Track</th>
-                      <th scope="col" className={`${thClass} ${numClass}`}>Score</th>
-                      <th scope="col" className={`${thClass} ${numClass}`}>Attempts</th>
-                      <th scope="col" className={thClass}>Last tried</th>
-                      <th scope="col" className={thClass}>
-                        <span className="sr-only">Action</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.weakest.map((w) => (
-                      <tr key={w.topic}>
-                        <td className={`${tdClass} font-medium`}>{w.title}</td>
-                        <td className={`${tdClass} text-muted-foreground`}>{trackName(w.track)}</td>
-                        <td className={`${tdClass} ${numClass} font-mono`}>{Math.round(w.score)}%</td>
-                        <td className={`${tdClass} ${numClass}`}>{w.attempts}</td>
-                        <td className={`${tdClass} tabular-nums text-muted-foreground`}>{fmtDate(w.finished)}</td>
-                        <td className={`${tdClass} text-right`}>
-                          {w.available ? (
-                            <Link href={quizHref(w.topic)} className="font-medium underline-offset-4 hover:underline">
-                              Quiz →
-                            </Link>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">Bank removed</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <Takeaway>{weeklyTakeaway(d.weeks)}</Takeaway>
+              <WeeklyHoursChart weeks={d.weeks} />
             </>
           ) : (
-            <EmptyState title="Nothing to rank yet">Topics are ranked by their most recent graded score, lowest first.</EmptyState>
+            <EmptyState title="Nothing logged in the last 12 weeks">
+              Sessions stack up here by track once you log time.
+              <div>
+                <Action href="/">Open Today</Action>
+              </div>
+            </EmptyState>
           )}
-        </Section>
+        </Panel>
 
-        <Section label="Pace" title="Hours left ÷ average weekly hours over the last 4 weeks">
-          <Takeaway>{paceTakeaway(d.pace)}</Takeaway>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[36rem] text-sm">
-              <thead>
-                <tr>
-                  <th scope="col" className={thClass}>Track</th>
-                  <th scope="col" className={`${thClass} ${numClass}`}>Hours left</th>
-                  <th scope="col" className={`${thClass} ${numClass}`}>Per week</th>
-                  <th scope="col" className={`${thClass} ${numClass}`}>Weeks left</th>
-                  <th scope="col" className={thClass}>Projected finish</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.pace.map((p) => (
-                  <tr key={p.track}>
-                    <td className={`${tdClass} font-medium`}>{trackName(p.track)}</td>
-                    <td className={`${tdClass} ${numClass}`}>{p.total ? p.remaining_hours.toFixed(1) : "—"}</td>
-                    <td className={`${tdClass} ${numClass}`}>{p.weekly_hours.toFixed(1)}</td>
-                    <td className={`${tdClass} ${numClass}`}>{p.weeks_left === null ? "—" : p.weeks_left}</td>
-                    <td className={tdClass}>
-                      {!p.total ? (
-                        <span className="text-muted-foreground">No topics yet</span>
-                      ) : p.weeks_left === 0 ? (
-                        <span className="font-semibold">Complete</span>
-                      ) : p.finish ? (
-                        <span className="tabular-nums">{fmtDate(p.finish)}</span>
-                      ) : (
-                        <span className="text-muted-foreground">{p.weekly_hours > 0 ? "Over 10 years away" : "No pace yet"}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Section>
+        <Panel className="col-span-12 xl:col-span-6">
+          <PanelHeader label="Score trend" title={`Last ${d.trend.length || 40} graded attempts`} icon={<TrendingUp className="size-4 text-ocean" />} />
+          {d.trend.length ? (
+            <>
+              <Takeaway>{trendTakeaway(d.trend)}</Takeaway>
+              <ScoreTrendChart trend={d.trend} passMark={passMark} />
+            </>
+          ) : (
+            <EmptyState title="No graded attempts yet">
+              Take a quiz from a track page. Each graded attempt adds a point.
+              <div>
+                <Action href="/tracks/">Open quizzes</Action>
+              </div>
+            </EmptyState>
+          )}
+        </Panel>
 
-        <div className="grid grid-cols-12 gap-x-6 gap-y-16">
-          <Section label="Attempt outcomes" title={`${plural(d.attempts.total, "attempt")}`} className="col-span-12 lg:col-span-7">
+        <Panel className="col-span-12 xl:col-span-5">
+          <PanelHeader label="Skill radar" title="Topics passed of all topics" icon={<Radar className="size-4 text-ocean" />} />
+          <Takeaway>{radarTakeaway(d.radar)}</Takeaway>
+          <SkillRadar radar={d.radar} />
+        </Panel>
+
+        <div className="col-span-12 flex min-w-0 flex-col gap-5 md:col-span-6 xl:col-span-3">
+          <Panel className="flex-1">
+            <PanelHeader label="By difficulty" icon={<Layers className="size-4" />} />
+            <Takeaway>{accuracyTakeaway(difficultyRows)}</Takeaway>
+            <AccuracyBars rows={difficultyRows} />
+          </Panel>
+
+          <Panel className="flex-1">
+            <PanelHeader label="By question type" icon={<Shapes className="size-4" />} />
+            <Takeaway>{accuracyTakeaway(typeRows)}</Takeaway>
+            <AccuracyBars rows={typeRows} />
+          </Panel>
+        </div>
+
+        <div className="col-span-12 flex min-w-0 flex-col gap-5 md:col-span-6 xl:col-span-4">
+          <Panel>
+            <PanelHeader label="Attempt outcomes" title={plural(d.attempts.total, "attempt")} icon={<GraduationCap className="size-4" />} />
             {d.attempts.total ? (
               <>
                 <Takeaway>
@@ -321,41 +424,87 @@ export function AnalyticsView() {
                 <OutcomesBar byStatus={d.attempts.by_status} />
               </>
             ) : (
-              <EmptyState title="No attempts yet">Every quiz attempt, including violations, is counted here.</EmptyState>
+              <EmptyState title="No attempts yet">
+                Every quiz attempt, including violations, is counted here.
+                <div>
+                  <Action href="/tracks/">Open quizzes</Action>
+                </div>
+              </EmptyState>
             )}
-          </Section>
-          <Section label="Recent violations" className="col-span-12 lg:col-span-5">
+          </Panel>
+
+          <Panel className="flex-1">
+            <PanelHeader
+              label="Recent violations"
+              title={d.violations.last_30_days ? `${plural(d.violations.last_30_days, "violation")} in 30 days` : "None in the last 30 days"}
+              icon={<ShieldX className={cn("size-4", alert && "text-cherry")} />}
+            />
             {d.violations.recent.length ? (
-              <>
-                <Takeaway>
-                  {d.violations.last_30_days
-                    ? `${plural(d.violations.last_30_days, "violation")} in the last 30 days.`
-                    : "None in the last 30 days."}
-                </Takeaway>
-                <ul className="border-t border-border">
-                  {d.violations.recent.map((v, i) => (
-                    <li key={`${v.finished}-${i}`} className="flex items-baseline justify-between gap-4 border-b border-border py-3">
-                      <div className="min-w-0">
-                        <div className="flex items-baseline gap-2 font-medium">
-                          <span aria-hidden className="font-mono">×</span>
-                          <span className="truncate">{v.title}</span>
-                        </div>
-                        <div className="mt-0.5 pl-5 text-xs text-muted-foreground">{v.reason ?? "No reason recorded"}</div>
+              <ul className="flex flex-col gap-2">
+                {d.violations.recent.map((v, i) => (
+                  <li
+                    key={`${v.finished}-${i}`}
+                    className="flex items-start justify-between gap-4 rounded-lg border border-cherry-line bg-cherry-soft px-3 py-2.5 transition-colors hover:border-cherry"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-baseline gap-2 text-sm font-medium text-cherry-deep">
+                        <span aria-hidden className="font-mono">×</span>
+                        <span className="truncate">{v.title}</span>
                       </div>
-                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{fmtDate(v.finished)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
+                      <div className="mt-0.5 pl-5 text-xs text-foreground/70">{v.reason ?? "No reason recorded"}</div>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs tabular-nums text-foreground/70">{fmtShortDate(v.finished)}</span>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <EmptyState title="None recorded">
                 Attempts ended by leaving fullscreen, switching windows or using the clipboard are listed here.
               </EmptyState>
             )}
-          </Section>
+          </Panel>
         </div>
 
-        <Section label="Time of day" title="Minutes by weekday and hour, all sessions">
+        {d.weakest.length ? (
+          <StaggerItem className="col-span-12 min-w-0">
+            <Carousel
+              label="Weakest topics"
+              header={
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="label-caps text-foreground">Weakest topics</h2>
+                  <span className="text-sm text-muted-foreground">
+                    {`Lowest latest score first: ${d.weakest[0].title} at ${Math.round(d.weakest[0].score)}%.`}
+                    {d.weakest.some((w) => w.available) ? " Retake one when its cooldown ends." : ""}
+                  </span>
+                </div>
+              }
+              slideClassName="basis-[78%] sm:basis-[44%] lg:basis-[30%] xl:basis-[23.5%]"
+            >
+              {d.weakest.map((w) => (
+                <WeakCard key={w.topic} w={w} passMark={passMark} />
+              ))}
+            </Carousel>
+          </StaggerItem>
+        ) : (
+          <Panel className="col-span-12">
+            <PanelHeader label="Weakest topics" title="Lowest latest graded score first" />
+            <EmptyState title="Nothing to rank yet">
+              Topics are ranked by their most recent graded score, lowest first.
+              <div>
+                <Action href="/tracks/">Open quizzes</Action>
+              </div>
+            </EmptyState>
+          </Panel>
+        )}
+
+        <Panel className="col-span-12 xl:col-span-6">
+          <PanelHeader label="Pace" title="Hours left ÷ weekly average, last 4 weeks" icon={<Route className="size-4" />} />
+          <Takeaway>{paceTakeaway(d.pace)}</Takeaway>
+          <PaceTable pace={d.pace} />
+        </Panel>
+
+        <Panel className="col-span-12 xl:col-span-6">
+          <PanelHeader label="Time of day" title="Minutes by weekday and hour, all sessions" icon={<Sunrise className="size-4 text-ocean" />} />
           <SessionsBlock
             sessions={sessions}
             render={(rows) => (
@@ -367,8 +516,8 @@ export function AnalyticsView() {
               </>
             )}
           />
-        </Section>
-      </div>
+        </Panel>
+      </Stagger>
     </>
   );
 }

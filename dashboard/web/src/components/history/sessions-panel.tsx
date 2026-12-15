@@ -2,16 +2,30 @@
 
 import { useMemo, useState } from "react";
 import { subDays } from "date-fns";
-import { Download, Plus } from "lucide-react";
+import { Download, Pencil, Plus, Search, Trash } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { EmptyState, ErrorState, LoadingBlock, Notice } from "@/components/swiss";
+import { buttonClass, motion } from "@/components/kit";
+import { EmptyState, ErrorState, LoadingBlock, Notice, Tag } from "@/components/swiss";
 import { useDeleteSession, useSessions, useTopics } from "@/lib/queries";
 import { TRACKS, fmtDate, fmtDateTime, fmtDuration, fmtTime, trackName } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Session, TrackId } from "@/lib/types";
-import { NativeSelect, Pager, fieldClass, numClass, outlineBtn, solidBtn, tdClass, thClass } from "./controls";
+import {
+  NativeSelect,
+  OutcomeChip,
+  Pager,
+  Segmented,
+  dialogClass,
+  fieldClass,
+  iconButton,
+  numClass,
+  rowClass,
+  rowMotion,
+  tableWrap,
+  tdClass,
+  thClass,
+} from "./controls";
 import { downloadSessionsCsv } from "./csv";
 import { SessionDialog } from "./session-dialog";
 
@@ -34,7 +48,7 @@ function DeleteDialog({ session, onClose }: { session: Session | null; onClose: 
   };
   return (
     <Dialog open={!!session} onOpenChange={(o) => !o && close()}>
-      <DialogContent className="gap-6 rounded-none border border-foreground p-6 ring-0 sm:max-w-md">
+      <DialogContent className={cn(dialogClass, "sm:max-w-md")}>
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold tracking-tight">Delete this session?</DialogTitle>
           <DialogDescription>
@@ -47,13 +61,13 @@ function DeleteDialog({ session, onClose }: { session: Session | null; onClose: 
             {del.error.message}
           </Notice>
         )}
-        <div className="flex justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="outline" className={outlineBtn} onClick={close}>
+        <div className="flex justify-end gap-2 pt-1">
+          <button type="button" className={buttonClass("outline", "md", "h-9")} onClick={close}>
             Cancel
-          </Button>
-          <Button
+          </button>
+          <button
             type="button"
-            className={solidBtn}
+            className={buttonClass("cherry", "md", "h-9")}
             disabled={del.isPending}
             onClick={() =>
               session &&
@@ -65,8 +79,9 @@ function DeleteDialog({ session, onClose }: { session: Session | null; onClose: 
               })
             }
           >
+            <Trash className="size-4" />
             {del.isPending ? "Deleting…" : "Delete"}
-          </Button>
+          </button>
         </div>
       </DialogContent>
     </Dialog>
@@ -115,113 +130,119 @@ export function SessionsPanel() {
     setFormOpen(true);
   };
 
+  const clear = () => {
+    setTrack("");
+    setQuery("");
+    setRange("all");
+    setPage(0);
+  };
+
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="grid w-full grid-cols-12 gap-x-4 gap-y-4 lg:w-auto lg:flex lg:flex-wrap lg:items-end">
-          <div className="col-span-12 flex flex-col gap-1.5 sm:col-span-4 lg:w-44">
-            <label htmlFor="f-track" className="label-caps text-foreground">
-              Track
-            </label>
-            <NativeSelect
-              id="f-track"
-              value={track}
-              onChange={(e) => {
-                setTrack(e.target.value as TrackId | "");
-                setPage(0);
-              }}
-            >
-              <option value="">All tracks</option>
-              {TRACKS.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="col-span-12 flex flex-col gap-1.5 sm:col-span-8 lg:w-64">
-            <label htmlFor="f-search" className="label-caps text-foreground">
-              Search note or topic
-            </label>
-            <input
-              id="f-search"
-              type="search"
-              className={fieldClass}
-              placeholder="e.g. joins"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setPage(0);
-              }}
-            />
-          </div>
-          <fieldset className="col-span-12 flex flex-col gap-1.5">
-            <legend className="label-caps mb-1.5 text-foreground">Range</legend>
-            <div className="flex">
-              {RANGES.map((r) => (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={range === r.id}
-                  onClick={() => {
-                    setRange(r.id);
-                    setPage(0);
-                  }}
-                  className={cn(
-                    "-ml-px h-9 border border-foreground px-3 text-sm first:ml-0",
-                    range === r.id ? "bg-foreground text-background" : "hover:bg-[var(--paper)]",
-                  )}
-                >
-                  {r.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
+    <div className="flex flex-col gap-5">
+      <div className="surface flex flex-wrap items-center gap-3 p-3">
+        <div className="relative min-w-0 flex-1 basis-56">
+          <label htmlFor="f-search" className="sr-only">
+            Search note or topic
+          </label>
+          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-steel" />
+          <input
+            id="f-search"
+            type="search"
+            className={cn(fieldClass, "pl-9")}
+            placeholder="Search note or topic"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setPage(0);
+            }}
+          />
         </div>
-        <div className="flex gap-2">
-          <Button
+        <div className="w-full sm:w-44">
+          <label htmlFor="f-track" className="sr-only">
+            Track
+          </label>
+          <NativeSelect
+            id="f-track"
+            value={track}
+            onChange={(e) => {
+              setTrack(e.target.value as TrackId | "");
+              setPage(0);
+            }}
+          >
+            <option value="">All tracks</option>
+            {TRACKS.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </NativeSelect>
+        </div>
+        <Segmented
+          id="session-range"
+          label="Range"
+          options={RANGES}
+          value={range}
+          onChange={(r) => {
+            setRange(r);
+            setPage(0);
+          }}
+        />
+        <div className="ml-auto flex gap-2">
+          <button
             type="button"
-            variant="outline"
-            className={outlineBtn}
+            className={buttonClass("outline", "md", "h-9")}
             disabled={!filtered.length}
             onClick={() => downloadSessionsCsv(filtered, titles)}
           >
-            <Download strokeWidth={1.5} />
+            <Download className="size-4" />
             Export CSV
-          </Button>
-          <Button type="button" className={solidBtn} onClick={openNew}>
-            <Plus strokeWidth={1.5} />
+          </button>
+          <button type="button" className={buttonClass("solid", "md", "h-9")} onClick={openNew}>
+            <Plus className="size-4" />
             Add session
-          </Button>
+          </button>
         </div>
       </div>
 
       {sessions.isPending ? (
-        <LoadingBlock rows={6} />
+        <div className="surface p-5">
+          <LoadingBlock rows={6} />
+        </div>
       ) : sessions.isError ? (
         <ErrorState error={sessions.error} retry={() => sessions.refetch()} />
       ) : !sessions.data.length ? (
-        <EmptyState title="No sessions yet">Start the timer on Today, or add a past session with Add session.</EmptyState>
+        <EmptyState title="No sessions yet">
+          Start the timer on Today, or add a past session here.
+          <div>
+            <button type="button" className={buttonClass("solid", "sm", "mt-3")} onClick={openNew}>
+              <Plus className="size-3.5" />
+              Add session
+            </button>
+          </div>
+        </EmptyState>
       ) : (
-        <div>
-          <p className="mb-4 border-t border-foreground pt-4 text-sm" aria-live="polite">
-            <span className="font-semibold tabular-nums">{filtered.length}</span>{" "}
-            {filtered.length === 1 ? "session" : "sessions"},{" "}
-            <span className="font-semibold tabular-nums">{fmtDuration(totalSeconds)}</span> in total
+        <div className="surface overflow-hidden">
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-b border-border px-5 py-3.5 text-sm" aria-live="polite">
+            <span>
+              <span className="font-mono font-semibold tabular-nums">{filtered.length}</span>{" "}
+              {filtered.length === 1 ? "session" : "sessions"},{" "}
+              <span className="font-mono font-semibold tabular-nums text-ocean-deep">{fmtDuration(totalSeconds)}</span> in total
+            </span>
             {filtered.length !== sessions.data.length && (
-              <span className="text-muted-foreground"> · filtered from {sessions.data.length}</span>
+              <span className="text-xs text-muted-foreground">filtered from {sessions.data.length}</span>
             )}
           </p>
           {filtered.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[56rem] text-sm">
+            <div className={tableWrap}>
+              <table className="w-full min-w-[60rem] border-separate border-spacing-0 text-sm">
                 <thead>
                   <tr>
                     <th scope="col" className={thClass}>Date</th>
                     <th scope="col" className={thClass}>Time</th>
                     <th scope="col" className={thClass}>Track</th>
                     <th scope="col" className={thClass}>Topic</th>
-                    <th scope="col" className={`${thClass} ${numClass}`}>Duration</th>
+                    <th scope="col" className={cn(thClass, numClass)}>Duration</th>
+                    <th scope="col" className={thClass}>Outcome</th>
                     <th scope="col" className={thClass}>Note</th>
                     <th scope="col" className={thClass}>Source</th>
                     <th scope="col" className={thClass}>
@@ -230,58 +251,69 @@ export function SessionsPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((s) => (
-                    <tr key={s.id} className="group hover:bg-[var(--paper)]">
-                      <td className={`${tdClass} whitespace-nowrap tabular-nums`}>{fmtDate(s.start)}</td>
-                      <td className={`${tdClass} font-mono text-xs tabular-nums`}>{fmtTime(s.start)}</td>
-                      <td className={`${tdClass} whitespace-nowrap`}>{trackName(s.track)}</td>
-                      <td className={`${tdClass} max-w-56 truncate`}>
+                  {rows.map((s, i) => (
+                    <motion.tr key={s.id} className={rowClass} {...rowMotion(i)}>
+                      <td className={cn(tdClass, "whitespace-nowrap tabular-nums")}>{fmtDate(s.start)}</td>
+                      <td className={cn(tdClass, "font-mono text-xs tabular-nums text-muted-foreground")}>{fmtTime(s.start)}</td>
+                      <td className={cn(tdClass, "whitespace-nowrap font-medium")}>{trackName(s.track)}</td>
+                      <td className={cn(tdClass, "max-w-56 truncate")}>
                         {s.topic ? titles[s.topic] ?? s.topic : <span className="text-muted-foreground">—</span>}
                       </td>
-                      <td className={`${tdClass} ${numClass} whitespace-nowrap font-medium`}>{fmtDuration(s.seconds)}</td>
-                      <td className={`${tdClass} max-w-72 truncate text-muted-foreground`} title={s.note || undefined}>
+                      <td className={cn(tdClass, numClass, "whitespace-nowrap font-mono text-[0.8125rem] font-medium")}>{fmtDuration(s.seconds)}</td>
+                      <td className={tdClass}>
+                        <OutcomeChip outcome={s.outcome} />
+                      </td>
+                      <td className={cn(tdClass, "max-w-64 truncate text-muted-foreground")} title={s.note || undefined}>
                         {s.note}
                       </td>
-                      <td className={`${tdClass} text-xs text-muted-foreground`}>{s.source === "timer" ? "Timer" : "Manual"}</td>
-                      <td className={`${tdClass} whitespace-nowrap text-right`}>
-                        <button
-                          type="button"
-                          className="px-2 py-1 text-xs font-medium underline-offset-4 hover:underline"
-                          onClick={() => {
-                            setEditing(s);
-                            setFormOpen(true);
-                          }}
-                          aria-label={`Edit session from ${fmtDateTime(s.start)}`}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="px-2 py-1 text-xs font-medium underline-offset-4 hover:underline"
-                          onClick={() => setDeleting(s)}
-                          aria-label={`Delete session from ${fmtDateTime(s.start)}`}
-                        >
-                          Delete
-                        </button>
+                      <td className={tdClass}>
+                        <Tag>{s.source === "timer" ? "Timer" : "Manual"}</Tag>
                       </td>
-                    </tr>
+                      <td className={cn(tdClass, "whitespace-nowrap")}>
+                        <div className="flex justify-end gap-1">
+                          <button
+                            type="button"
+                            className={iconButton}
+                            onClick={() => {
+                              setEditing(s);
+                              setFormOpen(true);
+                            }}
+                            aria-label={`Edit session from ${fmtDateTime(s.start)}`}
+                          >
+                            <Pencil className="size-4" />
+                          </button>
+                          <button
+                            type="button"
+                            className={cn(iconButton, "hover:bg-cherry-soft hover:text-cherry-deep")}
+                            onClick={() => setDeleting(s)}
+                            aria-label={`Delete session from ${fmtDateTime(s.start)}`}
+                          >
+                            <Trash className="size-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </motion.tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ) : (
-            <EmptyState title="No sessions match">Change the track, search text or range.</EmptyState>
+            <div className="p-5">
+              <EmptyState title="No sessions match">
+                Change the track, search text or range.
+                <div>
+                  <button type="button" className={buttonClass("outline", "sm", "mt-3")} onClick={clear}>
+                    Clear filters
+                  </button>
+                </div>
+              </EmptyState>
+            </div>
           )}
           <Pager page={current} pages={pages} onPage={setPage} total={filtered.length} size={PAGE} />
         </div>
       )}
 
-      <SessionDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        session={editing}
-        defaultTrack={track || undefined}
-      />
+      <SessionDialog open={formOpen} onOpenChange={setFormOpen} session={editing} defaultTrack={track || undefined} />
       <DeleteDialog session={deleting} onClose={() => setDeleting(null)} />
     </div>
   );

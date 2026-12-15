@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { format, isValid, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { buttonClass } from "@/components/kit";
 import { Notice } from "@/components/swiss";
 import { useSaveSession, useTopics } from "@/lib/queries";
 import { TRACKS, fmtDateTime } from "@/lib/format";
 import type { Session, TrackId } from "@/lib/types";
-import { Field, NativeSelect, fieldClass, outlineBtn, solidBtn } from "./controls";
+import { Field, NativeSelect, dialogClass, fieldClass } from "./controls";
+import { cn } from "@/lib/utils";
 
 type Errors = Partial<Record<"track" | "start" | "minutes" | "note", string>>;
 
@@ -58,7 +59,7 @@ function SessionForm({ session, defaultTrack, onDone }: { session: Session | nul
   const invalid = (k: keyof Errors) => (errors[k] ? { "aria-invalid": true, "aria-describedby": `s-${k}-error` } : {});
 
   return (
-    <form onSubmit={submit} noValidate className="grid grid-cols-2 gap-x-4 gap-y-5">
+    <form onSubmit={submit} noValidate className="grid grid-cols-2 gap-x-4 gap-y-4">
       <Field id="s-track" label="Track" error={errors.track} className="col-span-2 sm:col-span-1">
         <NativeSelect
           id="s-track"
@@ -108,7 +109,7 @@ function SessionForm({ session, defaultTrack, onDone }: { session: Session | nul
           max={1440}
           step={1}
           placeholder="45"
-          className={`${fieldClass} tabular-nums`}
+          className={cn(fieldClass, "font-mono tabular-nums")}
           value={minutes}
           onChange={(e) => setMinutes(e.target.value)}
           required
@@ -131,13 +132,13 @@ function SessionForm({ session, defaultTrack, onDone }: { session: Session | nul
           {save.error.message}
         </Notice>
       )}
-      <div className="col-span-2 flex justify-end gap-2 border-t border-border pt-4">
-        <Button type="button" variant="outline" className={outlineBtn} onClick={onDone}>
+      <div className="col-span-2 flex justify-end gap-2 pt-1">
+        <button type="button" className={buttonClass("outline", "md", "h-9")} onClick={onDone}>
           Cancel
-        </Button>
-        <Button type="submit" className={solidBtn} disabled={save.isPending}>
+        </button>
+        <button type="submit" className={buttonClass("solid", "md", "h-9")} disabled={save.isPending}>
           {save.isPending ? "Saving…" : session ? "Save changes" : "Add session"}
-        </Button>
+        </button>
       </div>
     </form>
   );
@@ -156,7 +157,7 @@ export function SessionDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-6 rounded-none border border-foreground p-6 ring-0 sm:max-w-lg">
+      <DialogContent className={cn(dialogClass, "sm:max-w-lg")}>
         <DialogHeader>
           <DialogTitle className="text-xl font-semibold tracking-tight">{session ? "Edit session" : "Add a session"}</DialogTitle>
           <DialogDescription>

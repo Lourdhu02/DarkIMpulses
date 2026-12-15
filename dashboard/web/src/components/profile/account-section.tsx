@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { Collapsible } from "radix-ui";
+import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { useAccountMutation } from "@/lib/queries";
 import type { User } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { SaveRow, TextField, failToast } from "./shared";
 
-export function AccountSection({ user }: { user: User | null }) {
-  const [open, setOpen] = useState(false);
+export function AccountSection({ user, className }: { user: User | null; className?: string }) {
+  const [open, setOpen] = useState(true);
   const initialName = user?.name ?? "";
   const [name, setName] = useState(initialName);
   const [current, setCurrent] = useState("");
@@ -50,22 +51,20 @@ export function AccountSection({ user }: { user: User | null }) {
   }
 
   return (
-    <Collapsible.Root open={open} onOpenChange={setOpen} className="border-t border-foreground">
+    <Collapsible.Root open={open} onOpenChange={setOpen} className={cn("surface overflow-hidden", className)}>
       <Collapsible.Trigger
         className={cn(
-          "flex w-full items-baseline justify-between gap-4 py-4 text-left hover:bg-[var(--paper)]",
-          open && "bg-[var(--paper)]",
+          "flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-paper sm:px-6",
+          open && "bg-paper",
         )}
       >
         <span className="flex items-baseline gap-4">
           <span className="label-caps text-foreground">Account</span>
           <span className="text-sm text-muted-foreground">Sign-in name and password</span>
         </span>
-        <span aria-hidden className="font-mono text-sm">
-          {open ? "–" : "+"}
-        </span>
+        <ChevronDown aria-hidden className={cn("size-4 text-muted-foreground transition-transform duration-200", open && "rotate-180")} />
       </Collapsible.Trigger>
-      <Collapsible.Content className="grid grid-cols-1 gap-12 pb-6 pt-4 lg:grid-cols-2">
+      <Collapsible.Content className="grid grid-cols-1 gap-6 border-t border-border p-5 sm:p-6 lg:grid-cols-2">
         <form onSubmit={saveName} noValidate className="flex flex-col gap-5">
           <TextField id="acct-name" label="Display name" value={name} onChange={setName} autoComplete="nickname" maxLength={80} />
           <SaveRow pending={rename.isPending} dirty={nameDirty} label="Save name" onReset={() => setName(initialName)} />

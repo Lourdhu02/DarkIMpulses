@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+import { Flame, GraduationCap, RotateCcw, Save, Target, Timer } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { ErrorState, LoadingBlock, Notice, PageHeader, Section } from "@/components/swiss";
+import { Switch } from "@/components/ui/switch";
+import { AnimatePresence, EASE, Panel, PanelHeader, Stagger, buttonClass, motion } from "@/components/kit";
+import { ErrorState, LoadingBlock, Notice, PageHeader } from "@/components/swiss";
 import { useSaveSettings, useSettings } from "@/lib/queries";
 import { fmtMinutes } from "@/lib/format";
 import type { Settings } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 type NumKey =
   | "weekday"
@@ -27,7 +29,7 @@ type Values = Record<NumKey, string> & Record<BoolKey, boolean>;
 type Errors = Partial<Record<NumKey, string>>;
 
 const input =
-  "h-9 w-32 rounded-none border border-foreground bg-background px-3 text-right text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-foreground";
+  "h-9 w-20 rounded-lg border border-input bg-card px-2.5 text-right font-mono text-sm tabular-nums transition-colors hover:border-ash focus-visible:border-ocean focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ocean aria-invalid:border-cherry";
 
 function wholeIn(raw: string, low: number, high: number) {
   const n = Number(raw);
@@ -98,16 +100,54 @@ function changed(values: Values, initial: Values): Partial<Settings> {
   return out;
 }
 
-function RowShell({ id, label, help, children }: { id: string; label: string; help: string; children: React.ReactNode }) {
+function Group({
+  label,
+  title,
+  icon,
+  className,
+  children,
+}: {
+  label: string;
+  title: string;
+  icon: React.ReactNode;
+  className?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="grid grid-cols-12 items-start gap-x-6 gap-y-3 border-b border-border py-6 first:pt-0">
-      <div className="col-span-12 md:col-span-7">
-        <label htmlFor={id} className="text-[0.9375rem] font-semibold">
+    <Panel className={className}>
+      <PanelHeader label={label} title={title} icon={icon} />
+      <div>{children}</div>
+    </Panel>
+  );
+}
+
+function RowShell({
+  id,
+  label,
+  help,
+  error,
+  children,
+}: {
+  id: string;
+  label: string;
+  help: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-border py-3.5 first:pt-0 last:border-b-0 last:pb-0">
+      <div className="min-w-0">
+        <label htmlFor={id} className="text-sm font-medium">
           {label}
         </label>
-        <p className="mt-1 max-w-[52ch] text-sm text-muted-foreground">{help}</p>
+        <p className="mt-0.5 text-xs leading-snug text-muted-foreground">{help}</p>
+        {error && (
+          <p id={`${id}-error`} className="mt-1 text-xs font-medium text-cherry-deep">
+            × {error}
+          </p>
+        )}
       </div>
-      <div className="col-span-12 md:col-span-5">{children}</div>
+      <div className="shrink-0">{children}</div>
     </div>
   );
 }
@@ -138,8 +178,8 @@ function Row({
   preview?: string;
 }) {
   return (
-    <RowShell id={id} label={label} help={help}>
-      <div className="flex items-center gap-3 md:justify-end">
+    <RowShell id={id} label={label} help={help} error={error}>
+      <div className="flex items-center gap-2">
         <input
           id={id}
           type="number"
@@ -154,15 +194,9 @@ function Row({
           aria-describedby={error ? `${id}-error` : undefined}
           required
         />
-        <span className="w-14 text-sm text-muted-foreground">{unit}</span>
+        <span className="w-10 text-xs text-muted-foreground">{unit}</span>
       </div>
-      {error ? (
-        <p id={`${id}-error`} className="mt-2 text-xs font-semibold md:text-right">
-          × {error}
-        </p>
-      ) : (
-        preview && <p className="mt-2 text-xs text-muted-foreground md:text-right">{preview}</p>
-      )}
+      {!error && preview && <p className="mt-1 pr-12 text-right font-mono text-[0.6875rem] text-ocean-deep">{preview}</p>}
     </RowShell>
   );
 }
@@ -182,14 +216,9 @@ function ToggleRow({
 }) {
   return (
     <RowShell id={id} label={label} help={help}>
-      <div className="flex items-center gap-3 md:justify-end">
-        <Checkbox
-          id={id}
-          checked={value}
-          onCheckedChange={(v) => onChange(v === true)}
-          className="size-5 rounded-none border-foreground shadow-none data-checked:border-foreground data-checked:bg-foreground"
-        />
-        <span className="w-14 text-sm text-muted-foreground">{value ? "On" : "Off"}</span>
+      <div className="flex h-9 items-center gap-2">
+        <Switch id={id} checked={value} onCheckedChange={onChange} className="data-checked:bg-ocean data-unchecked:bg-ash" />
+        <span className={cn("w-10 text-xs font-medium", value ? "text-ocean-deep" : "text-muted-foreground")}>{value ? "On" : "Off"}</span>
       </div>
     </RowShell>
   );
@@ -222,190 +251,217 @@ function SettingsForm({ settings }: { settings: Settings }) {
 
   const asMinutes = (raw: string) => (Number(raw) > 0 ? fmtMinutes(Number(raw)) : undefined);
   const touchedCount = (Object.keys(values) as Key[]).filter((k) => values[k] !== initial[k]).length;
+  const errorCount = Object.values(errors).filter(Boolean).length;
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-16">
-      <Section label="Daily targets" title="Used by the Today page, the 14-day chart and the heatmaps">
-        <Row
-          id="weekday"
-          label="Weekday target"
-          help="Minutes you aim to study Monday to Friday. A day counts as met once you reach it."
-          unit="min"
-          min={1}
-          max={1440}
-          value={values.weekday}
-          error={errors.weekday}
-          onChange={set("weekday")}
-          preview={asMinutes(values.weekday)}
-        />
-        <Row
-          id="weekend"
-          label="Weekend target"
-          help="Minutes you aim to study on Saturday and Sunday."
-          unit="min"
-          min={1}
-          max={1440}
-          value={values.weekend}
-          error={errors.weekend}
-          onChange={set("weekend")}
-          preview={asMinutes(values.weekend)}
-        />
-      </Section>
+    <form onSubmit={submit} noValidate className="flex flex-col gap-5">
+      <Stagger className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <Group label="Daily targets" title="Today, the 14-day chart, heatmaps" icon={<Target className="size-4 text-ocean" />}>
+          <Row
+            id="weekday"
+            label="Weekday target"
+            help="Minutes to study Monday to Friday. A day is met once you reach it."
+            unit="min"
+            min={1}
+            max={1440}
+            value={values.weekday}
+            error={errors.weekday}
+            onChange={set("weekday")}
+            preview={asMinutes(values.weekday)}
+          />
+          <Row
+            id="weekend"
+            label="Weekend target"
+            help="Minutes to study on Saturday and Sunday."
+            unit="min"
+            min={1}
+            max={1440}
+            value={values.weekend}
+            error={errors.weekend}
+            onChange={set("weekend")}
+            preview={asMinutes(values.weekend)}
+          />
+        </Group>
 
-      <Section label="Focus" title="Block length, breaks and the pause cap">
-        <Row
-          id="focus"
-          label="Block"
-          help="Default length of a focus block. Each block can still be set to another length when it starts."
-          unit="min"
-          min={5}
-          max={180}
-          value={values.focus}
-          error={errors.focus}
-          onChange={set("focus")}
-          preview={asMinutes(values.focus)}
-        />
-        <Row
-          id="shortBreak"
-          label="Short break"
-          help="Suggested after a completed or overtime block."
-          unit="min"
-          min={1}
-          max={60}
-          value={values.shortBreak}
-          error={errors.shortBreak}
-          onChange={set("shortBreak")}
-        />
-        <Row
-          id="longBreak"
-          label="Long break"
-          help="Suggested instead of the short one after every N completed blocks in a day."
-          unit="min"
-          min={1}
-          max={90}
-          value={values.longBreak}
-          error={errors.longBreak}
-          onChange={set("longBreak")}
-        />
-        <Row
-          id="every"
-          label="Long break every"
-          help="Completed blocks between long breaks. The rail shows progress as filled squares."
-          unit="blocks"
-          min={1}
-          max={12}
-          value={values.every}
-          error={errors.every}
-          onChange={set("every")}
-        />
-        <Row
-          id="pauseCap"
-          label="Pause cap"
-          help="A block paused longer than this is recorded as abandoned when stopped. 0 turns the cap off."
-          unit="min"
-          min={0}
-          max={60}
-          value={values.pauseCap}
-          error={errors.pauseCap}
-          onChange={set("pauseCap")}
-          preview={Number(values.pauseCap) === 0 ? "No cap" : undefined}
-        />
-        <ToggleRow
-          id="autoBreak"
-          label="Auto-start break"
-          help="Start the suggested break as soon as a block is saved, without asking."
-          value={values.autoBreak}
-          onChange={setBool("autoBreak")}
-        />
-        <ToggleRow
-          id="sound"
-          label="Sound"
-          help="Two short tones when a block or a break reaches its plan."
-          value={values.sound}
-          onChange={setBool("sound")}
-        />
-      </Section>
+        <Group className="xl:row-span-3" label="Focus" title="Blocks, breaks, pause cap" icon={<Timer className="size-4" />}>
+          <Row
+            id="focus"
+            label="Block"
+            help="Default focus block length. Each block can still be changed when it starts."
+            unit="min"
+            min={5}
+            max={180}
+            value={values.focus}
+            error={errors.focus}
+            onChange={set("focus")}
+            preview={asMinutes(values.focus)}
+          />
+          <Row
+            id="shortBreak"
+            label="Short break"
+            help="Suggested after a completed or overtime block."
+            unit="min"
+            min={1}
+            max={60}
+            value={values.shortBreak}
+            error={errors.shortBreak}
+            onChange={set("shortBreak")}
+          />
+          <Row
+            id="longBreak"
+            label="Long break"
+            help="Suggested instead of the short one after every N completed blocks in a day."
+            unit="min"
+            min={1}
+            max={90}
+            value={values.longBreak}
+            error={errors.longBreak}
+            onChange={set("longBreak")}
+          />
+          <Row
+            id="every"
+            label="Long break every"
+            help="Completed blocks between long breaks."
+            unit="blocks"
+            min={1}
+            max={12}
+            value={values.every}
+            error={errors.every}
+            onChange={set("every")}
+          />
+          <Row
+            id="pauseCap"
+            label="Pause cap"
+            help="A block paused longer than this is saved as abandoned. 0 turns the cap off."
+            unit="min"
+            min={0}
+            max={60}
+            value={values.pauseCap}
+            error={errors.pauseCap}
+            onChange={set("pauseCap")}
+            preview={Number(values.pauseCap) === 0 ? "No cap" : undefined}
+          />
+          <ToggleRow
+            id="autoBreak"
+            label="Auto-start break"
+            help="Start the suggested break as soon as a block is saved, without asking."
+            value={values.autoBreak}
+            onChange={setBool("autoBreak")}
+          />
+          <ToggleRow
+            id="sound"
+            label="Sound"
+            help="Two short tones when a block or a break reaches its plan."
+            value={values.sound}
+            onChange={setBool("sound")}
+          />
+        </Group>
 
-      <Section label="Streak" title="How many active days keep a week">
-        <Row
-          id="weekDays"
-          label="Active days per week"
-          help="A week keeps the streak with this many active days; the rest are free rest days. A day is active with a minute logged, a finished quiz or a Done."
-          unit="days"
-          min={1}
-          max={7}
-          value={values.weekDays}
-          error={errors.weekDays}
-          onChange={set("weekDays")}
-          preview={wholeIn(values.weekDays, 1, 7) ? undefined : `${7 - Number(values.weekDays)} rest ${7 - Number(values.weekDays) === 1 ? "day" : "days"}`}
-        />
-      </Section>
+        <Group label="Streak" title="Active days that keep a week" icon={<Flame className="size-4 text-cherry" />}>
+          <Row
+            id="weekDays"
+            label="Active days per week"
+            help="Active days needed to keep the streak; the rest are rest days. A day is active with a minute logged, a finished quiz or a Done."
+            unit="days"
+            min={1}
+            max={7}
+            value={values.weekDays}
+            error={errors.weekDays}
+            onChange={set("weekDays")}
+            preview={wholeIn(values.weekDays, 1, 7) ? undefined : `${7 - Number(values.weekDays)} rest ${7 - Number(values.weekDays) === 1 ? "day" : "days"}`}
+          />
+        </Group>
 
-      <Section label="Quizzes" title="Lock-out and spaced re-checks">
-        <Row
-          id="cooldown"
-          label="Cooldown after a failed attempt"
-          help="Hours a topic stays locked after any attempt that did not pass (fail, violation, timeout or abandoned) before you can retake it. 0 turns the lock off."
-          unit="hours"
-          step={0.5}
-          min={0}
-          max={720}
-          value={values.cooldown}
-          error={errors.cooldown}
-          onChange={set("cooldown")}
-        />
-        <Row
-          id="first"
-          label="First re-check after a pass"
-          help="Days after passing before the topic comes back as re-check due."
-          unit="days"
-          min={1}
-          max={3650}
-          value={values.first}
-          error={errors.first}
-          onChange={set("first")}
-        />
-        <Row
-          id="later"
-          label="Later re-checks"
-          help="Days between each re-check after the first one. Must be longer than the first."
-          unit="days"
-          min={1}
-          max={3650}
-          value={values.later}
-          error={errors.later}
-          onChange={set("later")}
-        />
-      </Section>
+        <Group label="Quiz" title="Lock-out and spaced re-checks" icon={<GraduationCap className="size-4" />}>
+          <Row
+            id="cooldown"
+            label="Cooldown after a failed attempt"
+            help="Hours a topic stays locked after any attempt that did not pass. 0 turns the lock off."
+            unit="hours"
+            step={0.5}
+            min={0}
+            max={720}
+            value={values.cooldown}
+            error={errors.cooldown}
+            onChange={set("cooldown")}
+          />
+          <Row
+            id="first"
+            label="First re-check after a pass"
+            help="Days after passing before the topic comes back as re-check due."
+            unit="days"
+            min={1}
+            max={3650}
+            value={values.first}
+            error={errors.first}
+            onChange={set("first")}
+          />
+          <Row
+            id="later"
+            label="Later re-checks"
+            help="Days between re-checks after the first. Must be longer than the first."
+            unit="days"
+            min={1}
+            max={3650}
+            value={values.later}
+            error={errors.later}
+            onChange={set("later")}
+          />
+        </Group>
+      </Stagger>
 
-      <div className="flex flex-col gap-4 border-t border-foreground pt-6">
-        {save.isError && (
-          <Notice tone="strong" title="Not saved">
-            {save.error.message}
-          </Notice>
-        )}
-        <div className="flex items-center gap-3">
-          <Button type="submit" className="h-9 rounded-none px-4" disabled={save.isPending || !dirty}>
-            {save.isPending ? "Saving…" : "Save settings"}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-9 rounded-none border-foreground px-4"
-            disabled={!dirty || save.isPending}
-            onClick={() => {
-              setValues(initial);
-              setErrors({});
-              save.reset();
-            }}
+      <p className="text-xs text-muted-foreground">Stored in dashboard/data/settings.json</p>
+
+      <AnimatePresence>
+        {(dirty || save.isPending) && (
+          <motion.div
+            key="save-bar"
+            initial={{ opacity: 0, y: 28 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 28 }}
+            transition={{ duration: 0.3, ease: EASE }}
+            className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-pop sm:pl-5"
           >
-            Reset
-          </Button>
-          <span className="text-xs text-muted-foreground" aria-live="polite">
-            {dirty ? `${touchedCount} unsaved ${touchedCount === 1 ? "change" : "changes"}` : "Stored in dashboard/data/settings.json"}
-          </span>
-        </div>
-      </div>
+            {save.isError && (
+              <Notice tone="strong" title="Not saved">
+                {save.error.message}
+              </Notice>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="flex min-w-0 items-center gap-2.5 text-sm" aria-live="polite">
+                <span aria-hidden className={cn("size-2 shrink-0 rounded-full", errorCount ? "bg-cherry" : "bg-ocean")} />
+                <span className="font-medium">
+                  {touchedCount} unsaved {touchedCount === 1 ? "change" : "changes"}
+                </span>
+                {errorCount > 0 && (
+                  <span className="text-xs font-medium text-cherry-deep">
+                    × {errorCount} {errorCount === 1 ? "field needs" : "fields need"} fixing
+                  </span>
+                )}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className={buttonClass("outline", "md", "h-9")}
+                  disabled={!dirty || save.isPending}
+                  onClick={() => {
+                    setValues(initial);
+                    setErrors({});
+                    save.reset();
+                  }}
+                >
+                  <RotateCcw className="size-4" />
+                  Reset
+                </button>
+                <button type="submit" className={buttonClass("solid", "md", "h-9")} disabled={save.isPending || !dirty}>
+                  <Save className="size-4" />
+                  {save.isPending ? "Saving…" : "Save settings"}
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </form>
   );
 }
@@ -415,7 +471,6 @@ export function SettingsView() {
   return (
     <>
       <PageHeader
-        index={6}
         kicker="Settings"
         title="Settings"
         description="Daily targets, focus blocks and breaks, the weekly streak rule, and when a quiz can be retaken or comes back for review."
